@@ -1,0 +1,48 @@
+name: python-setup
+description: Install the project manager (uv or poetry) and the dependencies of a Python project.
+
+# Expects the repository to be checked out and to run in a Python container
+# (pip available). Never reads the triggering event.
+
+inputs:
+  tool:
+    description: Python project manager, uv or poetry
+    required: true
+  working-directory:
+    description: Directory of the Python project, relative to the repository root
+    required: false
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+      run: |
+        case "$TOOL" in
+          uv|poetry) ;;
+          *)
+            echo "::error title=python-setup::Input tool must be uv or poetry, got '$TOOL'. See python/setup/README.md in catie-aq/workflows."
+            exit 1
+            ;;
+        esac
+
+    - name: Install the project manager
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+      run: pip install --no-cache-dir --quiet "$TOOL"
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TOOL: ${{ inputs.tool }}
+      run: |
+        if [ "$TOOL" = uv ]; then
+          uv sync
+        else
+          poetry install --no-interaction
+        fi

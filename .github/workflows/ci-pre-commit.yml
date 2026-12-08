@@ -1,0 +1,30 @@
+name: ci-pre-commit
+
+# Workflow, phase ci, no theme: runs the caller's pre-commit hooks.
+# Never reads the triggering event: everything comes from inputs.
+
+on:
+  workflow_call:
+    inputs:
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    name: pre-commit
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        uses: catie-aq/workflows/ci/pre-commit@main

@@ -1,0 +1,20 @@
+name: pipeline-ci-only
+
+# Pipeline ci-only, no theme: lint only.
+# A pipeline only chains workflows of this repository, called by local path.
+
+on:
+  workflow_call:
+    inputs:
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci-pre-commit.yml
+    with:
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+    secrets: inherit
