@@ -1,0 +1,15 @@
+[project]
+name = "fixture-uv"
+version = "0.1.0"
+description = "Test fixture for python-ci (uv)"
+requires-python = ">=3.10"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

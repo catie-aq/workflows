@@ -1,0 +1,36 @@
+name: ci-pre-commit
+
+# Workflow, phase ci, no theme: runs the caller's pre-commit hooks.
+# Never reads the triggering event: everything comes from inputs.
+
+on:
+  workflow_call:
+    inputs:
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    name: pre-commit
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        run: |
+          if [ ! -f .pre-commit-config.yaml ]; then
+            echo "::error title=ci-pre-commit::No .pre-commit-config.yaml at the repository root. See docs/ci-pre-commit.md in catie-aq/sonu_workflows."
+            exit 1
+          fi
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          pre-commit run --color=always --all-files --show-diff-on-failure

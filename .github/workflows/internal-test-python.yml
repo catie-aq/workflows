@@ -1,0 +1,21 @@
+name: internal-test-python
+
+# Runs pipeline-python-ci-only on the uv and poetry fixtures of python/tests/.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  uv:
+    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    with:
+      tool: uv
+      working-directory: python/tests/fixture-uv
+  poetry:
+    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    with:
+      tool: poetry
+      working-directory: python/tests/fixture-poetry

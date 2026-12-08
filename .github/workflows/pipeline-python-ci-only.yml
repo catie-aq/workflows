@@ -1,0 +1,37 @@
+name: pipeline-python-ci-only
+
+# Pipeline ci-only, theme python: the python CI workflow, lint included.
+# A pipeline only chains workflows of this repository, called by local path.
+
+on:
+  workflow_call:
+    inputs:
+      tool:
+        description: Python project manager, uv or poetry
+        type: string
+        required: true
+      python-image:
+        description: Container image used to run the tests
+        type: string
+        required: false
+        default: python:3.12
+      working-directory:
+        description: Directory of the Python project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      coverage:
+        description: Fail under 80 % of coverage (needs pytest-cov in the project)
+        type: boolean
+        required: false
+        default: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      tool: ${{ inputs.tool }}
+      python-image: ${{ inputs.python-image }}
+      working-directory: ${{ inputs.working-directory }}
+      coverage: ${{ inputs.coverage }}
+    secrets: inherit

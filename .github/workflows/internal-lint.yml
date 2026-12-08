@@ -1,0 +1,29 @@
+name: internal-lint
+
+# Structure rules (scripts/lint_structure.py and its tests) and actionlint.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  structure:
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: python:3.12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: pip install --no-cache-dir --quiet uv
+      - name: Test the structure lint
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
+      - name: Check the structure rules
+        run: uv run scripts/lint_structure.py
+      - name: Run actionlint
+        run: uvx --from actionlint-py actionlint

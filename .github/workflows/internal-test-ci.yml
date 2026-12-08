@@ -1,0 +1,13 @@
+name: internal-test-ci
+
+# Runs pipeline-ci-only on this repository itself: lints the monorepo.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  pipeline-ci-only:
+    uses: ./.github/workflows/pipeline-ci-only.yml
