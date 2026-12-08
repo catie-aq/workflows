@@ -27,10 +27,4 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run pre-commit
-        run: |
-          if [ ! -f .pre-commit-config.yaml ]; then
-            echo "::error title=ci-pre-commit::No .pre-commit-config.yaml at the repository root. See docs/ci-pre-commit.md in catie-aq/workflows."
-            exit 1
-          fi
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          pre-commit run --color=always --all-files --show-diff-on-failure
+        uses: catie-aq/workflows/ci/pre-commit@main

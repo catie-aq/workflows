@@ -34,10 +34,14 @@ Aucune.
 
 ## Fonctionnement
 
-1. Job `lint` (conteneur `pre-commit_docker`) : mêmes étapes que `ci-pre-commit`, sur tout le dépôt.
-2. Job `test`, après `lint` (conteneur `python-image`, dans `working-directory`) : contrôle de `tool`, checkout, `pip install` du gestionnaire, `uv sync` ou `poetry install`, puis `pytest`.
+1. Job `lint` (conteneur `pre-commit_docker`) : `actions/checkout@v4`, puis l'action [`ci/pre-commit`](../ci/pre-commit/README.md) sur tout le dépôt.
+2. Job `test`, après `lint` (conteneur `python-image`) : `actions/checkout@v4`, puis les actions [`python/setup`](../python/setup/README.md) et [`python/test`](../python/test/README.md) dans `working-directory`.
+
+## Dépendances
+
+- `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/python/setup@main`, `catie-aq/workflows/python/test@main`.
 
 ## Points d'attention
 
-- Le job `lint` recopie les étapes de `ci-pre-commit` : une action composite partagée n'est pas utilisable depuis un dépôt appelant tant que ce dépôt est privé (voir le README).
+- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (voir le README, « Limites du pilote »).
 - Les dépendances privées (dépôts git `catie-aq`) ne sont pas encore prises en charge.

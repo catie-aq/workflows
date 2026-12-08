@@ -1,0 +1,22 @@
+name: pre-commit
+description: Run the pre-commit hooks of the checked-out repository on all files.
+
+# Expects the repository to be checked out and pre-commit to be installed
+# (container ghcr.io/catie-aq/pre-commit_docker). Never reads the triggering event.
+
+runs:
+  using: composite
+  steps:
+    - name: Check the pre-commit configuration
+      shell: sh
+      run: |
+        if [ ! -f .pre-commit-config.yaml ]; then
+          echo "::error title=pre-commit::No .pre-commit-config.yaml at the repository root. See ci/pre-commit/README.md in catie-aq/workflows."
+          exit 1
+        fi
+
+    - name: Run pre-commit
+      shell: sh
+      run: |
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        pre-commit run --color=always --all-files --show-diff-on-failure

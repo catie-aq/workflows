@@ -3,9 +3,8 @@ name: python-ci
 # Workflow, phase ci, theme python: lint (pre-commit) then tests (pytest).
 # Never reads the triggering event: everything comes from inputs.
 #
-# The lint job repeats the steps of ci-pre-commit.yml. A workflow may only call
-# actions, and a composite action of this repository cannot be used from a caller
-# while the repository is private (see README, "Limites du pilote").
+# Actions of this repository are referenced with @main while the repository is
+# private (see README, "Limites du pilote").
 
 on:
   workflow_call:
@@ -50,13 +49,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run pre-commit
-        run: |
-          if [ ! -f .pre-commit-config.yaml ]; then
-            echo "::error title=python-ci::No .pre-commit-config.yaml at the repository root. See docs/python-ci.md in catie-aq/workflows."
-            exit 1
-          fi
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          pre-commit run --color=always --all-files --show-diff-on-failure
+        uses: catie-aq/workflows/ci/pre-commit@main
 
   test:
     name: test
@@ -65,43 +58,19 @@ jobs:
     timeout-minutes: 30
     container:
       image: ${{ inputs.python-image }}
-    defaults:
-      run:
-        working-directory: ${{ inputs.working-directory }}
-    env:
-      TOOL: ${{ inputs.tool }}
-      COVERAGE: ${{ inputs.coverage }}
     steps:
-      - name: Check inputs
-        working-directory: .
-        run: |
-          case "$TOOL" in
-            uv|poetry) ;;
-            *)
-              echo "::error title=python-ci::Input tool must be uv or poetry, got '$TOOL'. See docs/python-ci.md in catie-aq/workflows."
-              exit 1
-              ;;
-          esac
-
       - name: Checkout the caller repository
         uses: actions/checkout@v4
 
-      - name: Install the project manager
-        run: pip install --no-cache-dir --quiet "$TOOL"
-
-      - name: Install dependencies
-        run: |
-          if [ "$TOOL" = uv ]; then
-            uv sync
-          else
-            poetry install --no-interaction
-          fi
+      - name: Install the project
+        uses: catie-aq/workflows/python/setup@main
+        with:
+          tool: ${{ inputs.tool }}
+          working-directory: ${{ inputs.working-directory }}
 
       - name: Run tests
-        run: |
-          args=""
-          if [ "$COVERAGE" = true ]; then
-            args="--cov --cov-fail-under=80"
-          fi
-          # shellcheck disable=SC2086
-          "$TOOL" run pytest $args
+        uses: catie-aq/workflows/python/test@main
+        with:
+          tool: ${{ inputs.tool }}
+          working-directory: ${{ inputs.working-directory }}
+          coverage: ${{ inputs.coverage }}
