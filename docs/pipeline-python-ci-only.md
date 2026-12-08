@@ -18,7 +18,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/sonu_workflows/.github/workflows/pipeline-python-ci-only.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci-only.yml@main
     with:
       tool: uv
     secrets: inherit

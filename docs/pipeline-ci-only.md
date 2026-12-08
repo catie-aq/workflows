@@ -18,7 +18,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/sonu_workflows/.github/workflows/pipeline-ci-only.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-ci-only.yml@main
     secrets: inherit
 ```
 

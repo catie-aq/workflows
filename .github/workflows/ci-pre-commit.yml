@@ -29,7 +29,7 @@ jobs:
       - name: Run pre-commit
         run: |
           if [ ! -f .pre-commit-config.yaml ]; then
-            echo "::error title=ci-pre-commit::No .pre-commit-config.yaml at the repository root. See docs/ci-pre-commit.md in catie-aq/sonu_workflows."
+            echo "::error title=ci-pre-commit::No .pre-commit-config.yaml at the repository root. See docs/ci-pre-commit.md in catie-aq/workflows."
             exit 1
           fi
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

@@ -52,7 +52,7 @@ jobs:
       - name: Run pre-commit
         run: |
           if [ ! -f .pre-commit-config.yaml ]; then
-            echo "::error title=python-ci::No .pre-commit-config.yaml at the repository root. See docs/python-ci.md in catie-aq/sonu_workflows."
+            echo "::error title=python-ci::No .pre-commit-config.yaml at the repository root. See docs/python-ci.md in catie-aq/workflows."
             exit 1
           fi
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -78,7 +78,7 @@ jobs:
           case "$TOOL" in
             uv|poetry) ;;
             *)
-              echo "::error title=python-ci::Input tool must be uv or poetry, got '$TOOL'. See docs/python-ci.md in catie-aq/sonu_workflows."
+              echo "::error title=python-ci::Input tool must be uv or poetry, got '$TOOL'. See docs/python-ci.md in catie-aq/workflows."
               exit 1
               ;;
           esac

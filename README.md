@@ -1,4 +1,4 @@
-# sonu_workflows
+# workflows
 
 Monorepo des workflows GitHub Actions de `catie-aq`, en pilote. Il met en œuvre la refonte décrite dans le dépôt `catie-aq/sonu_workflow` (notes de refonte et page de présentation) : les projets appellent un pipeline, le pipeline enchaîne des workflows, un workflow assemble des actions.
 
@@ -30,7 +30,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/sonu_workflows/.github/workflows/pipeline-python-ci-only.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci-only.yml@main
     with:
       tool: uv
     secrets: inherit
