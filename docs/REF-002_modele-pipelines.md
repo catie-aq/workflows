@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/ | Sébastien Delpeuch |
+| 0.3 | 09/12/2026 | Variantes d'une thématique : aiguillage par le pipeline, nommage `<thématique>-<variante>-<phase>`, `ci-reject` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -62,6 +63,8 @@ Un pipeline se définit par un type, qui dit ce que le projet livre et comment i
 
 Thématiques : Python, Zephyr, ROS. Un projet hors de ces trois thématiques prend le pipeline sans thématique, qui lance seulement pre-commit en CI. Un pipeline n'existe que pour les combinaisons réellement utilisées ; REF-001 donne celles qui existent aujourd'hui.
 
+Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
+
 Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci-only`, `pipeline-python-ci-only`, `pipeline-service-trunk`, `pipeline-python-service-trunk`.
 
 # Règles de frontière
@@ -91,7 +94,7 @@ GitHub n'accepte les workflows qu'à plat dans `.github/workflows/`. Constaté l
 | ------------ | ---------------------------------------- |
 | `pipeline-` | pipelines |
 | `ci-`, `version-`, `delivery-`, `deploy-` | workflows sans thématique, nommés `<phase>-<outil>` (`ci-pre-commit`, `delivery-docker`, `deploy-helm`) |
-| `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`) |
+| `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-driver-ci`) |
 | `internal-` | CI de ce dépôt, jamais appelée par les projets |
 
 Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `version`, `delivery`, `deploy`, `python`, `zephyr`, `ros`), un sous-dossier par action. Les projets de test d'un domaine vont dans `<domaine>/fixtures/`.

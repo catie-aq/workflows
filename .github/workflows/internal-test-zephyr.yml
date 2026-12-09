@@ -31,7 +31,6 @@ jobs:
       working-directory: zephyr/fixtures/application
       application: app/blinky-signed
       board: zest_core_stm32l4a6rg
-      sysbuild: true
     # No MCUBOOT_SIGNATURE_KEY: the build must fall back to the development key.
     secrets:
       CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}

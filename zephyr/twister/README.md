@@ -4,7 +4,7 @@ titre: Action zephyr/twister
 
 # Action zephyr/twister
 
-Compile les samples (ou tests) d'un module Zephyr avec Twister, sur chaque carte donnée. Utilisée par le workflow `zephyr-ci` pour `kind: driver`.
+Compile les samples (ou tests) d'un module Zephyr avec Twister, sur chaque carte donnée. Utilisée par le workflow `zephyr-driver-ci`.
 
 Fichier : `zephyr/twister/action.yml` · Type : action composite
 

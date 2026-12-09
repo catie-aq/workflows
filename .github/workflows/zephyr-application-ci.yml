@@ -1,0 +1,110 @@
+name: zephyr-application-ci
+
+# Workflow, phase ci, theme zephyr, variant application: lint (pre-commit), then
+# west build of an application that has its own west.yml.
+# Called by pipeline-zephyr-ci-only, which picks the variant from its input
+# kind. Never reads the triggering event: everything comes from inputs.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west)
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+      application:
+        description: Directory of the application, relative to working-directory
+        type: string
+        required: true
+      board:
+        description: Board to build for; empty to use the board set by the application
+        type: string
+        required: false
+        default: ""
+      blobs:
+        description: Module whose binary blobs are fetched before the build; empty for none
+        type: string
+        required: false
+        default: ""
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+      MCUBOOT_SIGNATURE_KEY:
+        description: MCUboot signing key (PEM); the MCUboot development key otherwise
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        uses: catie-aq/workflows/ci/pre-commit@main
+
+  build:
+    name: build
+    needs: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ${{ inputs.zephyr-image }}
+      # Root to write the workspace mounted by the runner; no --privileged.
+      options: --user root
+    env:
+      PROJECT: project/${{ inputs.working-directory }}
+    steps:
+      - name: Check inputs
+        shell: bash
+        env:
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          if [ -z "$APPLICATION" ]; then
+            echo "::error title=zephyr-application-ci::Input application is empty. See docs/REF-012_zephyr-application-ci.md in catie-aq/workflows."
+            exit 1
+          fi
+
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          # The west workspace is the parent of the project directory: keep it
+          # inside the job workspace.
+          path: project
+          persist-credentials: false
+
+      - name: Create the west workspace
+        uses: catie-aq/workflows/zephyr/init@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+      - name: Build the application
+        uses: catie-aq/workflows/zephyr/build@main
+        with:
+          application: ${{ env.PROJECT }}/${{ inputs.application }}
+          board: ${{ inputs.board }}
+          blobs: ${{ inputs.blobs }}
+          signing-key: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}

@@ -37,7 +37,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.3 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.2 | En vigueur |
 | [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.3 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.2 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.3 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci-only.md) | Pipeline ci-only | 0.1 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci-only.md) | Pipeline Python ci-only | 0.1 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.1 | En vigueur |
@@ -47,7 +47,9 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.1 | En vigueur |
 | [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.1 | En vigueur |
 | [REF-011](docs/REF-011_pipeline-zephyr-ci-only.md) | Pipeline Zephyr ci-only | 0.1 | En vigueur |
-| [REF-012](docs/REF-012_zephyr-ci.md) | Workflow `zephyr-ci` | 0.1 | En vigueur |
+| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.1 | En vigueur |
+| [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.1 | Brouillon (points « À vérifier » restants) |
+| [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

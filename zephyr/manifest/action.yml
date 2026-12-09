@@ -5,23 +5,20 @@ description: Write the west.yml used to test a Zephyr module (driver) against Ze
 # manifest repository of the workspace (west init -l), so Zephyr finds it
 # through its zephyr/module.yml, at the commit of the run. Never reads the
 # triggering event.
+#
+# The Zephyr and 6TRON revisions come from the container image, never from an
+# input: its WORKSPACE_VERSION (vX.Y.Z+YYYYMM) is the tag of
+# catie-aq/6tron_zephyr-workspace, which pins Zephyr vX.Y.Z and
+# catie-aq/zephyr_6tron-manifest vX.Y.Z+YYYYMM (naming convention).
 
 inputs:
   manifest-dir:
     description: Directory of the module (holds zephyr/module.yml), where west.yml is written
     required: true
-  zephyr-revision:
-    description: Zephyr revision
-    required: false
-    default: v4.4.0
   zephyr-modules:
     description: Zephyr modules to import besides cmsis and cmsis_6, comma separated
     required: false
     default: hal_stm32
-  sixtron-revision:
-    description: Revision of catie-aq/zephyr_6tron-manifest, which pins the 6TRON boards and connector
-    required: false
-    default: v4.4.0+202605
   boards:
     description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored)
     required: false
@@ -34,9 +31,7 @@ runs:
       shell: bash
       env:
         MANIFEST_DIR: ${{ inputs.manifest-dir }}
-        ZEPHYR_REVISION: ${{ inputs.zephyr-revision }}
         ZEPHYR_MODULES: ${{ inputs.zephyr-modules }}
-        SIXTRON_REVISION: ${{ inputs.sixtron-revision }}
         BOARDS: ${{ inputs.boards }}
       run: |
         set -euo pipefail
@@ -48,6 +43,13 @@ runs:
           echo "::error title=zephyr-manifest::'$MANIFEST_DIR' already has a west.yml, which is not supported yet. See zephyr/manifest/README.md in catie-aq/workflows."
           exit 1
         fi
+        if [[ ! "${WORKSPACE_VERSION:-}" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)\+[0-9]{6}$ ]]; then
+          echo "::error title=zephyr-manifest::The container image sets no valid WORKSPACE_VERSION (vX.Y.Z+YYYYMM), got '${WORKSPACE_VERSION:-}'. Use a ghcr.io/catie-aq/zephyr_docker image. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        ZEPHYR_REVISION=${BASH_REMATCH[1]}
+        SIXTRON_REVISION=$WORKSPACE_VERSION
+        echo "Zephyr $ZEPHYR_REVISION and zephyr_6tron-manifest $SIXTRON_REVISION, from WORKSPACE_VERSION of the image."
         list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' | grep -v '^$' | sort -u; }
         {
           echo "manifest:"

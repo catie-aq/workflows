@@ -1,0 +1,29 @@
+name: ci-reject
+
+# Workflow, phase ci, no theme: fails the run with a message. A pipeline has no
+# steps, so it calls this workflow to reject an input it cannot route (for
+# example an unknown kind), instead of skipping every job and ending green.
+
+on:
+  workflow_call:
+    inputs:
+      message:
+        description: Error message shown in the run
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  reject:
+    name: reject
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    steps:
+      - name: Reject the input
+        shell: bash
+        env:
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          echo "::error title=ci-reject::$MESSAGE"
+          exit 1
