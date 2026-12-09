@@ -76,6 +76,10 @@ jobs:
       options: --user root
     env:
       PROJECT: project/${{ inputs.working-directory }}
+      # The image registers the Zephyr SDK in the CMake package registry of
+      # /root, but GitHub sets HOME to /github/home in a container job: point
+      # CMake at the SDK directory of the image instead.
+      CMAKE_PREFIX_PATH: /opt/toolchains
     steps:
       - name: Check inputs
         shell: bash

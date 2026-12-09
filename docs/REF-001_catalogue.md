@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.3
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,8 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Fiches des pipelines et workflows en REF-003 à REF-010 | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Pipeline Zephyr ci-only, workflows zephyr-application-ci, zephyr-driver-ci et ci-reject, actions zephyr/* | Sébastien Delpeuch |
+| 0.4 | 09/12/2026 | CI interne regroupée dans internal.yml | Sébastien Delpeuch |
+| 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
 
 ## Objet
 
@@ -39,11 +41,11 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 
 | Pipeline | Type | Thématique | Enchaîne | Statut | Appelants |
 | -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
-| [`pipeline-ci-only`](REF-003_pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal-test-ci` |
-| [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal-test-python` ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
-| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
-| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
-| [`pipeline-zephyr-ci-only`](REF-011_pipeline-zephyr-ci-only.md) | `ci-only` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal-test-zephyr` |
+| [`pipeline-ci-only`](REF-003_pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci-only) |
+| [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
+| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
+| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
+| [`pipeline-zephyr-ci-only`](REF-011_pipeline-zephyr-ci-only.md) | `ci-only` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 
 Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
@@ -79,15 +81,19 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipelin
 
 # Workflows internes
 
-CI du dépôt lui-même, déclenchée sur pull request, push sur `main` et à la main. Ces workflows ne sont jamais appelés par les projets.
+CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main`, à la main et chaque lundi à 4 h UTC (run complet qui attrape ce qui casse sans modification du dépôt : images, cluster, actions tierces). Elle n'est jamais appelée par les projets.
+
+Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci-only` (pre-commit sur tout le dépôt) et le test du jeton tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion.
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
-| `internal-lint` | tests et exécution de `scripts/lint_structure.py`, puis `actionlint` |
-| `internal-test-ci` | lance `pipeline-ci-only` sur ce dépôt |
-| `internal-test-python` | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
-| `internal-test-service` | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, désinstallées en fin de run |
-| `internal-test-zephyr` | lance `pipeline-zephyr-ci-only` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
+| `internal.yml`, section lint | tests des scripts, `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
+| `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
+| `internal.yml`, section ci-only | lance `pipeline-ci-only` sur ce dépôt |
+| `internal.yml`, section python | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
+| `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
+| `internal.yml`, section zephyr | lance `pipeline-zephyr-ci-only` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
+| `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
 # Runners et secrets
 
@@ -103,7 +109,7 @@ CI du dépôt lui-même, déclenchée sur pull request, push sur `main` et à la
 
 - Pilote : les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
 - `service-trunk` ne prend pas encore en charge les secrets applicatifs, les sous-modules privés ni les arguments de construction Docker.
-- Le namespace de test `ci-workflows` est écrit en dur dans `internal-test-service` ; à passer en variable avant le passage du dépôt en public.
-- Avant le passage en public : les jobs de `internal-test-service` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
+- Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml` ; à passer en variable avant le passage du dépôt en public.
+- Avant le passage en public : les jobs de la section service de `internal.yml` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
 - Le diagnostic de `deploy-helm` affiche les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
 - `actions/checkout@v4` tourne sur Node.js 20, déprécié par GitHub (avertissement dans les runs).

@@ -78,3 +78,4 @@ L'image produite ne sert qu'à vérifier que le firmware se construit et se sign
 - Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - `MCUBOOT_SIGNATURE_KEY` est lu à chaque run, PR comprises : le code d'une PR (scripts CMake, Kconfig) peut lire la clé pendant le build. La clé de développement suffit en CI ; la clé de production a sa place dans une livraison sur `main` ou sur un tag. Les secrets ne sont jamais transmis aux PR venant de forks.
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).
+- Le job `build` pose `CMAKE_PREFIX_PATH=/opt/toolchains` : l'image enregistre le SDK Zephyr dans le registre CMake de `/root`, que GitHub masque en remplaçant `HOME` par `/github/home` dans un job en conteneur (constaté le 09/12/2026). Une autre image doit fournir le SDK sous `/opt/toolchains`.

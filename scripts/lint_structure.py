@@ -6,7 +6,8 @@
 
 Rules (see docs/REF-002_modele-pipelines.md):
 - every file of .github/workflows/ starts with a known prefix;
-- a shared file (anything but internal-*) is only triggered by workflow_call
+- internal.yml is the only CI file of the repository itself; every other file
+  is shared, only triggered by workflow_call
   and has its documentation in docs/REF-<NNN>_<name>.md;
 - a pipeline (pipeline-*) has no steps and only calls workflows of this
   repository, by local path, that exist;
@@ -36,6 +37,7 @@ from pathlib import Path
 
 import yaml
 
+INTERNAL_ENTRY = "internal.yml"
 PREFIXES = (
     "ci-",
     "version-",
@@ -45,7 +47,6 @@ PREFIXES = (
     "ros-",
     "zephyr-",
     "pipeline-",
-    "internal-",
 )
 EVENT_CONTEXT = re.compile(
     r"github\.(event_name|event\b|event\.|ref_type|ref_name|ref\b|head_ref|base_ref)"
@@ -56,6 +57,13 @@ SELF_PREFIX = "catie-aq/workflows/"
 # Temporary: while the repository is private, callers cannot check it out, so its
 # actions are referenced remotely on main (see REF-002).
 SELF_REF = "main"
+
+
+def is_internal(name: str) -> bool:
+    """CI of the repository itself: one file, internal.yml."""
+    return name == INTERNAL_ENTRY
+
+
 DOC_NAME = re.compile(r"^(GU|MO|REF)-(\d{3})_([a-z0-9-]+)\.md$")
 PROJECT_NAME_MAX = 40
 WORKFLOW_SECTIONS = {"inputs": "Entrées", "secrets": "Secrets", "outputs": "Sorties"}
@@ -204,10 +212,10 @@ def _triggers(doc: dict) -> dict:
 def check_file(path: Path, root: Path) -> list[str]:
     name = path.name
     rel = path.relative_to(root)
+    if is_internal(name):
+        return []
     if not name.startswith(PREFIXES):
         return [f"{rel}: unknown prefix, expected one of {', '.join(PREFIXES)}"]
-    if name.startswith("internal-"):
-        return []
 
     errors: list[str] = []
     text = path.read_text()
@@ -305,7 +313,7 @@ def check_docs(root: Path) -> list[str]:
     shared = {
         p.stem
         for p in (root / ".github" / "workflows").glob("*.y*ml")
-        if not p.name.startswith("internal-")
+        if not is_internal(p.name)
     }
     docs = sorted((root / "docs").glob("*")) if (root / "docs").is_dir() else []
     for path in docs:

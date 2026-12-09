@@ -54,7 +54,7 @@ def make_repo(tmp_path: Path, files: dict[str, str], docs: bool = True) -> Path:
     (tmp_path / "docs").mkdir()
     for number, (name, content) in enumerate(files.items(), start=3):
         (wf / name).write_text(content)
-        if docs and not name.startswith("internal-"):
+        if docs and name != "internal.yml":
             on = lint_structure._triggers(yaml.safe_load(content))
             interface = on.get("workflow_call") or {}
             (tmp_path / "docs" / f"REF-{number:03d}_{Path(name).stem}.md").write_text(
@@ -141,10 +141,11 @@ def test_missing_doc_is_refused(tmp_path):
     assert any("<TYPE>-<NNN>_python-ci.md" in e for e in errors)
 
 
-def test_internal_workflows_are_free(tmp_path):
+def test_internal_parts_are_refused(tmp_path):
     internal = "name: internal-test\non:\n  push:\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: echo ${{ github.event_name }}\n"
     repo = make_repo(tmp_path, {"internal-test-ci.yml": internal})
-    assert lint_structure.check(repo) == []
+    errors = lint_structure.check(repo)
+    assert any("internal-test-ci.yml: unknown prefix" in e for e in errors)
 
 
 ACTION_OK = """\
@@ -357,3 +358,9 @@ def test_dead_link_is_refused(tmp_path):
     (repo / "README.md").write_text("# repo\n\nSee [x](docs/missing.md).\n")
     errors = lint_structure.check(repo)
     assert any("dead link docs/missing.md" in e for e in errors)
+
+
+def test_internal_entry_point_is_free(tmp_path):
+    internal = "name: internal\non:\n  push:\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: echo ${{ github.event_name }}\n"
+    repo = make_repo(tmp_path, {"internal.yml": internal})
+    assert lint_structure.check(repo) == []

@@ -1,0 +1,350 @@
+name: internal
+
+# CI of this repository, the only workflow it triggers. Each section tests a
+# part of the repository as a project would use it; sections are independent
+# jobs, so one failure does not hide the others.
+# - lint: structure rules (scripts/lint_structure.py and its tests), actionlint
+# - ci-only: pipeline-ci-only on this repository
+# - python: pipeline-python-ci-only on the uv and poetry fixtures
+# - zephyr: pipeline-zephyr-ci-only on an application, the same application
+#   signed with the MCUboot development key, and a driver; CI_6TRON_ZEPHYR_RO
+#   opens a private repository
+# - service: service-trunk pipelines and deploy-helm in the test namespace of
+#   the cluster, with release names unique to the run
+# - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
+#   only run if the change touches what they use (scripts/internal_changes.py);
+#   on push, schedule and manual runs, every job runs
+# - result: one job, internal, that fails if any section failed (the check to
+#   require on pull requests) and explains each failure in the run summary and
+#   in a comment on the pull request
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  # Weekly full run: catches what breaks without a change of this repository
+  # (container images, cluster, third-party actions).
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+
+# A container job runs steps with sh by default; the scripts below need bash.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # --- lint ------------------------------------------------------------------
+
+  lint:
+    name: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: python:3.12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install uv
+        run: pip install --no-cache-dir --quiet uv
+      - name: Test the structure lint
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
+      - name: Check the structure rules
+        run: uv run scripts/lint_structure.py
+      - name: Check the gates of internal.yml
+        run: uv run scripts/internal_changes.py --check
+      - name: Run actionlint
+        run: uvx --from actionlint-py actionlint
+
+  # --- changes ---------------------------------------------------------------
+
+  changes:
+    name: changes
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    container:
+      image: python:3.12
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit of a pull request and its first parent, the base.
+          fetch-depth: 2
+      - name: Install uv
+        run: pip install --no-cache-dir --quiet uv
+      - name: Select the jobs to run
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+        run: uv run scripts/internal_changes.py
+
+  # --- ci-only ---------------------------------------------------------------
+
+  ci-only:
+    uses: ./.github/workflows/pipeline-ci-only.yml
+
+  # --- python ----------------------------------------------------------------
+
+  python-uv:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-uv')
+    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    with:
+      tool: uv
+      working-directory: python/fixtures/fixture-uv
+
+  python-poetry:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-poetry')
+    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    with:
+      tool: poetry
+      working-directory: python/fixtures/fixture-poetry
+
+  # --- zephyr ----------------------------------------------------------------
+
+  zephyr-application:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application')
+    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    with:
+      kind: application
+      working-directory: zephyr/fixtures/application
+      application: app/blinky
+      board: zest_core_stm32l4a6rg
+    secrets: inherit
+
+  zephyr-application-signed:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application-signed')
+    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    with:
+      kind: application
+      working-directory: zephyr/fixtures/application
+      application: app/blinky-signed
+      board: zest_core_stm32l4a6rg
+    # No MCUBOOT_SIGNATURE_KEY: the build must fall back to the development key.
+    secrets:
+      CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+  zephyr-driver:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-driver')
+    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    with:
+      kind: driver
+      working-directory: zephyr/fixtures/driver
+    secrets: inherit
+
+  zephyr-token:
+    name: CI_6TRON_ZEPHYR_RO opens a private repository
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    steps:
+      - name: git ls-remote with the token
+        env:
+          TOKEN: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+          REPOSITORY: ${{ github.repository }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "::error title=internal::CI_6TRON_ZEPHYR_RO is empty: the organization secret is not shared with $REPOSITORY."
+            exit 1
+          fi
+          if [ "$PRIVATE" != "true" ]; then
+            echo "$REPOSITORY is public: nothing private to open, check skipped."
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" GIT_TERMINAL_PROMPT=0 \
+            git ls-remote --heads "https://github.com/$REPOSITORY" main > /dev/null
+          echo "CI_6TRON_ZEPHYR_RO opens $REPOSITORY."
+
+  # --- service ---------------------------------------------------------------
+  # Service-trunk pipelines and deploy-helm, in the test namespace ci-workflows
+  # of the cluster. Release names carry the run id: two runs never touch the
+  # same resources, so no lock is needed. On a pull request, the pipelines run
+  # CI and build the image without push; on main, they push and deploy.
+  # Outside main, delivery-docker and deploy-helm are also called directly, so
+  # that every pull request tests the push and the deployment.
+
+  service-pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-pipeline')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/pipeline-service-trunk.yml
+    with:
+      context: deploy/fixtures/service
+      target: fixture
+      release: ci-service-trunk-${{ github.run_id }}
+      namespace: ci-workflows
+      chart: deploy/fixtures/service/helm
+    secrets: inherit
+
+  service-pipeline-python:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-pipeline-python')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/pipeline-python-service-trunk.yml
+    with:
+      tool: uv
+      working-directory: python/fixtures/fixture-uv
+      context: python/fixtures/fixture-uv
+      release: ci-python-service-trunk-${{ github.run_id }}
+      namespace: ci-workflows
+      chart: deploy/fixtures/service/helm
+    secrets: inherit
+
+  service-delivery:
+    needs: changes
+    if: github.ref != 'refs/heads/main' && contains(fromJSON(needs.changes.outputs.run), 'service-delivery')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: deploy/fixtures/service
+      target: fixture
+      push: true
+
+  service-deploy:
+    needs: [changes, service-delivery]
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-deploy')
+    uses: ./.github/workflows/deploy-helm.yml
+    with:
+      release: ci-deploy-helm-${{ github.run_id }}
+      namespace: ci-workflows
+      chart: deploy/fixtures/service/helm
+      image-tag: ${{ needs.service-delivery.outputs.image-tag }}
+      timeout: 3m
+      environment: ci-workflows
+      show-pod-logs: ${{ github.event.repository.private }}
+    secrets: inherit
+
+  service-check:
+    needs: [changes, service-delivery, service-deploy]
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-check')
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: ubuntu:24.04
+    env:
+      EXPECTED: ghcr.io/catie-aq/workflows:${{ needs.service-delivery.outputs.image-tag }}
+      RELEASE: ci-deploy-helm-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./deploy/helm-setup
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - name: Check the deployed image tag
+        run: |
+          actual=$(kubectl -n ci-workflows get deployment "$RELEASE" \
+            -o jsonpath='{.spec.template.metadata.annotations.workflows\.catie-aq/image}')
+          echo "expected: $EXPECTED"
+          echo "actual:   $actual"
+          [ "$actual" = "$EXPECTED" ]
+
+  service-cleanup:
+    needs: [changes, service-pipeline, service-pipeline-python, service-deploy, service-check]
+    if: always() && contains(fromJSON(needs.changes.outputs.run), 'service-cleanup')
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ubuntu:24.04
+    env:
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./deploy/helm-setup
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - name: Uninstall the releases of this run
+        run: |
+          for release in ci-service-trunk-$RUN_ID ci-python-service-trunk-$RUN_ID ci-deploy-helm-$RUN_ID; do
+            if helm status "$release" --namespace ci-workflows >/dev/null 2>&1; then
+              helm uninstall "$release" --namespace ci-workflows --wait
+            fi
+          done
+      - name: Uninstall test releases left for more than 24 hours
+        # A run killed before its cleanup leaves its releases behind: sweep
+        # them, never the releases of a run that may still be going.
+        run: |
+          set -euo pipefail
+          cutoff=$(date -d '24 hours ago' +%s)
+          old=$(kubectl -n ci-workflows get secrets -l owner=helm -o json | jq -r --argjson cutoff "$cutoff" '
+            [.items[] | {name: .metadata.labels.name, t: (.metadata.creationTimestamp | fromdateiso8601)}]
+            | group_by(.name)[] | max_by(.t) | select(.t < $cutoff) | .name' \
+            | grep -E '^ci-(service-trunk|python-service-trunk|deploy-helm)-[0-9]+$' || true)
+          for release in $old; do
+            echo "Uninstalling $release, left by an earlier run."
+            helm uninstall "$release" --namespace ci-workflows --wait
+          done
+
+  # --- result ----------------------------------------------------------------
+  # Single check to require on pull requests: it fails if any section failed
+  # or was cancelled. scripts/internal_report.py explains each failure (failed
+  # step, error messages, end of the log) in the run summary and in one
+  # comment on the pull request, updated at each run.
+
+  internal:
+    name: internal
+    if: always()
+    needs:
+      - lint
+      - changes
+      - ci-only
+      - python-uv
+      - python-poetry
+      - zephyr-application
+      - zephyr-application-signed
+      - zephyr-driver
+      - zephyr-token
+      - service-pipeline
+      - service-pipeline-python
+      - service-delivery
+      - service-deploy
+      - service-check
+      - service-cleanup
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: write
+    container:
+      image: python:3.12
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write the report
+        id: report
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_PATH: internal-report.md
+        run: python3 scripts/internal_report.py
+
+      - name: Post the report on the pull request
+        # A pull request from a fork gets a read-only token: no comment.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        with:
+          header: internal
+          path: internal-report.md
+
+      - name: Fail if a section failed
+        if: steps.report.outputs.failed == 'true'
+        run: |
+          echo "::error title=internal::At least one section failed: see the run summary or the comment on the pull request."
+          exit 1
