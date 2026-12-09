@@ -72,6 +72,11 @@ on:
         type: string
         required: false
         default: 5m0s
+      environment:
+        description: GitHub environment of the deploy job (deployment history, environment secrets and protection rules); empty for none
+        type: string
+        required: false
+        default: ""
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
@@ -121,5 +126,6 @@ jobs:
       image-repository: ${{ needs.delivery.outputs.image }}
       image-tag: ${{ needs.delivery.outputs.image-tag }}
       timeout: ${{ inputs.timeout }}
+      environment: ${{ inputs.environment }}
       show-pod-logs: ${{ github.event.repository.private }}
     secrets: inherit

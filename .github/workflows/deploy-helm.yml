@@ -43,6 +43,11 @@ on:
         type: string
         required: false
         default: 5m0s
+      environment:
+        description: GitHub environment of the deploy job (deployment history, environment secrets and protection rules); empty for none
+        type: string
+        required: false
+        default: ""
       show-pod-logs:
         description: Print container logs on failure; false for a public calling repository
         type: boolean
@@ -61,6 +66,7 @@ jobs:
     name: deploy
     runs-on: sonu-github-arc
     timeout-minutes: 60
+    environment: ${{ inputs.environment }}
     container:
       image: ubuntu:24.04
     concurrency:

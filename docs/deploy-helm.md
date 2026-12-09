@@ -19,6 +19,7 @@ Fichier : `.github/workflows/deploy-helm.yml` · Déclencheur : `workflow_call` 
 | `image-repository` | string | Nom de l'image, posé par `--set-string image.repository` (sortie `image` de `delivery-docker`) ; vide pour garder la valeur du chart | non | `""` |
 | `image-tag` | string | Tag de l'image, posé par `--set-string image.tag` (sortie `image-tag` de `delivery-docker`) | oui | |
 | `timeout` | string | `--timeout` de Helm pour l'upgrade et le retour arrière, 25 minutes au plus | non | `5m0s` |
+| `environment` | string | Environment GitHub du job de déploiement (historique des déploiements, secrets et règles de protection de l'environment) ; vide pour aucun | non | `""` |
 | `show-pod-logs` | boolean | Affiche les logs des conteneurs en cas d'échec ; `false` pour un dépôt appelant public | non | `false` |
 
 ## Secrets
@@ -55,5 +56,6 @@ Le chart doit lire l'image dans `image.repository` et `image.tag` ; les pipeline
 
 - La concurrence est portée par le job : deux déploiements de la même release, quel que soit le pipeline appelant, passent l'un après l'autre. Un déploiement en cours n'est jamais annulé, car un `helm upgrade` interrompu laisse la release en `pending-upgrade` et bloque les suivants. Si le job est annulé à la main pendant l'upgrade, le retour arrière ne s'exécute pas : débloquer avec `helm rollback`.
 - Le job est limité à 60 minutes et doit contenir l'upgrade puis le retour arrière : au-delà de 25 minutes de `timeout`, un job tué en plein retour arrière laisserait la release en `pending-rollback`.
+- Avec `environment`, un secret `KUBECONFIG` défini dans cet environment remplace celui de l'organisation, et ses règles de protection (approbation, branches autorisées) s'appliquent au déploiement.
 - Pas d'arguments libres (`extra_args`, `extra_secret` de l'ancien `deploy-helm.yml`) : les secrets applicatifs ne sont pas encore pris en charge.
 - Les messages du diagnostic et du retour arrière sont en français, repris tels quels de l'ancien `deploy-helm.yml`.

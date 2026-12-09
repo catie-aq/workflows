@@ -63,6 +63,7 @@ jobs:
       chart: deploy/fixtures/service/helm
       image-tag: ${{ needs.delivery.outputs.image-tag }}
       timeout: 3m
+      environment: ci-workflows
       show-pod-logs: ${{ github.event.repository.private }}
     secrets: inherit
 

@@ -28,6 +28,7 @@ jobs:
     with:
       release: mon-service
       namespace: mon-namespace
+      environment: production
     secrets: inherit
 ```
 
@@ -45,6 +46,7 @@ Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `i
 | `chart` | string | Chemin du chart, relatif à la racine | non | `helm` |
 | `values-file` | string | Fichier passé à `--values` ; vide pour les valeurs par défaut du chart | non | `""` |
 | `timeout` | string | `--timeout` de Helm pour l'upgrade et le retour arrière | non | `5m0s` |
+| `environment` | string | Environment GitHub du job de déploiement (historique des déploiements, secrets et règles de protection de l'environment) ; vide pour aucun | non | `""` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
 
 ## Secrets
