@@ -1,0 +1,140 @@
+name: helm-diagnose
+description: After a failed upgrade, print the state of the release (revisions, workloads, pods not ready, events, container logs) in the job log and summary.
+
+# Expects deploy/helm-setup to have run in the same job. To call only when
+# helm-upgrade failed. Does nothing if the upgrade created no revision (chart
+# rendering error, --dry-run). Never reads the triggering event: whether
+# container logs may be shown comes from show-pod-logs.
+
+inputs:
+  release:
+    description: Name of the Helm release
+    required: true
+  namespace:
+    description: Kubernetes namespace of the release
+    required: true
+  revision-before:
+    description: Last revision before the upgrade (output of deploy/helm-revision)
+    required: true
+  show-pod-logs:
+    description: true to print container logs; keep false for a public calling repository (public Actions logs)
+    required: false
+    default: "false"
+  log-lines:
+    description: Number of log lines per container
+    required: false
+    default: "50"
+
+runs:
+  using: composite
+  steps:
+    - name: Diagnose the release
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        NAMESPACE: ${{ inputs.namespace }}
+        BEFORE: ${{ inputs.revision-before }}
+        SHOW_LOGS: ${{ inputs.show-pod-logs }}
+        LOG_LINES: ${{ inputs.log-lines }}
+      run: |
+        set -euo pipefail
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        set +e
+        kc() { kubectl --namespace "$NAMESPACE" "$@"; }
+
+        latest=$(kc get secrets -l "owner=helm,name=$RELEASE" -o json | jq '[.items[].metadata.labels.version | tonumber] | max // 0')
+        if [ -n "$latest" ] && [ "$latest" -le "$BEFORE" ]; then
+          echo "Aucune révision créée par ce déploiement (échec avant l'application du chart, ou --dry-run) : pas de relevé."
+          exit 0
+        fi
+
+        echo "Relevé du namespace $NAMESPACE avant retour arrière de la release $RELEASE."
+        echo
+        echo "== Révisions"
+        kc get secrets -l "owner=helm,name=$RELEASE" -o json | jq -r '
+          .items | sort_by(.metadata.labels.version | tonumber) | .[-5:][]
+          | "révision \(.metadata.labels.version) : \(.metadata.labels.status)"'
+
+        kc get deployments,statefulsets,daemonsets,jobs -o json | jq --arg r "$RELEASE" '
+          [.items[] | select(.metadata.annotations["meta.helm.sh/release-name"] == $r
+            or .metadata.labels["app.kubernetes.io/instance"] == $r)]' > "$work/workloads.json"
+        echo
+        echo "== Charges de travail"
+        jq -r '.[] | "\(.kind)/\(.metadata.name) : " + (
+          if .kind == "Job" then "\(.status.succeeded // 0) réussi(s), \(.status.failed // 0) en échec, \(.status.active // 0) en cours"
+          elif .kind == "DaemonSet" then "\(.status.numberReady // 0)/\(.status.desiredNumberScheduled // 0) prêt(s)"
+          else "\(.status.readyReplicas // 0)/\(.spec.replicas // 0) prêt(s), \(.status.updatedReplicas // 0) à jour" end)' "$work/workloads.json"
+
+        jq -r '.[] | .spec.selector.matchLabels // {} | to_entries
+          | map("\(.key)=\(.value)") | join(",") | select(. != "")' "$work/workloads.json" | sort -u > "$work/selectors"
+        [ -s "$work/selectors" ] || echo "app.kubernetes.io/instance=$RELEASE" > "$work/selectors"
+        while read -r selector; do
+          kc get pods -l "$selector" -o json | jq -c '.items[]'
+        done < "$work/selectors" | jq -s 'unique_by(.metadata.name)' > "$work/pods.json"
+
+        not_ok='select(.status.phase != "Succeeded" and (.status.phase == "Failed"
+          or ([.status.conditions[]? | select(.type == "Ready") | .status] != ["True"])))'
+        describe='.metadata.name as $p
+          | "\($p) : \(.status.phase), nœud \(.spec.nodeName // "aucun")",
+            (((.status.initContainerStatuses // []) | map(. + {init: true})) + (.status.containerStatuses // [])
+              | .[] | "  \(if .init then "init " else "" end)\(.name) : "
+              + (if .state.waiting then "en attente (\(.state.waiting.reason // "?"))" + (if .state.waiting.message then " " + .state.waiting.message else "" end)
+                elif .state.running then "démarré, " + (if .ready then "prêt" else "pas prêt" end)
+                elif .state.terminated then "terminé (\(.state.terminated.reason // "?"), code \(.state.terminated.exitCode))"
+                else "état inconnu" end)
+              + (if .restartCount > 0 then ", \(.restartCount) redémarrage(s)" else "" end)
+              + (if .lastState.terminated then ", arrêt précédent : \(.lastState.terminated.reason // "?") code \(.lastState.terminated.exitCode)" else "" end)),
+            (.status.conditions // [] | .[] | select(.status != "True" and .message) | "  \(.type) : \(.message)")'
+        echo
+        echo "== Pods non prêts"
+        jq -r ".[] | $not_ok | $describe" "$work/pods.json" > "$work/pods.txt"
+        if [ -s "$work/pods.txt" ]; then cat "$work/pods.txt"; else echo "Aucun."; fi
+
+        jq -n --slurpfile p "$work/pods.json" --slurpfile w "$work/workloads.json" "
+          [\$p[0][] | $not_ok | .metadata.name, .metadata.ownerReferences[]?.name,
+            (.spec.volumes[]?.persistentVolumeClaim.claimName // empty)]
+          + [\$w[0][] | .metadata.name] | unique" > "$work/names.json"
+        echo
+        echo "== Événements"
+        kc get events -o json | jq -r --slurpfile names "$work/names.json" '
+          .items | map(select(.involvedObject.name as $n | $names[0] | index($n)))
+          | sort_by(.lastTimestamp // .eventTime // .metadata.creationTimestamp) | .[-40:][]
+          | "\(.lastTimestamp // .eventTime) \(.type) \(.reason) \(.involvedObject.kind)/\(.involvedObject.name)"
+            + (if (.count // 1) > 1 then " (x\(.count))" else "" end) + " : \(.message)"' | tee "$work/events.txt"
+
+        echo
+        echo "== Logs des pods non prêts ($LOG_LINES dernières lignes par conteneur)"
+        if [ "$SHOW_LOGS" != "true" ]; then
+          echo "Dépôt public : logs des conteneurs non affichés."
+        elif [ ! -s "$work/pods.txt" ]; then
+          echo "Aucun."
+        else
+          jq -r ".[] | $not_ok | .metadata.name as \$p
+            | ((.status.initContainerStatuses // []) + (.status.containerStatuses // [])) | .[]
+            | select(.state.running or .state.terminated or .lastState.terminated)
+            | \"\(\$p) \(.name) \(if .state.running and .lastState.terminated then 1 else 0 end)\"" "$work/pods.json" \
+            | head -n 20 | while read -r pod container restarted; do
+              echo "::group::$pod [$container]"
+              kc logs "$pod" -c "$container" --tail="$LOG_LINES" --timestamps 2>&1
+              if [ "$restarted" = 1 ]; then
+                echo "--- exécution précédente"
+                kc logs "$pod" -c "$container" --previous --tail="$LOG_LINES" --timestamps 2>&1
+              fi
+              echo "::endgroup::"
+            done
+        fi
+
+        {
+          echo "### Échec du déploiement de \`$RELEASE\` ($NAMESPACE)"
+          echo
+          echo "Pods non prêts au moment de l'échec :"
+          echo '````'
+          if [ -s "$work/pods.txt" ]; then cat "$work/pods.txt"; else echo "Aucun."; fi
+          echo '````'
+          echo "Derniers événements Warning :"
+          echo '````'
+          grep -F ' Warning ' "$work/events.txt" | tail -n 10 || echo "Aucun."
+          echo '````'
+          echo "Détail et logs : étape Diagnostic du job."
+        } >> "$GITHUB_STEP_SUMMARY"

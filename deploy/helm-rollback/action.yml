@@ -1,0 +1,71 @@
+name: helm-rollback
+description: After a failed upgrade, roll back to the last successful revision, or uninstall the release if none exists, as --atomic would.
+
+# Expects deploy/helm-setup to have run in the same job. To call only when
+# helm-upgrade failed. Does nothing if the upgrade created no revision or if
+# another Helm operation is pending. Never reads the triggering event.
+
+inputs:
+  release:
+    description: Name of the Helm release
+    required: true
+  namespace:
+    description: Kubernetes namespace of the release
+    required: true
+  revision-before:
+    description: Last revision before the upgrade (output of deploy/helm-revision)
+    required: true
+  timeout:
+    description: Helm --timeout for the rollback or the uninstall
+    required: false
+    default: 5m0s
+
+runs:
+  using: composite
+  steps:
+    - name: Roll back the release
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        NAMESPACE: ${{ inputs.namespace }}
+        BEFORE: ${{ inputs.revision-before }}
+        TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        set -uo pipefail
+        timeout="$TIMEOUT"
+        err=$(mktemp)
+        if ! history=$(helm history "$RELEASE" --namespace "$NAMESPACE" --max 256 --output json 2>"$err"); then
+          if grep -q 'release: not found' "$err"; then
+            echo "Release absente : rien à annuler."
+            exit 0
+          fi
+          cat "$err" >&2
+          echo "::error title=helm-rollback::Historique de la release $RELEASE illisible, retour arrière impossible."
+          exit 1
+        fi
+        read -r revision status < <(printf '%s' "$history" | jq -r 'max_by(.revision) | "\(.revision) \(.status)"')
+        if ! [[ "${revision:-}" =~ ^[0-9]+$ ]]; then
+          echo "::error title=helm-rollback::Historique de la release $RELEASE illisible, retour arrière impossible."
+          exit 1
+        fi
+        case "$status" in
+          pending-*)
+            echo "::warning title=helm-rollback::Release $RELEASE en $status : une autre opération Helm est en cours, pas de retour arrière."
+            exit 0 ;;
+        esac
+        if [ "$revision" -le "$BEFORE" ]; then
+          echo "Aucune révision créée par ce déploiement (dernière : $revision, $status) : rien à annuler."
+          exit 0
+        fi
+        if [ "$status" != failed ]; then
+          echo "Révision $revision en $status : rien à annuler."
+          exit 0
+        fi
+        target=$(printf '%s' "$history" | jq -r '[.[] | select(.status == "deployed" or .status == "superseded")] | max_by(.revision) | .revision // empty')
+        if [ -z "$target" ]; then
+          echo "Aucune révision réussie : désinstallation de $RELEASE (délai $timeout)."
+          helm uninstall "$RELEASE" --namespace "$NAMESPACE" --wait --timeout "$timeout"
+        else
+          echo "Retour à la révision $target de $RELEASE (délai $timeout)."
+          helm rollback "$RELEASE" "$target" --namespace "$NAMESPACE" --wait --timeout "$timeout"
+        fi

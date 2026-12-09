@@ -1,0 +1,69 @@
+name: helm-setup
+description: Install Helm and kubectl (pinned versions, checked SHA-256) and write the kubeconfig for the following steps.
+
+# Runs in a Debian or Ubuntu container (apt-get available). Never reads the
+# triggering event. The kubeconfig file lives in RUNNER_TEMP and is exported
+# through KUBECONFIG for the rest of the job.
+
+inputs:
+  kubeconfig:
+    description: Content of the kubeconfig
+    required: true
+  helm-version:
+    description: Helm version
+    required: false
+    default: v3.16.4
+  kubectl-version:
+    description: kubectl version
+    required: false
+    default: v1.29.15
+
+runs:
+  using: composite
+  steps:
+    - name: Install system packages
+      shell: bash
+      run: |
+        if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
+          apt-get update -qq
+          apt-get install -y -qq curl jq ca-certificates >/dev/null
+        fi
+
+    - name: Install Helm and kubectl
+      shell: bash
+      env:
+        HELM_VERSION: ${{ inputs.helm-version }}
+        KUBECTL_VERSION: ${{ inputs.kubectl-version }}
+      run: |
+        set -euo pipefail
+        arch=$(dpkg --print-architecture)
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+
+        helm_archive="helm-$HELM_VERSION-linux-$arch.tar.gz"
+        curl -fsSLo "$work/$helm_archive" "https://get.helm.sh/$helm_archive"
+        echo "$(curl -fsSL "https://get.helm.sh/$helm_archive.sha256sum" | cut -d ' ' -f 1)  $work/$helm_archive" | sha256sum --check --quiet
+        tar -xzf "$work/$helm_archive" -C "$work"
+        install -m 0755 "$work/linux-$arch/helm" /usr/local/bin/helm
+
+        url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$arch/kubectl"
+        curl -fsSLo "$work/kubectl" "$url"
+        echo "$(curl -fsSL "$url.sha256")  $work/kubectl" | sha256sum --check --quiet
+        install -m 0755 "$work/kubectl" /usr/local/bin/kubectl
+
+        helm version --short
+        kubectl version --client
+
+    - name: Write the kubeconfig
+      shell: bash
+      env:
+        KUBECONFIG_CONTENT: ${{ inputs.kubeconfig }}
+      run: |
+        set -euo pipefail
+        if [ -z "$KUBECONFIG_CONTENT" ]; then
+          echo "::error title=helm-setup::Empty kubeconfig. The organization secret KUBECONFIG must be available to the calling repository. See deploy/helm-setup/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        file="$RUNNER_TEMP/kubeconfig"
+        (umask 077; printf '%s\n' "$KUBECONFIG_CONTENT" > "$file")
+        echo "KUBECONFIG=$file" >> "$GITHUB_ENV"

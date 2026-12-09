@@ -1,0 +1,7 @@
+# image.tag is set by deploy-helm (sha-<commit>). The cluster only pulls private
+# GHCR images in namespaces that hold a registry pull secret, so the test
+# runs a public image and records the deployed image in an annotation.
+image:
+  repository: ghcr.io/catie-aq/workflows
+  tag: ""
+runImage: cgr.dev/chainguard/busybox:latest

@@ -19,6 +19,8 @@ GitHub impose que les workflows réutilisables soient à plat dans `.github/work
 | -------------------- | ------------ | ------------ | -------------------- |
 | [`pipeline-ci-only`](docs/pipeline-ci-only.md) | `ci-only` | aucune | [`ci-pre-commit`](docs/ci-pre-commit.md) |
 | [`pipeline-python-ci-only`](docs/pipeline-python-ci-only.md) | `ci-only` | Python | [`python-ci`](docs/python-ci.md) |
+| [`pipeline-service-trunk`](docs/pipeline-service-trunk.md) | `service-trunk` | aucune | [`ci-pre-commit`](docs/ci-pre-commit.md), [`delivery-docker`](docs/delivery-docker.md), [`deploy-helm`](docs/deploy-helm.md) |
+| [`pipeline-python-service-trunk`](docs/pipeline-python-service-trunk.md) | `service-trunk` | Python | [`python-ci`](docs/python-ci.md), [`delivery-docker`](docs/delivery-docker.md), [`deploy-helm`](docs/deploy-helm.md) |
 
 ## Actions
 
@@ -27,6 +29,12 @@ GitHub impose que les workflows réutilisables soient à plat dans `.github/work
 | [`ci/pre-commit`](ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci` |
 | [`python/setup`](python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` |
 | [`python/test`](python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` |
+| [`delivery/docker-build`](delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` |
+| [`deploy/helm-setup`](deploy/helm-setup/README.md) | installe Helm et kubectl, écrit le kubeconfig | `deploy-helm` |
+| [`deploy/helm-revision`](deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` |
+| [`deploy/helm-upgrade`](deploy/helm-upgrade/README.md) | `helm upgrade --install --wait` avec `image.tag` | `deploy-helm` |
+| [`deploy/helm-diagnose`](deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` |
+| [`deploy/helm-rollback`](deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` |
 
 ## Utiliser un pipeline
 
@@ -61,6 +69,7 @@ Les appels internes en chemin local se résolvent dans ce dépôt, au même comm
 
 - `internal-test-ci` : lance `pipeline-ci-only` sur ce dépôt (lint du monorepo).
 - `internal-test-python` : lance `pipeline-python-ci-only` sur les projets de test `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`.
+- `internal-test-service` : lance `pipeline-service-trunk` et `pipeline-python-service-trunk` comme un projet (sur une PR, CI et construction sans poussée ; sur `main`, poussée et déploiement) ; hors `main`, appelle aussi `delivery-docker` puis `deploy-helm` directement, pour tester la poussée et le déploiement à chaque PR, et vérifie le tag déployé. Releases dans le namespace de test `ci-workflows`, désinstallées en fin de run. Projets de test : `deploy/fixtures/service` et `python/fixtures/fixture-uv`.
 - `internal-lint` : tests et exécution de `scripts/lint_structure.py`, puis `actionlint`.
 
 En local :
@@ -73,7 +82,9 @@ uvx --from actionlint-py actionlint
 
 ## Limites du pilote
 
-- Périmètre : type `ci-only`, sans thématique et Python. Les autres types et thématiques (Zephyr, ROS, livraison, déploiement) viendront ensuite.
+- Périmètre : types `ci-only` et `service-trunk`, sans thématique et Python. Zephyr, ROS, `artifact-release` et `service-release` viendront ensuite.
+- `service-trunk` : pas de secrets applicatifs, de sous-modules privés ni d'arguments de construction Docker ; le chart doit lire l'image dans `image.repository` et `image.tag`. Le kubeconfig est le secret d'organisation `KUBECONFIG`, qui doit être accessible au dépôt appelant.
+- Le namespace de test `ci-workflows` est écrit dans `internal-test-service` : à passer en variable avant le passage en public.
 - Pas encore de version : les appelants utilisent `@main`. La version unique (`v1`), release-please, l'environnement `release` et le ruleset de tags viendront avant tout usage hors pilote.
 - Dépôt privé : le `GITHUB_TOKEN` d'un appelant ne peut pas extraire ce dépôt, donc un workflow ne peut pas utiliser ses actions au même commit que lui (`./<domaine>/<action>`). En attendant le passage en public, les actions sont appelées en `catie-aq/workflows/<domaine>/<action>@main`. Conséquence : une PR qui modifie une action est testée avec la version de `main`, pas la sienne ; la modification n'est vérifiée qu'après fusion.
 - `main` n'est pas encore protégée.

@@ -1,0 +1,112 @@
+name: deploy-helm
+
+# Workflow, phase deploy, no theme: installs or upgrades a Helm release from a
+# chart of the caller, then diagnoses and rolls back on failure.
+# Never reads the triggering event: everything comes from inputs.
+#
+# The concurrency group protects the Helm lock of the release, whatever the
+# pipeline: a second deployment waits, and a running one is never cancelled
+# (a killed upgrade leaves the release in pending-upgrade and blocks the next).
+
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Name of the Helm release
+        type: string
+        required: true
+      namespace:
+        description: Kubernetes namespace, created if missing
+        type: string
+        required: true
+      chart:
+        description: Path of the chart, relative to the repository root
+        type: string
+        required: false
+        default: helm
+      values-file:
+        description: Values file passed to --values; empty for the chart defaults only
+        type: string
+        required: false
+        default: ""
+      image-tag:
+        description: Image tag, set with --set-string image.tag (output image-tag of delivery-docker)
+        type: string
+        required: true
+      timeout:
+        description: Helm --timeout for the upgrade and the rollback
+        type: string
+        required: false
+        default: 5m0s
+      show-pod-logs:
+        description: Print container logs on failure; false for a public calling repository
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      KUBECONFIG:
+        description: Kubeconfig of the cluster (organization secret, passed with secrets inherit)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ubuntu:24.04
+    concurrency:
+      group: deploy-helm-${{ inputs.namespace }}-${{ inputs.release }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Install Helm and kubectl
+        uses: catie-aq/workflows/deploy/helm-setup@main
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+
+      - name: Read the current revision
+        id: before
+        uses: catie-aq/workflows/deploy/helm-revision@main
+        with:
+          release: ${{ inputs.release }}
+          namespace: ${{ inputs.namespace }}
+
+      - name: Upgrade the release
+        id: upgrade
+        uses: catie-aq/workflows/deploy/helm-upgrade@main
+        with:
+          release: ${{ inputs.release }}
+          namespace: ${{ inputs.namespace }}
+          chart: ${{ inputs.chart }}
+          values-file: ${{ inputs.values-file }}
+          image-tag: ${{ inputs.image-tag }}
+          timeout: ${{ inputs.timeout }}
+
+      - name: Diagnose
+        if: failure() && steps.upgrade.outcome == 'failure'
+        continue-on-error: true
+        uses: catie-aq/workflows/deploy/helm-diagnose@main
+        with:
+          release: ${{ inputs.release }}
+          namespace: ${{ inputs.namespace }}
+          revision-before: ${{ steps.before.outputs.revision }}
+          show-pod-logs: ${{ inputs.show-pod-logs }}
+
+      - name: Roll back
+        if: failure() && steps.upgrade.outcome == 'failure'
+        uses: catie-aq/workflows/deploy/helm-rollback@main
+        with:
+          release: ${{ inputs.release }}
+          namespace: ${{ inputs.namespace }}
+          revision-before: ${{ steps.before.outputs.revision }}
+          timeout: ${{ inputs.timeout }}
+
+      - name: Remove the kubeconfig
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kubeconfig"

@@ -1,0 +1,122 @@
+name: pipeline-python-service-trunk
+
+# Pipeline service-trunk, theme python: python CI (lint and tests), Docker
+# image, Helm deployment on a single environment, image identified by the sha.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request: CI, then the image is built without being pushed;
+# - push or manual run on the default branch: CI, image pushed with the tag
+#   sha-<commit>, then deployed.
+# On a pull request, a new commit cancels the previous run; on the default
+# branch nothing is cancelled. deploy-helm serializes deployments of a release.
+
+on:
+  workflow_call:
+    inputs:
+      tool:
+        description: Python project manager, uv or poetry
+        type: string
+        required: true
+      python-image:
+        description: Container image used to run the tests
+        type: string
+        required: false
+        default: python:3.12
+      working-directory:
+        description: Directory of the Python project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      coverage:
+        description: Fail under 80 % of coverage (needs pytest-cov in the project)
+        type: boolean
+        required: false
+        default: false
+      context:
+        description: Docker build context, relative to the repository root
+        type: string
+        required: false
+        default: .
+      file:
+        description: Path of the Dockerfile; empty for <context>/Dockerfile
+        type: string
+        required: false
+        default: ""
+      target:
+        description: Target stage of a multi-stage Dockerfile
+        type: string
+        required: false
+        default: ""
+      release:
+        description: Name of the Helm release
+        type: string
+        required: true
+      namespace:
+        description: Kubernetes namespace of the release
+        type: string
+        required: true
+      chart:
+        description: Path of the chart, relative to the repository root
+        type: string
+        required: false
+        default: helm
+      values-file:
+        description: Values file passed to --values; empty for the chart defaults only
+        type: string
+        required: false
+        default: ""
+      timeout:
+        description: Helm --timeout for the upgrade and the rollback
+        type: string
+        required: false
+        default: 5m0s
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      tool: ${{ inputs.tool }}
+      python-image: ${{ inputs.python-image }}
+      working-directory: ${{ inputs.working-directory }}
+      coverage: ${{ inputs.coverage }}
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+    secrets: inherit
+
+  delivery:
+    needs: ci
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-delivery
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: ${{ inputs.context }}
+      file: ${{ inputs.file }}
+      target: ${{ inputs.target }}
+      push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    secrets: inherit
+
+  deploy:
+    needs: delivery
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    uses: ./.github/workflows/deploy-helm.yml
+    with:
+      release: ${{ inputs.release }}
+      namespace: ${{ inputs.namespace }}
+      chart: ${{ inputs.chart }}
+      values-file: ${{ inputs.values-file }}
+      image-tag: ${{ needs.delivery.outputs.image-tag }}
+      timeout: ${{ inputs.timeout }}
+      show-pod-logs: ${{ github.event.repository.private }}
+    secrets: inherit

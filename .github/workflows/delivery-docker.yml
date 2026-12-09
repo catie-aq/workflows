@@ -1,0 +1,61 @@
+name: delivery-docker
+
+# Workflow, phase delivery, no theme: builds the Docker image of the caller and,
+# when asked, pushes it to GHCR with the immutable tag sha-<commit>.
+# Never reads the triggering event: the pipeline decides whether to push.
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Build context, relative to the repository root
+        type: string
+        required: false
+        default: .
+      file:
+        description: Path of the Dockerfile; empty for <context>/Dockerfile
+        type: string
+        required: false
+        default: ""
+      target:
+        description: Target stage of a multi-stage Dockerfile; added as a -<target> suffix to the tag
+        type: string
+        required: false
+        default: ""
+      push:
+        description: Push the image to GHCR (needs packages write in the caller)
+        type: boolean
+        required: false
+        default: false
+    outputs:
+      image:
+        description: Image name, ghcr.io/<owner>/<repository> in lower case
+        value: ${{ jobs.docker.outputs.image }}
+      image-tag:
+        description: Image tag, sha-<commit>[-<target>]
+        value: ${{ jobs.docker.outputs.image-tag }}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  docker:
+    name: docker
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    outputs:
+      image: ${{ steps.build.outputs.image }}
+      image-tag: ${{ steps.build.outputs.image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        id: build
+        uses: catie-aq/workflows/delivery/docker-build@main
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.file }}
+          target: ${{ inputs.target }}
+          push: ${{ inputs.push }}

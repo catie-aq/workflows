@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/name: fixture-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: fixture-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/name: fixture-service
+      annotations:
+        workflows.catie-aq/image: "{{ .Values.image.repository }}:{{ required "image.tag must be set by deploy-helm" .Values.image.tag }}"
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+        - name: app
+          image: {{ .Values.runImage }}
+          command: ["sh", "-c", "echo fixture service; exec sleep 86400"]
+          readinessProbe:
+            exec:
+              command: ["true"]
+            periodSeconds: 2

@@ -1,0 +1,78 @@
+---
+titre: Pipeline service-trunk
+---
+
+# Pipeline service-trunk
+
+Pipeline du type `service-trunk`, sans thématique : service en conteneur, sans version, déployé avec Helm sur un seul environnement à chaque commit de la branche par défaut. L'image est identifiée par le sha du commit.
+
+Fichier : `.github/workflows/pipeline-service-trunk.yml` · Déclencheur : `workflow_call`
+
+## Utilisation
+
+Fichier `.github/workflows/pipeline.yml` du projet :
+
+```yaml
+name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@main
+    with:
+      release: mon-service
+      namespace: mon-namespace
+    secrets: inherit
+```
+
+Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `image.tag`.
+
+## Entrées
+
+| Nom | Type | Description | Requis | Défaut |
+| ------------ | ------- | ---------------------------------------- | ----- | ------------ |
+| `context` | string | Contexte de construction Docker, relatif à la racine | non | `.` |
+| `file` | string | Chemin du Dockerfile ; vide pour `<context>/Dockerfile` | non | `""` |
+| `target` | string | Étape d'un Dockerfile multi-étapes | non | `""` |
+| `release` | string | Nom de la release Helm | oui | |
+| `namespace` | string | Namespace Kubernetes de la release | oui | |
+| `chart` | string | Chemin du chart, relatif à la racine | non | `helm` |
+| `values-file` | string | Fichier passé à `--values` ; vide pour les valeurs par défaut du chart | non | `""` |
+| `timeout` | string | `--timeout` de Helm pour l'upgrade et le retour arrière | non | `5m0s` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
+
+## Secrets
+
+| Nom | Description | Requis |
+| ------------ | ---------------------------------------- | ----- |
+| `KUBECONFIG` | Kubeconfig du cluster, secret d'organisation transmis par `secrets: inherit` | oui |
+
+## Sorties
+
+| Nom | Description |
+| ------------ | ---------------------------------------- |
+
+Aucune.
+
+## Fonctionnement
+
+| Job | Appelle | Quand |
+| ------------ | -------------------- | ---------------------------------------- |
+| `ci` | [`ci-pre-commit`](ci-pre-commit.md) | toujours |
+| `delivery` | [`delivery-docker`](delivery-docker.md) | après `ci` ; pousse l'image seulement sur la branche par défaut |
+| `deploy` | [`deploy-helm`](deploy-helm.md) | après `delivery`, seulement sur un push ou un lancement manuel de la branche par défaut |
+
+- Sur une pull request : CI, puis construction de l'image sans poussée, ce qui vérifie le Dockerfile avant la fusion.
+- Sur la branche par défaut : CI, image poussée avec le tag `sha-<commit>`, puis déploiement de ce tag.
+- Concurrence : sur une pull request, un nouveau commit annule le run précédent (`ci` et `delivery`) ; sur la branche par défaut, rien n'est annulé. `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre.
+- Les logs des conteneurs ne sont affichés en cas d'échec que si le dépôt appelant est privé.
+
+## Points d'attention
+
+- Un échec de la CI sur la branche par défaut bloque la livraison et le déploiement : rien ne part en production sans tests verts.
