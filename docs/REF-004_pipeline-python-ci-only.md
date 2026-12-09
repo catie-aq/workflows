@@ -1,14 +1,30 @@
 ---
 titre: Pipeline Python ci-only
+projet_id: REF-004
+projet_name: Pipeline Python ci-only
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
 ---
 
-# Pipeline Python ci-only
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+
+## Objet
 
 Pipeline du type `ci-only`, thématique Python : lint et tests d'un projet Python (uv ou poetry), sans version ni livraison.
 
 Fichier : `.github/workflows/pipeline-python-ci-only.yml` · Déclencheur : `workflow_call`
 
-## Utilisation
+# Utilisation
 
 Fichier `.github/workflows/pipeline.yml` du projet :
 
@@ -24,7 +40,7 @@ jobs:
     secrets: inherit
 ```
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
@@ -33,20 +49,20 @@ jobs:
 | `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
 | `coverage` | boolean | Échoue sous 80 % de couverture (`pytest-cov` requis dans le projet) | non | `false` |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
 Aucun.
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
 Aucune.
 
-## Fonctionnement
+# Fonctionnement
 
 Appelle `python-ci` en chemin local, avec les mêmes entrées.

@@ -1,44 +1,17 @@
 # workflows
 
-Monorepo des workflows GitHub Actions de `catie-aq`, en pilote. Il met en œuvre la refonte décrite dans le dépôt `catie-aq/sonu_workflow` (notes de refonte et page de présentation) : les projets appellent un pipeline, le pipeline enchaîne des workflows, un workflow assemble des actions.
+Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt : CI, et selon le type, livraison de l'image et déploiement.
 
-## Vocabulaire
+> Pilote : tout est en statut Pilote et s'appelle en `@main`, sans version. Ne l'adopter qu'en accord avec les mainteneurs.
 
-| Terme | Ce que c'est | Nommage |
-| ------------ | ---------------------------------------- | -------------------- |
-| action | action composite, rangée dans le dossier de son domaine | `<domaine>/<action>/` |
-| workflow | workflow réutilisable qui fait une phase pour un domaine | `.github/workflows/<domaine>-<phase>.yml` |
-| pipeline | workflow réutilisable qui enchaîne des workflows ; ce que les projets appellent | `.github/workflows/pipeline-<thématique>-<type>.yml` |
-| interne | CI de ce dépôt | `.github/workflows/internal-*.yml` |
+## Choisir son pipeline
 
-GitHub impose que les workflows réutilisables soient à plat dans `.github/workflows/` : le domaine est donc le premier mot du nom de fichier.
-
-## Catalogue
-
-| Pipeline | Type | Thématique | Appelle |
-| -------------------- | ------------ | ------------ | -------------------- |
-| [`pipeline-ci-only`](docs/pipeline-ci-only.md) | `ci-only` | aucune | [`ci-pre-commit`](docs/ci-pre-commit.md) |
-| [`pipeline-python-ci-only`](docs/pipeline-python-ci-only.md) | `ci-only` | Python | [`python-ci`](docs/python-ci.md) |
-| [`pipeline-service-trunk`](docs/pipeline-service-trunk.md) | `service-trunk` | aucune | [`ci-pre-commit`](docs/ci-pre-commit.md), [`delivery-docker`](docs/delivery-docker.md), [`deploy-helm`](docs/deploy-helm.md) |
-| [`pipeline-python-service-trunk`](docs/pipeline-python-service-trunk.md) | `service-trunk` | Python | [`python-ci`](docs/python-ci.md), [`delivery-docker`](docs/delivery-docker.md), [`deploy-helm`](docs/deploy-helm.md) |
-
-## Actions
-
-| Action | Rôle | Utilisée par |
-| -------------------- | ---------------------------------------- | -------------------- |
-| [`ci/pre-commit`](ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci` |
-| [`python/setup`](python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` |
-| [`python/test`](python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` |
-| [`delivery/docker-build`](delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` |
-| [`deploy/helm-setup`](deploy/helm-setup/README.md) | installe Helm et kubectl, écrit le kubeconfig | `deploy-helm` |
-| [`deploy/helm-revision`](deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` |
-| [`deploy/helm-upgrade`](deploy/helm-upgrade/README.md) | `helm upgrade --install --wait` avec `image.tag` | `deploy-helm` |
-| [`deploy/helm-diagnose`](deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` |
-| [`deploy/helm-rollback`](deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` |
-
-## Utiliser un pipeline
-
-Un seul fichier dans le projet, `.github/workflows/pipeline.yml` : il déclare les déclencheurs du type et appelle le pipeline. Exemple pour un projet Python géré avec uv :
+| Mon projet est… | Pipeline |
+| ---------------------------------------- | -------------------- |
+| un projet Python (uv ou poetry), sans livraison | [`pipeline-python-ci-only`](docs/REF-004_pipeline-python-ci-only.md) |
+| un service Python en conteneur, déployé avec Helm à chaque commit de `main` | [`pipeline-python-service-trunk`](docs/REF-006_pipeline-python-service-trunk.md) |
+| un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
+| autre chose (doc, scripts, configuration, recherche) | [`pipeline-ci-only`](docs/REF-003_pipeline-ci-only.md) |
 
 ```yaml
 name: pipeline
@@ -52,43 +25,53 @@ jobs:
     secrets: inherit
 ```
 
-## Règles de structure
+Le pas-à-pas, les prérequis et le dépannage sont dans [GU-001](docs/GU-001_adopter-un-pipeline.md).
 
-Vérifiées par `scripts/lint_structure.py` (workflow `internal-lint`) :
+## Documentation
 
-- tout fichier de `.github/workflows/` porte un préfixe connu (`ci-`, `version-`, `delivery-`, `deploy-`, `python-`, `ros-`, `zephyr-`, `pipeline-`, `internal-`) ;
-- un fichier partagé (tout sauf `internal-*`) ne se déclenche que par `workflow_call` et a sa doc dans `docs/<nom>.md` ;
-- un pipeline n'a pas de `steps:` et n'appelle que des workflows de ce dépôt, en chemin local (`./.github/workflows/…`), qui existent ;
-- un workflow ne lit jamais l'événement déclencheur (`github.event_name`, `github.ref`…) et n'appelle que des actions ;
-- une action vit dans `<domaine>/<action>/`, avec un domaine connu, est composite, a son `README.md`, ne lit jamais l'événement et donne un `shell` à chaque étape `run` ;
-- une action de ce dépôt est appelée en `catie-aq/workflows/<domaine>/<action>@main` et existe ; jamais en `./<domaine>/<action>`, qui se résoudrait dans le dépôt appelant.
+Toute la doc est dans `docs/`, un document par fichier, au format des documents CATIE.
 
-Les appels internes en chemin local se résolvent dans ce dépôt, au même commit que le pipeline appelé (vérifié le 07/12/2026) : ce qu'un projet exécute est exactement ce qui a été testé ensemble.
+| Code | Document | Révision | Statut |
+| ------- | ---------------------------------------- | ----- | -------------------- |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.2 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.2 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.2 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.2 | En vigueur |
+| [REF-003](docs/REF-003_pipeline-ci-only.md) | Pipeline ci-only | 0.1 | En vigueur |
+| [REF-004](docs/REF-004_pipeline-python-ci-only.md) | Pipeline Python ci-only | 0.1 | En vigueur |
+| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.1 | En vigueur |
+| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.1 | En vigueur |
+| [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.1 | En vigueur |
+| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.1 | En vigueur |
+| [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.1 | En vigueur |
+| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.1 | En vigueur |
 
-## Tests
+REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 
-- `internal-test-ci` : lance `pipeline-ci-only` sur ce dépôt (lint du monorepo).
-- `internal-test-python` : lance `pipeline-python-ci-only` sur les projets de test `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`.
-- `internal-test-service` : lance `pipeline-service-trunk` et `pipeline-python-service-trunk` comme un projet (sur une PR, CI et construction sans poussée ; sur `main`, poussée et déploiement) ; hors `main`, appelle aussi `delivery-docker` puis `deploy-helm` directement, pour tester la poussée et le déploiement à chaque PR, et vérifie le tag déployé. Releases dans le namespace de test `ci-workflows`, désinstallées en fin de run. Projets de test : `deploy/fixtures/service` et `python/fixtures/fixture-uv`.
-- `internal-lint` : tests et exécution de `scripts/lint_structure.py`, puis `actionlint`.
+## Workflows internes
 
-En local :
+CI de ce dépôt, détaillée dans REF-001 :
 
-```bash
-uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
-uv run scripts/lint_structure.py
-uvx --from actionlint-py actionlint
-```
+| Workflow | Rôle |
+| -------------------- | ---------------------------------------- |
+| `internal-lint.yml` | règles de structure et `actionlint` |
+| `internal-test-ci.yml` | test de `pipeline-ci-only` |
+| `internal-test-python.yml` | test de `pipeline-python-ci-only` sur des projets uv et poetry |
+| `internal-test-service.yml` | test des pipelines `service-trunk`, de la livraison et du déploiement Helm |
 
-## Limites du pilote
+## Convention des documents
 
-- Périmètre : types `ci-only` et `service-trunk`, sans thématique et Python. Zephyr, ROS, `artifact-release` et `service-release` viendront ensuite.
-- `service-trunk` : pas de secrets applicatifs, de sous-modules privés ni d'arguments de construction Docker ; le chart doit lire l'image dans `image.repository` et `image.tag`. Le kubeconfig est le secret d'organisation `KUBECONFIG`, qui doit être accessible au dépôt appelant.
-- Le namespace de test `ci-workflows` est écrit dans `internal-test-service` : à passer en variable avant le passage en public.
-- Pas encore de version : les appelants utilisent `@main`. La version unique (`v1`), release-please, l'environnement `release` et le ruleset de tags viendront avant tout usage hors pilote.
-- Dépôt privé : le `GITHUB_TOKEN` d'un appelant ne peut pas extraire ce dépôt, donc un workflow ne peut pas utiliser ses actions au même commit que lui (`./<domaine>/<action>`). En attendant le passage en public, les actions sont appelées en `catie-aq/workflows/<domaine>/<action>@main`. Conséquence : une PR qui modifie une action est testée avec la version de `main`, pas la sienne ; la modification n'est vérifiée qu'après fusion.
-- `main` n'est pas encore protégée.
+- Code `<TYPE>-<NNN>`, numéro séquentiel par type, jamais réutilisé ; un document retiré garde son code et passe en « Obsolète ».
+- Fichier `docs/<CODE>_<slug>.md`, compilé en `out/<CODE>_<slug>.pdf`. Révision dans le frontmatter, jamais dans le nom. La fiche d'un pipeline ou d'un workflow est un REF dont le slug est le nom du `.yml` sans extension.
+- Types : REF (référence), GU (guide d'utilisation), MO (mode opératoire, une procédure).
+- Chaque modification d'un document incrémente `revision` de 0.1, ajoute une ligne à son historique des versions et met à jour ce tableau. Statut : « Brouillon (points « À vérifier » restants) » tant qu'il reste un `> À vérifier`, « En vigueur » sinon.
+
+Compilation PDF (moteur `catie-aq/doc_latex-template_config`, accès restreint aux membres de l'organisation, cloné dans `.config/`) : `./compile.sh --src-dir=docs`, PDF dans `out/` (non versionné). Prérequis : pandoc 3.9 ou plus, xelatex, mermaid-cli, ou l'image du `Dockerfile`.
+
+## Contribuer
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
-Usage interne au CATIE.
+Ce dépôt est distribué sous licence Apache 2.0 : voir le fichier `LICENSE`.

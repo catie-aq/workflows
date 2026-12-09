@@ -1,14 +1,30 @@
 ---
 titre: Pipeline ci-only
+projet_id: REF-003
+projet_name: Pipeline ci-only
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
 ---
 
-# Pipeline ci-only
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+
+## Objet
 
 Pipeline du type `ci-only`, sans thématique : lint seul, pour un dépôt qui n'a pas de CI de thématique (scripts, doc, configuration).
 
 Fichier : `.github/workflows/pipeline-ci-only.yml` · Déclencheur : `workflow_call`
 
-## Utilisation
+# Utilisation
 
 Fichier `.github/workflows/pipeline.yml` du projet :
 
@@ -22,26 +38,26 @@ jobs:
     secrets: inherit
 ```
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
 Aucun.
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
 Aucune.
 
-## Fonctionnement
+# Fonctionnement
 
 Appelle `ci-pre-commit` en chemin local.

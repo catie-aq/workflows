@@ -1,14 +1,30 @@
 ---
 titre: Déploiement Helm
+projet_id: REF-010
+projet_name: Déploiement Helm
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
 ---
 
-# Déploiement Helm
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+
+## Objet
 
 Workflow de la phase `deploy`, sans thématique : installe ou met à jour une release Helm à partir d'un chart du dépôt appelant, avec le tag d'image reçu en entrée. En cas d'échec, relève l'état de la release dans les logs du job, puis revient à la dernière révision réussie. Il n'est pas appelé directement par les projets, mais par les pipelines `service-trunk`.
 
 Fichier : `.github/workflows/deploy-helm.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
@@ -22,20 +38,20 @@ Fichier : `.github/workflows/deploy-helm.yml` · Déclencheur : `workflow_call` 
 | `environment` | string | Environment GitHub du job de déploiement (historique des déploiements, secrets et règles de protection de l'environment) ; vide pour aucun | non | `""` |
 | `show-pod-logs` | boolean | Affiche les logs des conteneurs en cas d'échec ; `false` pour un dépôt appelant public | non | `false` |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 | `KUBECONFIG` | Kubeconfig du cluster, secret d'organisation transmis par `secrets: inherit` | oui |
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
 Aucune.
 
-## Fonctionnement
+# Fonctionnement
 
 Job `deploy` (runner `sonu-github-arc`, conteneur `ubuntu:24.04`), groupe de concurrence `deploy-helm-<namespace>-<release>` sans annulation :
 
@@ -48,11 +64,11 @@ Job `deploy` (runner `sonu-github-arc`, conteneur `ubuntu:24.04`), groupe de con
 
 Le chart doit lire l'image dans `image.repository` et `image.tag` ; les pipelines renseignent les deux.
 
-## Dépendances
+# Dépendances
 
 - `catie-aq/workflows/deploy/helm-setup@main`, `deploy/helm-revision@main`, `deploy/helm-upgrade@main`, `deploy/helm-diagnose@main`, `deploy/helm-rollback@main`.
 
-## Points d'attention
+# Points d'attention
 
 - La concurrence est portée par le job : deux déploiements de la même release, quel que soit le pipeline appelant, passent l'un après l'autre. Un déploiement en cours n'est jamais annulé, car un `helm upgrade` interrompu laisse la release en `pending-upgrade` et bloque les suivants. Si le job est annulé à la main pendant l'upgrade, le retour arrière ne s'exécute pas : débloquer avec `helm rollback`.
 - Le job est limité à 60 minutes et doit contenir l'upgrade puis le retour arrière : au-delà de 25 minutes de `timeout`, un job tué en plein retour arrière laisserait la release en `pending-rollback`.
