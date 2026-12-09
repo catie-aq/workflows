@@ -1,0 +1,31 @@
+name: zephyr-twister
+description: Build the samples of a Zephyr module with Twister, on each given board.
+
+# Expects a west workspace (zephyr/init). Runs in integration mode: only the
+# integration platforms of each sample.yaml, restricted to the given boards.
+# Never reads the triggering event.
+
+inputs:
+  path:
+    description: Directory of the samples or tests (holding sample.yaml or testcase.yaml files), inside the workspace
+    required: true
+  boards:
+    description: Boards, comma separated
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: west twister
+      shell: bash
+      working-directory: ${{ inputs.path }}
+      env:
+        BOARDS: ${{ inputs.boards }}
+      run: |
+        set -euo pipefail
+        args=(twister --testsuite-root . --integration --inline-logs --verbose
+              --force-color --clobber-output --outdir "$RUNNER_TEMP/twister-out")
+        for board in $(tr ',' ' ' <<<"$BOARDS"); do
+          args+=(--platform "$board")
+        done
+        west "${args[@]}"

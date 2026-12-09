@@ -1,0 +1,8 @@
+/* A node of the driver under test: its binding only exists if Zephyr found
+ * the module (zephyr/module.yml) in the west workspace.
+ */
+/ {
+	sensor_sixtron: sensor-sixtron {
+		compatible = "catie,sensor-sixtron";
+	};
+};

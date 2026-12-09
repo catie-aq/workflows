@@ -1,0 +1,80 @@
+name: zephyr-manifest
+description: Write the west.yml used to test a Zephyr module (driver) against Zephyr and 6TRON boards.
+
+# The module under test is the checked-out directory itself: it becomes the
+# manifest repository of the workspace (west init -l), so Zephyr finds it
+# through its zephyr/module.yml, at the commit of the run. Never reads the
+# triggering event.
+#
+# The Zephyr and 6TRON revisions come from the container image, never from an
+# input: its WORKSPACE_VERSION (vX.Y.Z+YYYYMM) is the tag of
+# catie-aq/6tron_zephyr-workspace, which pins Zephyr vX.Y.Z and
+# catie-aq/zephyr_6tron-manifest vX.Y.Z+YYYYMM (naming convention).
+
+inputs:
+  manifest-dir:
+    description: Directory of the module (holds zephyr/module.yml), where west.yml is written
+    required: true
+  zephyr-modules:
+    description: Zephyr modules to import besides cmsis and cmsis_6, comma separated
+    required: false
+    default: hal_stm32
+  boards:
+    description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored)
+    required: false
+    default: zest_core_stm32l4a6rg
+
+runs:
+  using: composite
+  steps:
+    - name: Write west.yml
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+        ZEPHYR_MODULES: ${{ inputs.zephyr-modules }}
+        BOARDS: ${{ inputs.boards }}
+      run: |
+        set -euo pipefail
+        if [ ! -f "$MANIFEST_DIR/zephyr/module.yml" ]; then
+          echo "::error title=zephyr-manifest::No zephyr/module.yml in '$MANIFEST_DIR': not a Zephyr module. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        if [ -f "$MANIFEST_DIR/west.yml" ]; then
+          echo "::error title=zephyr-manifest::'$MANIFEST_DIR' already has a west.yml, which is not supported yet. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        if [[ ! "${WORKSPACE_VERSION:-}" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+)\+[0-9]{6}$ ]]; then
+          echo "::error title=zephyr-manifest::The container image sets no valid WORKSPACE_VERSION (vX.Y.Z+YYYYMM), got '${WORKSPACE_VERSION:-}'. Use a ghcr.io/catie-aq/zephyr_docker image. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        ZEPHYR_REVISION=${BASH_REMATCH[1]}
+        SIXTRON_REVISION=$WORKSPACE_VERSION
+        echo "Zephyr $ZEPHYR_REVISION and zephyr_6tron-manifest $SIXTRON_REVISION, from WORKSPACE_VERSION of the image."
+        list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' | grep -v '^$' | sort -u; }
+        {
+          echo "manifest:"
+          echo "  remotes:"
+          echo "    - name: zephyrproject-rtos"
+          echo "      url-base: https://github.com/zephyrproject-rtos"
+          echo "    - name: catie-6tron"
+          echo "      url-base: https://github.com/catie-aq"
+          echo "  projects:"
+          echo "    - name: zephyr"
+          echo "      remote: zephyrproject-rtos"
+          echo "      revision: \"$ZEPHYR_REVISION\""
+          echo "      import:"
+          echo "        name-allowlist:"
+          echo "          - cmsis"
+          echo "          - cmsis_6"
+          list "$ZEPHYR_MODULES" | sed 's/^/          - /'
+          echo "    - name: 6tron-manifest"
+          echo "      remote: catie-6tron"
+          echo "      repo-path: zephyr_6tron-manifest"
+          echo "      revision: \"$SIXTRON_REVISION\""
+          echo "      path: 6tron/6tron-manifest"
+          echo "      import:"
+          echo "        name-allowlist:"
+          echo "          - 6tron_connector"
+          list "$BOARDS" | sed 's/^/          - /'
+        } > "$MANIFEST_DIR/west.yml"
+        cat "$MANIFEST_DIR/west.yml"

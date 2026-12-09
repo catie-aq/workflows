@@ -3,7 +3,7 @@ titre: CI Python
 projet_id: REF-008
 projet_name: CI Python
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 09/12/2026 | Renvoi vers REF-002 au lieu d'une section disparue du README | Sébastien Delpeuch |
 
 ## Objet
 
@@ -59,5 +60,5 @@ Aucune.
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (voir le README, « Limites du pilote »).
+- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - Les dépendances privées (dépôts git `catie-aq`) ne sont pas encore prises en charge.

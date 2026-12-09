@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+
+config SENSOR_SIXTRON
+	bool "Test sensor of the zephyr-ci driver fixture"
+	default y
+	depends on DT_HAS_CATIE_SENSOR_SIXTRON_ENABLED
+	help
+	  Fake sensor that always reports the same temperature. Only used to
+	  test the zephyr-ci workflow on a Zephyr module.

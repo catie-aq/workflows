@@ -1,0 +1,9 @@
+# Copyright (c) 2024 CATIE
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+    CATIE sensor-sixtron zephyr os catie 6tron sensor driver for ci test..
+
+compatible: "catie,sensor-sixtron"
+
+include: [sensor-device.yaml]

@@ -1,0 +1,55 @@
+name: zephyr-init
+description: Create a west workspace from a local manifest and fetch its projects.
+
+# Expects the repository to be checked out and to run in a Zephyr container
+# (west available). The workspace top directory is the parent of
+# manifest-dir. The token is only given to git through environment variables
+# of the west update step: it is never written to disk. Never reads the
+# triggering event.
+
+inputs:
+  manifest-dir:
+    description: Directory holding west.yml, relative to the workspace root of the job
+    required: true
+  token:
+    description: Token with read access to the private catie-aq repositories of the manifest; empty for public projects only
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+      run: |
+        if [ ! -f "$MANIFEST_DIR/west.yml" ]; then
+          echo "::error title=zephyr-init::No west.yml in '$MANIFEST_DIR'. See zephyr/init/README.md in catie-aq/workflows."
+          exit 1
+        fi
+
+    - name: west init
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+      run: |
+        set -euo pipefail
+        rm -rf "$(dirname "$MANIFEST_DIR")/.west"
+        west init -l "$MANIFEST_DIR"
+
+    - name: west update
+      shell: bash
+      working-directory: ${{ inputs.manifest-dir }}
+      env:
+        TOKEN: ${{ inputs.token }}
+      run: |
+        set -euo pipefail
+        if [ -n "$TOKEN" ]; then
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+        fi
+        west update --narrow --fetch-opt=--depth=1

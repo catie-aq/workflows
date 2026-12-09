@@ -1,0 +1,2 @@
+# Devicetree vendor prefixes of this module.
+catie	CATIE

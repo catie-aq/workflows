@@ -1,0 +1,9 @@
+# Copyright (c) 2024 CATIE
+# SPDX-License-Identifier: Apache-2.0
+
+sample:
+  name: Driver CI Sample
+tests:
+  sample.default:
+    integration_platforms:
+      - zest_core_stm32l4a6rg
