@@ -31,6 +31,7 @@ steps:
 | `namespace` | string | Namespace Kubernetes, créé s'il n'existe pas | oui | |
 | `chart` | string | Chemin du chart, relatif à la racine | oui | |
 | `values-file` | string | Fichier passé à `--values` ; vide pour les valeurs par défaut du chart | non | `""` |
+| `image-repository` | string | Nom de l'image, posé par `--set-string image.repository` ; vide pour garder la valeur du chart | non | `""` |
 | `image-tag` | string | Tag de l'image, posé par `--set-string image.tag` | oui | |
 | `timeout` | string | `--timeout` de Helm | non | `5m0s` |
 
@@ -43,7 +44,7 @@ Aucune.
 
 ## Fonctionnement
 
-`helm upgrade <release> <chart> --install --wait --timeout <timeout> --namespace <namespace> --create-namespace --set-string image.tag=<image-tag>`, plus `--values <values-file>` si fourni.
+`helm upgrade <release> <chart> --install --wait --timeout <timeout> --namespace <namespace> --create-namespace --set-string image.tag=<image-tag>`, plus `--set-string image.repository=<image-repository>` et `--values <values-file>` s'ils sont fournis.
 
 ## Points d'attention
 

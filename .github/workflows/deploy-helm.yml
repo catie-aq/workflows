@@ -29,12 +29,17 @@ on:
         type: string
         required: false
         default: ""
+      image-repository:
+        description: Image name, set with --set-string image.repository (output image of delivery-docker); empty to keep the chart value
+        type: string
+        required: false
+        default: ""
       image-tag:
         description: Image tag, set with --set-string image.tag (output image-tag of delivery-docker)
         type: string
         required: true
       timeout:
-        description: Helm --timeout for the upgrade and the rollback
+        description: Helm --timeout for the upgrade and the rollback, at most 25m (the job is limited to 60 minutes)
         type: string
         required: false
         default: 5m0s
@@ -85,6 +90,7 @@ jobs:
           namespace: ${{ inputs.namespace }}
           chart: ${{ inputs.chart }}
           values-file: ${{ inputs.values-file }}
+          image-repository: ${{ inputs.image-repository }}
           image-tag: ${{ inputs.image-tag }}
           timeout: ${{ inputs.timeout }}
 

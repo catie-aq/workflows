@@ -7,8 +7,10 @@ name: pipeline-python-service-trunk
 # - pull request: CI, then the image is built without being pushed;
 # - push or manual run on the default branch: CI, image pushed with the tag
 #   sha-<commit>, then deployed.
-# On a pull request, a new commit cancels the previous run; on the default
-# branch nothing is cancelled. deploy-helm serializes deployments of a release.
+# Concurrency: on a pull request, a new commit cancels the previous run. On a
+# branch, ci and delivery run one commit at a time, so commits reach deploy-helm
+# (serialized per release) in push order; a commit still waiting when a newer
+# one arrives is skipped, and the newer one is deployed.
 
 on:
   workflow_call:
@@ -83,7 +85,7 @@ permissions:
 jobs:
   ci:
     concurrency:
-      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.sha }}-ci
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-ci
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/python-ci.yml
     with:
@@ -97,7 +99,7 @@ jobs:
   delivery:
     needs: ci
     concurrency:
-      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.sha }}-delivery
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-delivery
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/delivery-docker.yml
     with:
@@ -116,6 +118,7 @@ jobs:
       namespace: ${{ inputs.namespace }}
       chart: ${{ inputs.chart }}
       values-file: ${{ inputs.values-file }}
+      image-repository: ${{ needs.delivery.outputs.image }}
       image-tag: ${{ needs.delivery.outputs.image-tag }}
       timeout: ${{ inputs.timeout }}
       show-pod-logs: ${{ github.event.repository.private }}

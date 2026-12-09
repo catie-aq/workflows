@@ -31,7 +31,7 @@ jobs:
     secrets: inherit
 ```
 
-Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `image.tag`.
+Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `image.tag` ; le pipeline renseigne les deux avec l'image qu'il vient de construire.
 
 ## Entrées
 
@@ -70,7 +70,10 @@ Aucune.
 
 - Sur une pull request : CI, puis construction de l'image sans poussée, ce qui vérifie le Dockerfile avant la fusion.
 - Sur la branche par défaut : CI, image poussée avec le tag `sha-<commit>`, puis déploiement de ce tag.
-- Concurrence : sur une pull request, un nouveau commit annule le run précédent (`ci` et `delivery`, groupe par workflow appelant, release et PR, pour qu'un projet qui déploie deux services ne s'annule pas lui-même) ; sur la branche par défaut, rien n'est annulé. `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre.
+- Concurrence (groupes par workflow appelant et par release, pour qu'un projet qui déploie deux services ne s'annule pas lui-même) :
+  - sur une pull request, un nouveau commit annule le run précédent ;
+  - sur une branche, `ci` et `delivery` traitent un commit à la fois, donc les déploiements partent dans l'ordre des push ; un commit encore en attente quand un plus récent arrive est sauté, et c'est le plus récent qui est déployé ;
+  - `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre, quel que soit le pipeline.
 - Les logs des conteneurs ne sont affichés en cas d'échec que si le dépôt appelant est privé.
 
 ## Points d'attention

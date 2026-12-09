@@ -31,7 +31,7 @@ runs:
         BEFORE: ${{ inputs.revision-before }}
         TIMEOUT: ${{ inputs.timeout }}
       run: |
-        set -uo pipefail
+        set +e -uo pipefail
         timeout="$TIMEOUT"
         err=$(mktemp)
         if ! history=$(helm history "$RELEASE" --namespace "$NAMESPACE" --max 256 --output json 2>"$err"); then

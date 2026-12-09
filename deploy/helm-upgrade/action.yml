@@ -19,6 +19,10 @@ inputs:
     description: Values file passed to --values; empty for the chart defaults only
     required: false
     default: ""
+  image-repository:
+    description: Image name, set with --set-string image.repository; empty to keep the chart value
+    required: false
+    default: ""
   image-tag:
     description: Image tag, set with --set-string image.tag
     required: true
@@ -37,12 +41,16 @@ runs:
         NAMESPACE: ${{ inputs.namespace }}
         CHART: ${{ inputs.chart }}
         VALUES: ${{ inputs.values-file }}
+        IMAGE_REPOSITORY: ${{ inputs.image-repository }}
         IMAGE_TAG: ${{ inputs.image-tag }}
         TIMEOUT: ${{ inputs.timeout }}
       run: |
         set -euo pipefail
         args=(upgrade "$RELEASE" "$CHART" --install --wait --timeout "$TIMEOUT"
           --namespace "$NAMESPACE" --create-namespace --set-string "image.tag=$IMAGE_TAG")
+        if [ -n "$IMAGE_REPOSITORY" ]; then
+          args+=(--set-string "image.repository=$IMAGE_REPOSITORY")
+        fi
         if [ -n "$VALUES" ]; then
           args+=(--values "$VALUES")
         fi

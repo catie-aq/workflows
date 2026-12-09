@@ -28,7 +28,7 @@ runs:
         RELEASE: ${{ inputs.release }}
         NAMESPACE: ${{ inputs.namespace }}
       run: |
-        set -uo pipefail
+        set +e -uo pipefail
         err=$(mktemp)
         if history=$(helm history "$RELEASE" --namespace "$NAMESPACE" --max 1 --output json 2>"$err"); then
           revision=$(printf '%s' "$history" | jq -r 'max_by(.revision) | .revision')
