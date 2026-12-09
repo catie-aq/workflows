@@ -83,7 +83,7 @@ permissions:
 jobs:
   ci:
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-ci
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.sha }}-ci
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/python-ci.yml
     with:
@@ -97,7 +97,7 @@ jobs:
   delivery:
     needs: ci
     concurrency:
-      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}-delivery
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.sha }}-delivery
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     uses: ./.github/workflows/delivery-docker.yml
     with:

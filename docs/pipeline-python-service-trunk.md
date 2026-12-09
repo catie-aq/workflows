@@ -75,7 +75,7 @@ Aucune.
 
 - Sur une pull request : CI, puis construction de l'image sans poussée, ce qui vérifie le Dockerfile avant la fusion.
 - Sur la branche par défaut : CI, image poussée avec le tag `sha-<commit>`, puis déploiement de ce tag.
-- Concurrence : sur une pull request, un nouveau commit annule le run précédent (`ci` et `delivery`) ; sur la branche par défaut, rien n'est annulé. `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre.
+- Concurrence : sur une pull request, un nouveau commit annule le run précédent (`ci` et `delivery`, groupe par workflow appelant, release et PR, pour qu'un projet qui déploie deux services ne s'annule pas lui-même) ; sur la branche par défaut, rien n'est annulé. `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre.
 - Les logs des conteneurs ne sont affichés en cas d'échec que si le dépôt appelant est privé.
 
 ## Points d'attention
