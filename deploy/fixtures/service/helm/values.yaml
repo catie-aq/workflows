@@ -4,4 +4,4 @@
 image:
   repository: ghcr.io/catie-aq/workflows
   tag: ""
-runImage: cgr.dev/chainguard/busybox:latest
+runImage: busybox:1.37
