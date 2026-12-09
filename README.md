@@ -11,6 +11,7 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | un projet Python (uv ou poetry), sans livraison | [`pipeline-python-ci-only`](docs/REF-004_pipeline-python-ci-only.md) |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | [`pipeline-python-service-trunk`](docs/REF-006_pipeline-python-service-trunk.md) |
 | un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
+| une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci-only`](docs/REF-011_pipeline-zephyr-ci-only.md) |
 | autre chose (doc, scripts, configuration, recherche) | [`pipeline-ci-only`](docs/REF-003_pipeline-ci-only.md) |
 
 ```yaml
@@ -33,18 +34,20 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.2 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.3 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.2 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.2 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.3 | En vigueur |
 | [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.2 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci-only.md) | Pipeline ci-only | 0.1 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci-only.md) | Pipeline Python ci-only | 0.1 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.1 | En vigueur |
 | [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.1 | En vigueur |
 | [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.1 | En vigueur |
-| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.1 | En vigueur |
+| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.2 | En vigueur |
 | [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.1 | En vigueur |
 | [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.1 | En vigueur |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci-only.md) | Pipeline Zephyr ci-only | 0.1 | En vigueur |
+| [REF-012](docs/REF-012_zephyr-ci.md) | Workflow `zephyr-ci` | 0.1 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 
@@ -58,6 +61,7 @@ CI de ce dépôt, détaillée dans REF-001 :
 | `internal-test-ci.yml` | test de `pipeline-ci-only` |
 | `internal-test-python.yml` | test de `pipeline-python-ci-only` sur des projets uv et poetry |
 | `internal-test-service.yml` | test des pipelines `service-trunk`, de la livraison et du déploiement Helm |
+| `internal-test-zephyr.yml` | test de `pipeline-zephyr-ci-only` sur une application, une application signée et un driver |
 
 ## Convention des documents
 

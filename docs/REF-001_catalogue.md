@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Fiches des pipelines et workflows en REF-003 à REF-010 | Sébastien Delpeuch |
+| 0.3 | 09/12/2026 | Pipeline Zephyr ci-only, workflow zephyr-ci, actions zephyr/* | Sébastien Delpeuch |
 
 ## Objet
 
@@ -42,8 +43,9 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 | [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal-test-python` ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
 | [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
 | [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
+| [`pipeline-zephyr-ci-only`](REF-011_pipeline-zephyr-ci-only.md) | `ci-only` | Zephyr | `zephyr-ci` | Pilote | `internal-test-zephyr` |
 
-Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
+Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
 # Workflows
 
@@ -53,6 +55,7 @@ Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipe
 | [`python-ci`](REF-008_python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
 | [`delivery-docker`](REF-009_delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
 | [`deploy-helm`](REF-010_deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
+| [`zephyr-ci`](REF-012_zephyr-ci.md) | `ci` | Zephyr | `sonu-github-arc` | `pre-commit_docker` (lint), `zephyr-image` (build) | `ci/pre-commit`, `zephyr/*` | Pilote |
 
 # Actions
 
@@ -67,6 +70,10 @@ Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipe
 | [`deploy/helm-upgrade`](../deploy/helm-upgrade/README.md) | `helm upgrade --install --wait`, avec `image.repository` et `image.tag` | `deploy-helm` | Pilote |
 | [`deploy/helm-diagnose`](../deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` | Pilote |
 | [`deploy/helm-rollback`](../deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` | Pilote |
+| [`zephyr/init`](../zephyr/init/README.md) | `west init -l` et `west update`, jeton passé sans fichier | `zephyr-ci` | Pilote |
+| [`zephyr/manifest`](../zephyr/manifest/README.md) | écrit le `west.yml` de test d'un driver | `zephyr-ci` | Pilote |
+| [`zephyr/build`](../zephyr/build/README.md) | `west build`, clé MCUboot du projet ou de développement | `zephyr-ci` | Pilote |
+| [`zephyr/twister`](../zephyr/twister/README.md) | compile les samples d'un module avec Twister | `zephyr-ci` | Pilote |
 
 # Workflows internes
 
@@ -78,6 +85,7 @@ CI du dépôt lui-même, déclenchée sur pull request, push sur `main` et à la
 | `internal-test-ci` | lance `pipeline-ci-only` sur ce dépôt |
 | `internal-test-python` | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
 | `internal-test-service` | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, désinstallées en fin de run |
+| `internal-test-zephyr` | lance `pipeline-zephyr-ci-only` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 
 # Runners et secrets
 
@@ -86,6 +94,8 @@ CI du dépôt lui-même, déclenchée sur pull request, push sur `main` et à la
 | Runner `sonu-github-arc` | tous les jobs (runners auto-hébergés de l'organisation, Docker disponible hors conteneur) | 09/12/2026 |
 | Secret d'organisation `KUBECONFIG` | lu par `deploy-helm` via `secrets: inherit` ; accessible à ce dépôt | 09/12/2026 |
 | `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
+| Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par `zephyr-ci` via `secrets: inherit` (dépôts privés du manifeste west) | à vérifier au premier run |
+| Secret de projet `MCUBOOT_SIGNATURE_KEY` | facultatif, lu par `zephyr-ci` pour signer avec la clé du projet | |
 
 # Points d'attention
 

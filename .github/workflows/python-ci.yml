@@ -4,7 +4,7 @@ name: python-ci
 # Never reads the triggering event: everything comes from inputs.
 #
 # Actions of this repository are referenced with @main while the repository is
-# private (see README, "Limites du pilote").
+# private (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
