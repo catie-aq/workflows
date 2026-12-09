@@ -69,5 +69,6 @@ Aucune.
 - Un driver qui a déjà son propre `west.yml` n'est pas encore pris en charge (l'action `zephyr/manifest` échoue).
 - Les versions de Zephyr et du manifeste 6TRON sont déduites de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)).
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).
+- Le job `build` pose `CMAKE_PREFIX_PATH=/opt/toolchains` : l'image enregistre le SDK Zephyr dans le registre CMake de `/root`, que GitHub masque en remplaçant `HOME` par `/github/home` dans un job en conteneur (constaté le 09/12/2026). Une autre image doit fournir le SDK sous `/opt/toolchains`.
 
 > À vérifier : que les mainteneurs de `zephyr_docker` garantissent la convention `WORKSPACE_VERSION` = tag commun de `6tron_zephyr-workspace` et `zephyr_6tron-manifest` ; le tag `v4.5.0+202611` manque dans `6tron_zephyr-workspace`.
