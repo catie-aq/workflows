@@ -1,0 +1,93 @@
+name: pipeline-zephyr-ci-only
+
+# Pipeline ci-only, theme zephyr: the Zephyr CI workflow, lint included, for an
+# application or a driver. A pipeline only chains workflows of this
+# repository, called by local path.
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: Kind of project, application or driver
+        type: string
+        required: true
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west)
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      application:
+        description: "application: directory of the application, relative to working-directory"
+        type: string
+        required: false
+        default: ""
+      board:
+        description: "application: board to build for; empty to use the board set by the application"
+        type: string
+        required: false
+        default: ""
+      sysbuild:
+        description: "application: build with sysbuild (MCUboot)"
+        type: boolean
+        required: false
+        default: false
+      blobs:
+        description: "application: module whose binary blobs are fetched before the build; empty for none"
+        type: string
+        required: false
+        default: ""
+      boards:
+        description: "driver: boards, comma separated"
+        type: string
+        required: false
+        default: zest_core_stm32l4a6rg
+      zephyr-modules:
+        description: "driver: Zephyr modules to import besides cmsis and cmsis_6, comma separated"
+        type: string
+        required: false
+        default: hal_stm32
+      zephyr-revision:
+        description: "driver: Zephyr revision, to change together with zephyr-image"
+        type: string
+        required: false
+        default: v4.4.0
+      sixtron-revision:
+        description: "driver: revision of catie-aq/zephyr_6tron-manifest (boards and connector)"
+        type: string
+        required: false
+        default: v4.4.0+202605
+      samples-path:
+        description: "driver: directory of the samples, relative to working-directory"
+        type: string
+        required: false
+        default: samples
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+      MCUBOOT_SIGNATURE_KEY:
+        description: "application: MCUboot signing key (PEM); the MCUboot development key otherwise"
+        required: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/zephyr-ci.yml
+    with:
+      kind: ${{ inputs.kind }}
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
+      application: ${{ inputs.application }}
+      board: ${{ inputs.board }}
+      sysbuild: ${{ inputs.sysbuild }}
+      blobs: ${{ inputs.blobs }}
+      boards: ${{ inputs.boards }}
+      zephyr-modules: ${{ inputs.zephyr-modules }}
+      zephyr-revision: ${{ inputs.zephyr-revision }}
+      sixtron-revision: ${{ inputs.sixtron-revision }}
+      samples-path: ${{ inputs.samples-path }}
+    secrets: inherit

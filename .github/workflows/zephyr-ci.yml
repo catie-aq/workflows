@@ -1,0 +1,174 @@
+name: zephyr-ci
+
+# Workflow, phase ci, theme zephyr: lint (pre-commit) then build. The kind of
+# project selects the build: an application is built with west build, a driver
+# (Zephyr module) has its samples built by Twister.
+# Never reads the triggering event: everything comes from inputs.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: Kind of project, application or driver
+        type: string
+        required: true
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west)
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+      application:
+        description: "application: directory of the application, relative to working-directory"
+        type: string
+        required: false
+        default: ""
+      board:
+        description: "application: board to build for; empty to use the board set by the application"
+        type: string
+        required: false
+        default: ""
+      sysbuild:
+        description: "application: build with sysbuild (MCUboot)"
+        type: boolean
+        required: false
+        default: false
+      blobs:
+        description: "application: module whose binary blobs are fetched before the build; empty for none"
+        type: string
+        required: false
+        default: ""
+      boards:
+        description: "driver: boards, comma separated"
+        type: string
+        required: false
+        default: zest_core_stm32l4a6rg
+      zephyr-modules:
+        description: "driver: Zephyr modules to import besides cmsis and cmsis_6, comma separated"
+        type: string
+        required: false
+        default: hal_stm32
+      zephyr-revision:
+        description: "driver: Zephyr revision, to change together with zephyr-image"
+        type: string
+        required: false
+        default: v4.4.0
+      sixtron-revision:
+        description: "driver: revision of catie-aq/zephyr_6tron-manifest (boards and connector)"
+        type: string
+        required: false
+        default: v4.4.0+202605
+      samples-path:
+        description: "driver: directory of the samples, relative to working-directory"
+        type: string
+        required: false
+        default: samples
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+      MCUBOOT_SIGNATURE_KEY:
+        description: "application: MCUboot signing key (PEM); the MCUboot development key otherwise"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        uses: catie-aq/workflows/ci/pre-commit@main
+
+  build:
+    name: build
+    needs: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ${{ inputs.zephyr-image }}
+      # Root to write the workspace mounted by the runner; no --privileged.
+      options: --user root
+    env:
+      PROJECT: project/${{ inputs.working-directory }}
+    steps:
+      - name: Check inputs
+        shell: bash
+        env:
+          KIND: ${{ inputs.kind }}
+          APPLICATION: ${{ inputs.application }}
+        run: |
+          case "$KIND" in
+            application)
+              if [ -z "$APPLICATION" ]; then
+                echo "::error title=zephyr-ci::kind application needs the input application. See docs/REF-012_zephyr-ci.md in catie-aq/workflows."
+                exit 1
+              fi
+              ;;
+            driver) ;;
+            *)
+              echo "::error title=zephyr-ci::Input kind must be application or driver, got '$KIND'. See docs/REF-012_zephyr-ci.md in catie-aq/workflows."
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          # The west workspace is the parent of the project directory: keep it
+          # inside the job workspace.
+          path: project
+          persist-credentials: false
+
+      - name: Write the test manifest
+        if: inputs.kind == 'driver'
+        uses: catie-aq/workflows/zephyr/manifest@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+          zephyr-revision: ${{ inputs.zephyr-revision }}
+          zephyr-modules: ${{ inputs.zephyr-modules }}
+          sixtron-revision: ${{ inputs.sixtron-revision }}
+          boards: ${{ inputs.boards }}
+
+      - name: Create the west workspace
+        uses: catie-aq/workflows/zephyr/init@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+      - name: Build the application
+        if: inputs.kind == 'application'
+        uses: catie-aq/workflows/zephyr/build@main
+        with:
+          application: ${{ env.PROJECT }}/${{ inputs.application }}
+          board: ${{ inputs.board }}
+          sysbuild: ${{ inputs.sysbuild }}
+          blobs: ${{ inputs.blobs }}
+          signing-key: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}
+
+      - name: Build the samples with Twister
+        if: inputs.kind == 'driver'
+        uses: catie-aq/workflows/zephyr/twister@main
+        with:
+          path: ${{ env.PROJECT }}/${{ inputs.samples-path }}
+          boards: ${{ inputs.boards }}

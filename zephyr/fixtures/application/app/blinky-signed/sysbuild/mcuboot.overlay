@@ -1,0 +1,2 @@
+/* Same partition table for the MCUboot image. */
+#include "../boards/flash_partitions.dtsi"

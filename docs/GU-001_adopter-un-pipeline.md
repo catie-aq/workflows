@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Fiches des pipelines en REF-003 à REF-006 | Sébastien Delpeuch |
+| 0.3 | 09/12/2026 | Pipeline Zephyr ci-only | Sébastien Delpeuch |
 
 ## Objet
 
@@ -34,9 +35,10 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un projet Python (uv ou poetry), sans livraison | `pipeline-python-ci-only` |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | `pipeline-python-service-trunk` |
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
+| une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci-only` (REF-011) |
 | autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci-only` |
 
-Zephyr, ROS, paquets publiés et services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
+Les shields et cartes Zephyr, ROS, les paquets publiés et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
 
 # Poser le fichier du projet
 
@@ -88,6 +90,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | Tous les pipelines | un `.pre-commit-config.yaml` à la racine, qui passe sur tout le dépôt |
 | Pipelines Python | un `pyproject.toml` géré par uv (`uv.lock`) ou poetry (`poetry.lock`), avec pytest dans les dépendances de développement ; `pytest-cov` si l'entrée `coverage` est activée |
 | `service-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; un chart Helm (`helm/` par défaut) qui lit l'image dans `image.repository` et `image.tag` ; l'accès au secret d'organisation `KUBECONFIG` |
+| Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 
 # Ce qui se passe

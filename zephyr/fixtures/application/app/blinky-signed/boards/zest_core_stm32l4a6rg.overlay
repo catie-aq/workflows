@@ -1,0 +1,7 @@
+/ {
+	chosen {
+		zephyr,code-partition = &slot0_partition;
+	};
+};
+
+#include "flash_partitions.dtsi"

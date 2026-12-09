@@ -1,0 +1,78 @@
+name: zephyr-manifest
+description: Write the west.yml used to test a Zephyr module (driver) against Zephyr and 6TRON boards.
+
+# The module under test is the checked-out directory itself: it becomes the
+# manifest repository of the workspace (west init -l), so Zephyr finds it
+# through its zephyr/module.yml, at the commit of the run. Never reads the
+# triggering event.
+
+inputs:
+  manifest-dir:
+    description: Directory of the module (holds zephyr/module.yml), where west.yml is written
+    required: true
+  zephyr-revision:
+    description: Zephyr revision
+    required: false
+    default: v4.4.0
+  zephyr-modules:
+    description: Zephyr modules to import besides cmsis and cmsis_6, comma separated
+    required: false
+    default: hal_stm32
+  sixtron-revision:
+    description: Revision of catie-aq/zephyr_6tron-manifest, which pins the 6TRON boards and connector
+    required: false
+    default: v4.4.0+202605
+  boards:
+    description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored)
+    required: false
+    default: zest_core_stm32l4a6rg
+
+runs:
+  using: composite
+  steps:
+    - name: Write west.yml
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+        ZEPHYR_REVISION: ${{ inputs.zephyr-revision }}
+        ZEPHYR_MODULES: ${{ inputs.zephyr-modules }}
+        SIXTRON_REVISION: ${{ inputs.sixtron-revision }}
+        BOARDS: ${{ inputs.boards }}
+      run: |
+        set -euo pipefail
+        if [ ! -f "$MANIFEST_DIR/zephyr/module.yml" ]; then
+          echo "::error title=zephyr-manifest::No zephyr/module.yml in '$MANIFEST_DIR': not a Zephyr module. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        if [ -f "$MANIFEST_DIR/west.yml" ]; then
+          echo "::error title=zephyr-manifest::'$MANIFEST_DIR' already has a west.yml, which is not supported yet. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' | grep -v '^$' | sort -u; }
+        {
+          echo "manifest:"
+          echo "  remotes:"
+          echo "    - name: zephyrproject-rtos"
+          echo "      url-base: https://github.com/zephyrproject-rtos"
+          echo "    - name: catie-6tron"
+          echo "      url-base: https://github.com/catie-aq"
+          echo "  projects:"
+          echo "    - name: zephyr"
+          echo "      remote: zephyrproject-rtos"
+          echo "      revision: \"$ZEPHYR_REVISION\""
+          echo "      import:"
+          echo "        name-allowlist:"
+          echo "          - cmsis"
+          echo "          - cmsis_6"
+          list "$ZEPHYR_MODULES" | sed 's/^/          - /'
+          echo "    - name: 6tron-manifest"
+          echo "      remote: catie-6tron"
+          echo "      repo-path: zephyr_6tron-manifest"
+          echo "      revision: \"$SIXTRON_REVISION\""
+          echo "      path: 6tron/6tron-manifest"
+          echo "      import:"
+          echo "        name-allowlist:"
+          echo "          - 6tron_connector"
+          list "$BOARDS" | sed 's/^/          - /'
+        } > "$MANIFEST_DIR/west.yml"
+        cat "$MANIFEST_DIR/west.yml"
