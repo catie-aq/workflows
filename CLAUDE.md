@@ -27,7 +27,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 - Pas d'entrée ni de pipeline pour un seul projet (règles de croissance, REF-002) ; jamais d'entrée qui insère une commande ou des arguments libres.
 - Dans un script d'action, les entrées passent par `env:`, jamais par `${{ }}` dans le texte du script.
 - Code, commentaires et messages de log en anglais ; doc en français.
-- Commits Conventional Commits en anglais, branches `type/description`, modifications par pull request avec les `internal-*` verts.
+- Commits Conventional Commits en anglais, branches `type/description`, modifications par pull request avec le run `internal.yml` vert (pendant le pilote, commits directs sur `main` acceptés).
 
 ## Doc
 
@@ -40,5 +40,5 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 
 - Dépôt destiné à être public : aucune information interne dans le code ni la doc (adresses, noms d'hôtes ou de nœuds, noms de cluster, namespaces de production, URL internes). Les valeurs propres à l'infrastructure passent par des secrets ou variables d'organisation.
 - Pendant le pilote, les appelants sont sur `@main` : une fusion s'applique aussitôt, déploiements compris.
-- `internal-test-service` déploie dans le namespace de test `ci-workflows` du cluster et désinstalle ses releases. Ne jamais cibler un autre namespace depuis les tests.
+- La section service de `internal.yml` déploie dans le namespace de test `ci-workflows` du cluster, avec des releases nommées par run (`ci-deploy-helm-<run_id>`…), et les désinstalle en fin de run, plus celles laissées depuis plus de 24 h. Ne jamais cibler un autre namespace depuis les tests.
 - `deploy-helm` ne doit jamais annuler un déploiement en cours (`cancel-in-progress` reste `false`) : un `helm upgrade` interrompu bloque la release en `pending-upgrade`.

@@ -35,9 +35,9 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
 | [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.3 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.2 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.3 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.3 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.3 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.4 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.4 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci-only.md) | Pipeline ci-only | 0.1 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci-only.md) | Pipeline Python ci-only | 0.1 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.1 | En vigueur |
@@ -55,15 +55,7 @@ REF-001 est la source de vérité de l'état du dépôt ; les autres documents y
 
 ## Workflows internes
 
-CI de ce dépôt, détaillée dans REF-001 :
-
-| Workflow | Rôle |
-| -------------------- | ---------------------------------------- |
-| `internal-lint.yml` | règles de structure et `actionlint` |
-| `internal-test-ci.yml` | test de `pipeline-ci-only` |
-| `internal-test-python.yml` | test de `pipeline-python-ci-only` sur des projets uv et poetry |
-| `internal-test-service.yml` | test des pipelines `service-trunk`, de la livraison et du déploiement Helm |
-| `internal-test-zephyr.yml` | test de `pipeline-zephyr-ci-only` sur une application, une application signée et un driver |
+CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci-only`, Python, Zephyr, service). Son dernier job, `internal`, échoue si une section a échoué et liste les jobs en cause dans le résumé du run.
 
 ## Convention des documents
 

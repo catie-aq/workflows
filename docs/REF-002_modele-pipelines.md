@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/ | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Variantes d'une thématique : aiguillage par le pipeline, nommage `<thématique>-<variante>-<phase>`, `ci-reject` | Sébastien Delpeuch |
+| 0.4 | 09/12/2026 | CI interne : un seul fichier, internal.yml | Sébastien Delpeuch |
 
 ## Objet
 
@@ -69,7 +70,7 @@ Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thémat
 
 # Règles de frontière
 
-Vérifiées à chaque pull request par `scripts/lint_structure.py` (workflow `internal-lint`).
+Vérifiées à chaque pull request par `scripts/lint_structure.py` (section lint de `internal.yml`).
 
 | Règle | Raison |
 | ---------------------------------------- | ---------------------------------------- |
@@ -95,7 +96,7 @@ GitHub n'accepte les workflows qu'à plat dans `.github/workflows/`. Constaté l
 | `pipeline-` | pipelines |
 | `ci-`, `version-`, `delivery-`, `deploy-` | workflows sans thématique, nommés `<phase>-<outil>` (`ci-pre-commit`, `delivery-docker`, `deploy-helm`) |
 | `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-driver-ci`) |
-| `internal-` | CI de ce dépôt, jamais appelée par les projets |
+| `internal.yml` | CI de ce dépôt, jamais appelée par les projets : un seul fichier, une section par partie du dépôt |
 
 Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `version`, `delivery`, `deploy`, `python`, `zephyr`, `ros`), un sous-dossier par action. Les projets de test d'un domaine vont dans `<domaine>/fixtures/`.
 

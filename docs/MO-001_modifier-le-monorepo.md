@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/, fiches des pipelines et workflows en documents REF (gabarit G1) | Sébastien Delpeuch |
+| 0.3 | 09/12/2026 | Tests dans internal.yml | Sébastien Delpeuch |
 
 ## Objet
 
@@ -52,7 +53,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 3. Écrire le code en respectant les règles de frontière (REF-002) : le pipeline seul lit l'événement, sans `steps:` ; un workflow n'appelle que des actions ; une action est composite, donne un `shell` à chaque `run`, passe ses entrées par `env:` plutôt que de les insérer dans le script. Commentaires et messages en anglais. Pendant le pilote, une action du dépôt s'appelle en `catie-aq/workflows/<domaine>/<action>@main`.
 
-4. Tester. Chaque pipeline est appelé par un workflow `internal-test-<thématique>` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans le fichier de sa thématique ; une nouvelle thématique ajoute un fichier `internal-test-<thématique>.yml`. Un test qui touche le cluster déploie dans le namespace de test et désinstalle ses releases en fin de run.
+4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien.
 
 5. Documenter, dans le même commit que le code :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
@@ -73,19 +74,19 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
    ./compile.sh --src-dir=docs    # si un document de docs/ a changé
    ```
 
-7. Ouvrir une pull request. Les workflows `internal-*` tournent sur le code de la branche ; ils doivent tous être verts. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`.
+7. Ouvrir une pull request. Le workflow `internal.yml` tourne sur le code de la branche ; tous ses jobs doivent être verts. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`.
 
 8. Fusionner. Pendant le pilote, la fusion s'applique aussitôt aux appelants : surveiller le premier run de chaque appelant de REF-001 touché par le changement.
 
 # Vérification
 
-- Les runs `internal-*` du commit de fusion sur `main` sont verts.
-- Pour un changement d'action : les runs `internal-*` de `main` après fusion sont verts, puisque la pull request a testé la version précédente de l'action.
+- Le run `internal.yml` du commit de fusion sur `main` est vert.
+- Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action.
 - REF-001 et les fiches décrivent le code fusionné ; aucune fiche ne manque (le lint le refuse).
 
 # Retour arrière
 
-- Revenir sur le commit fautif (`git revert`) par une pull request, puis vérifier que les runs `internal-*` repassent au vert.
+- Revenir sur le commit fautif (`git revert`) par une pull request, puis vérifier que le run `internal.yml` repasse au vert.
 - Si un déploiement est resté bloqué en `pending-upgrade` ou `pending-rollback` : `helm rollback <release> <révision> -n <namespace>` vers la dernière révision `deployed`.
 
 # Annexe : gabarits des fiches
