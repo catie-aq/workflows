@@ -1,7 +1,8 @@
 name: pipeline-zephyr-ci-only
 
-# Pipeline ci-only, theme zephyr: the Zephyr CI workflow, lint included, for an
-# application or a driver. A pipeline only chains workflows of this
+# Pipeline ci-only, theme zephyr: routes on the input kind to the CI workflow
+# of the variant (application or driver), lint included. An unknown kind fails
+# the run through ci-reject. A pipeline only chains workflows of this
 # repository, called by local path.
 
 on:
@@ -17,7 +18,7 @@ on:
         required: false
         default: .
       zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west)
+        description: Container image of the build job (Zephyr SDK and west); for a driver, also sets the Zephyr and 6TRON revisions
         type: string
         required: false
         default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
@@ -31,11 +32,6 @@ on:
         type: string
         required: false
         default: ""
-      sysbuild:
-        description: "application: build with sysbuild (MCUboot)"
-        type: boolean
-        required: false
-        default: false
       blobs:
         description: "application: module whose binary blobs are fetched before the build; empty for none"
         type: string
@@ -51,16 +47,6 @@ on:
         type: string
         required: false
         default: hal_stm32
-      zephyr-revision:
-        description: "driver: Zephyr revision, to change together with zephyr-image"
-        type: string
-        required: false
-        default: v4.4.0
-      sixtron-revision:
-        description: "driver: revision of catie-aq/zephyr_6tron-manifest (boards and connector)"
-        type: string
-        required: false
-        default: v4.4.0+202605
       samples-path:
         description: "driver: directory of the samples, relative to working-directory"
         type: string
@@ -75,19 +61,30 @@ on:
         required: false
 
 jobs:
-  ci:
-    uses: ./.github/workflows/zephyr-ci.yml
+  application:
+    if: inputs.kind == 'application'
+    uses: ./.github/workflows/zephyr-application-ci.yml
     with:
-      kind: ${{ inputs.kind }}
       working-directory: ${{ inputs.working-directory }}
       zephyr-image: ${{ inputs.zephyr-image }}
       application: ${{ inputs.application }}
       board: ${{ inputs.board }}
-      sysbuild: ${{ inputs.sysbuild }}
       blobs: ${{ inputs.blobs }}
+    secrets: inherit
+
+  driver:
+    if: inputs.kind == 'driver'
+    uses: ./.github/workflows/zephyr-driver-ci.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
       boards: ${{ inputs.boards }}
       zephyr-modules: ${{ inputs.zephyr-modules }}
-      zephyr-revision: ${{ inputs.zephyr-revision }}
-      sixtron-revision: ${{ inputs.sixtron-revision }}
       samples-path: ${{ inputs.samples-path }}
     secrets: inherit
+
+  unknown-kind:
+    if: inputs.kind != 'application' && inputs.kind != 'driver'
+    uses: ./.github/workflows/ci-reject.yml
+    with:
+      message: "Input kind must be application or driver, got '${{ inputs.kind }}'. See docs/REF-011_pipeline-zephyr-ci-only.md in catie-aq/workflows."

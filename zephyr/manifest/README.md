@@ -4,7 +4,7 @@ titre: Action zephyr/manifest
 
 # Action zephyr/manifest
 
-Écrit le `west.yml` qui sert à tester un module Zephyr (driver) avec Zephyr et les cartes 6TRON. Utilisée par le workflow `zephyr-ci` pour `kind: driver`.
+Écrit le `west.yml` qui sert à tester un module Zephyr (driver) avec Zephyr et les cartes 6TRON. Utilisée par le workflow `zephyr-driver-ci`.
 
 Fichier : `zephyr/manifest/action.yml` · Type : action composite
 
@@ -29,9 +29,7 @@ steps:
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `manifest-dir` | string | Dossier du module (avec `zephyr/module.yml`), où `west.yml` est écrit | oui | |
-| `zephyr-revision` | string | Version de Zephyr | non | `v4.4.0` |
 | `zephyr-modules` | string | Modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules | non | `hal_stm32` |
-| `sixtron-revision` | string | Révision de `catie-aq/zephyr_6tron-manifest`, qui fixe les cartes et le connecteur 6TRON | non | `v4.4.0+202605` |
 | `boards` | string | Cartes à importer du manifeste 6TRON, séparées par des virgules (ce qui suit un `/` est ignoré) | non | `zest_core_stm32l4a6rg` |
 
 ## Sorties
@@ -43,8 +41,10 @@ Aucune.
 
 ## Fonctionnement
 
-1. Échec avec un message explicite si `manifest-dir` n'a pas de `zephyr/module.yml`, ou s'il a déjà un `west.yml`.
-2. Écrit `manifest-dir/west.yml` : Zephyr à `zephyr-revision` avec `cmsis`, `cmsis_6` et `zephyr-modules` ; le manifeste 6TRON à `sixtron-revision`, limité à `6tron_connector` et aux cartes de `boards`.
+Le job doit tourner dans une image `ghcr.io/catie-aq/zephyr_docker` : les versions viennent de sa variable `WORKSPACE_VERSION`, de la forme `vX.Y.Z+AAAAMM`.
+
+1. Échec avec un message explicite si `manifest-dir` n'a pas de `zephyr/module.yml`, s'il a déjà un `west.yml`, ou si l'image n'a pas de `WORKSPACE_VERSION` valide.
+2. Écrit `manifest-dir/west.yml` : Zephyr à `vX.Y.Z` avec `cmsis`, `cmsis_6` et `zephyr-modules` ; `catie-aq/zephyr_6tron-manifest` à `vX.Y.Z+AAAAMM`, limité à `6tron_connector` et aux cartes de `boards`. Les deux révisions sont affichées dans le log.
 
 Le module testé ne figure pas dans le manifeste : c'est le dossier extrait, qui devient le dépôt de manifeste du workspace (`west init -l`). Zephyr le trouve comme module grâce à son `zephyr/module.yml`, au commit du run.
 
@@ -55,3 +55,4 @@ Aucune.
 ## Points d'attention
 
 - Un module qui a déjà son propre `west.yml` n'est pas encore pris en charge.
+- `WORKSPACE_VERSION` est le tag de `catie-aq/6tron_zephyr-workspace`, qui épingle Zephyr et le manifeste 6TRON. La déduction repose sur une convention de nommage entre ces dépôts, pas sur la construction de l'image. Constaté le 09/12/2026 : l'image `v4.4.0-202605-ci` porte `v4.4.0+202605`, et le workspace à ce tag épingle Zephyr `v4.4.0` et le manifeste 6TRON `v4.4.0+202605` ; l'image `v4.5.0-202611-ci` porte `v4.5.0+202611`, tag présent dans le manifeste 6TRON mais pas dans le workspace.

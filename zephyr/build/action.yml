@@ -1,7 +1,8 @@
 name: zephyr-build
 description: Build a Zephyr application with west build, MCUboot signing key included.
 
-# Expects a west workspace (zephyr/init) holding the application. With sysbuild, a signing key
+# Expects a west workspace (zephyr/init) holding the application. Builds with
+# sysbuild if and only if the application has a sysbuild.conf. A signing key
 # declared in <application>/sysbuild.conf is never read from the repository:
 # the build uses signing-key when given, otherwise the MCUboot development key
 # of the declared signature type. Never reads the triggering event.
@@ -14,10 +15,6 @@ inputs:
     description: Board to build for; empty to use the board set by the application
     required: false
     default: ""
-  sysbuild:
-    description: Build with sysbuild (MCUboot), true or false
-    required: false
-    default: "false"
   blobs:
     description: Module whose binary blobs are fetched before the build (west blobs fetch); empty for none
     required: false
@@ -43,42 +40,37 @@ runs:
       working-directory: ${{ inputs.application }}
       env:
         BOARD: ${{ inputs.board }}
-        SYSBUILD: ${{ inputs.sysbuild }}
         SIGNING_KEY: ${{ inputs.signing-key }}
       run: |
         set -euo pipefail
         args=(build --pristine always --build-dir "$RUNNER_TEMP/zephyr-build")
         [ -n "$BOARD" ] && args+=(--board "$BOARD")
         cmake_args=()
-        case "$SYSBUILD" in
-          true)
-            args+=(--sysbuild)
-            key=""
-            if [ -n "$SIGNING_KEY" ]; then
-              key="$RUNNER_TEMP/mcuboot-signing-key.pem"
-              trap 'rm -f "$key"' EXIT
-              (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
-              echo "Signing with the key given by the project."
-            elif grep -qs '^SB_CONFIG_BOOT_SIGNATURE_KEY_FILE=' sysbuild.conf; then
-              mcuboot=$(west list --format '{abspath}' mcuboot)
-              case "$(grep -so '^SB_CONFIG_BOOT_SIGNATURE_TYPE_[A-Z0-9_]*=y' sysbuild.conf || true)" in
-                *ECDSA_P256=y) key="$mcuboot/root-ec-p256.pem" ;;
-                *ED25519=y) key="$mcuboot/root-ed25519.pem" ;;
-                *RSA=y|"") key="$mcuboot/root-rsa-2048.pem" ;;
-                *)
-                  echo "::error title=zephyr-build::Unsupported MCUboot signature type in $PWD/sysbuild.conf. See zephyr/build/README.md in catie-aq/workflows."
-                  exit 1
-                  ;;
-              esac
-              echo "Signing with the MCUboot development key $(basename "$key")."
-            fi
-            [ -n "$key" ] && cmake_args+=("-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$key\"")
-            ;;
-          false) ;;
-          *)
-            echo "::error title=zephyr-build::Input sysbuild must be true or false, got '$SYSBUILD'."
-            exit 1
-            ;;
-        esac
+        # Sysbuild (MCUboot) if and only if the application has a sysbuild.conf.
+        if [ -f sysbuild.conf ]; then
+          args+=(--sysbuild)
+          key=""
+          if [ -n "$SIGNING_KEY" ]; then
+            key="$RUNNER_TEMP/mcuboot-signing-key.pem"
+            trap 'rm -f "$key"' EXIT
+            (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
+            echo "Signing with the key given by the project."
+          elif grep -qs '^SB_CONFIG_BOOT_SIGNATURE_KEY_FILE=' sysbuild.conf; then
+            mcuboot=$(west list --format '{abspath}' mcuboot)
+            case "$(grep -so '^SB_CONFIG_BOOT_SIGNATURE_TYPE_[A-Z0-9_]*=y' sysbuild.conf || true)" in
+              *ECDSA_P256=y) key="$mcuboot/root-ec-p256.pem" ;;
+              *ED25519=y) key="$mcuboot/root-ed25519.pem" ;;
+              *RSA=y|"") key="$mcuboot/root-rsa-2048.pem" ;;
+              *)
+                echo "::error title=zephyr-build::Unsupported MCUboot signature type in $PWD/sysbuild.conf. See zephyr/build/README.md in catie-aq/workflows."
+                exit 1
+                ;;
+            esac
+            echo "Signing with the MCUboot development key $(basename "$key")."
+          fi
+          if [ -n "$key" ]; then
+            cmake_args+=("-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE=\"$key\"")
+          fi
+        fi
         # west only works inside the workspace: build from the application directory.
         west "${args[@]}" . ${cmake_args[@]+-- "${cmake_args[@]}"}

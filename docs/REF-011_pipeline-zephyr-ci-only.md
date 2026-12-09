@@ -41,7 +41,6 @@ jobs:
       kind: application
       application: app
       board: zest_core_stm32l4a6rg
-      sysbuild: true
     secrets: inherit
 ```
 
@@ -55,15 +54,12 @@ Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, u
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `kind` | string | Type de projet : `application` ou `driver` | oui | |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; pour un driver, fixe aussi les versions de Zephyr et du manifeste 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
 | `application` | string | `application` : dossier de l'application, relatif à `working-directory` ; requis pour ce type | non | `""` |
 | `board` | string | `application` : carte cible ; vide pour la carte fixée par l'application | non | `""` |
-| `sysbuild` | boolean | `application` : compile avec sysbuild (MCUboot) | non | `false` |
 | `blobs` | string | `application` : module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
 | `boards` | string | `driver` : cartes, séparées par des virgules | non | `zest_core_stm32l4a6rg` |
 | `zephyr-modules` | string | `driver` : modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules | non | `hal_stm32` |
-| `zephyr-revision` | string | `driver` : version de Zephyr, à changer avec `zephyr-image` | non | `v4.4.0` |
-| `sixtron-revision` | string | `driver` : révision de `catie-aq/zephyr_6tron-manifest`, qui fixe les cartes et le connecteur 6TRON | non | `v4.4.0+202605` |
 | `samples-path` | string | `driver` : dossier des samples, relatif à `working-directory` | non | `samples` |
 
 # Secrets
@@ -84,13 +80,14 @@ Aucune.
 
 # Fonctionnement
 
-Appelle `zephyr-ci` en chemin local, avec les mêmes entrées, et lui transmet les secrets par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci-only`.
+Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 
-# Signature MCUboot
+| `kind` | Workflow appelé | Entrées transmises |
+| ------------ | -------------------- | ---------------------------------------- |
+| `application` | [`zephyr-application-ci`](REF-012_zephyr-application-ci.md) | `working-directory`, `zephyr-image`, `application`, `board`, `blobs` |
+| `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image`, `boards`, `zephyr-modules`, `samples-path` |
+| autre valeur | [`ci-reject`](REF-014_ci-reject.md) | message d'erreur : le run échoue |
 
-Avec `sysbuild: true`, la clé déclarée dans `<application>/sysbuild.conf` (`SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`) n'est jamais lue dans le dépôt :
+Les jobs des autres variantes apparaissent « skipped » dans le run. Les secrets passent par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci-only`.
 
-- si le projet a un secret `MCUBOOT_SIGNATURE_KEY`, le build signe avec cette clé, écrite dans un fichier temporaire supprimé en fin d'étape ;
-- sinon, si `sysbuild.conf` déclare une clé, le build signe avec la clé de développement de MCUboot du type de signature déclaré (`root-ec-p256.pem`, `root-ed25519.pem` ou `root-rsa-2048.pem`).
-
-L'image produite ne sert qu'à vérifier que le firmware se construit et se signe ; elle n'est pas publiée.
+Signature MCUboot des applications : voir REF-012.

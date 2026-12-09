@@ -1,4 +1,4 @@
-# Test project of zephyr-ci (kind: application), built by internal-test-zephyr.
+# Test project of zephyr-application-ci, built by internal-test-zephyr.
 manifest:
   remotes:
     - name: zephyrproject-rtos
