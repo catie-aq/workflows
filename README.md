@@ -55,7 +55,7 @@ REF-001 est la source de vérité de l'état du dépôt ; les autres documents y
 
 ## Workflows internes
 
-CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci-only`, Python, Zephyr, service). Son dernier job, `internal`, échoue si une section a échoué et liste les jobs en cause dans le résumé du run.
+CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci-only`, Python, Zephyr, service). Son dernier job, `internal`, échoue si une section a échoué, et explique chaque échec (étape, messages d'erreur, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run.
 
 ## Convention des documents
 

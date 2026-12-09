@@ -11,8 +11,9 @@ name: internal
 #   opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
 #   the cluster, with release names unique to the run
-# - result: one job, internal, that fails if any section failed: the check to
-#   require on pull requests
+# - result: one job, internal, that fails if any section failed (the check to
+#   require on pull requests) and explains each failure in the run summary and
+#   in a comment on the pull request
 
 on:
   pull_request:
@@ -242,7 +243,9 @@ jobs:
 
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
-  # or was cancelled, and lists them in the summary of the run.
+  # or was cancelled. scripts/internal_report.py explains each failure (failed
+  # step, error messages, end of the log) in the run summary and in one
+  # comment on the pull request, updated at each run.
 
   internal:
     name: internal
@@ -264,23 +267,34 @@ jobs:
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: write
     container:
       image: python:3.12
     steps:
-      - name: Summarize the sections
+      - uses: actions/checkout@v4
+
+      - name: Write the report
+        id: report
         env:
           NEEDS: ${{ toJSON(needs) }}
-        shell: python
+          GITHUB_TOKEN: ${{ github.token }}
+          REPORT_PATH: internal-report.md
+        run: python3 scripts/internal_report.py
+
+      - name: Post the report on the pull request
+        # A pull request from a fork gets a read-only token: no comment.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        with:
+          header: internal
+          path: internal-report.md
+
+      - name: Fail if a section failed
+        if: steps.report.outputs.failed == 'true'
         run: |
-          import json, os
-          needs = json.loads(os.environ["NEEDS"])
-          failed = [job for job, n in needs.items() if n["result"] in ("failure", "cancelled")]
-          lines = ["| Job | Result |", "| --- | --- |"]
-          lines += [f"| `{job}` | {n['result']} |" for job, n in needs.items()]
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write("\n".join(lines) + "\n")
-          for job in failed:
-              print(f"::error title=internal::Job {job} {needs[job]['result']}: open it in this run for the cause. See docs/MO-001_modifier-le-monorepo.md.")
-          if not failed:
-              print("All sections passed (skipped jobs do not apply to this event).")
-          raise SystemExit(1 if failed else 0)
+          echo "::error title=internal::At least one section failed: see the run summary or the comment on the pull request."
+          exit 1
