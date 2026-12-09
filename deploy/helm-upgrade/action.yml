@@ -1,0 +1,57 @@
+name: helm-upgrade
+description: Install or upgrade a Helm release from a chart of the repository and wait for it to be ready, with the image tag set in image.tag.
+
+# Expects deploy/helm-setup to have run in the same job. No --atomic: its own
+# rollback would delete the failing pods before helm-diagnose can read them;
+# helm-rollback does it afterwards. Never reads the triggering event.
+
+inputs:
+  release:
+    description: Name of the Helm release
+    required: true
+  namespace:
+    description: Kubernetes namespace, created if missing
+    required: true
+  chart:
+    description: Path of the chart, relative to the repository root
+    required: true
+  values-file:
+    description: Values file passed to --values; empty for the chart defaults only
+    required: false
+    default: ""
+  image-repository:
+    description: Image name, set with --set-string image.repository; empty to keep the chart value
+    required: false
+    default: ""
+  image-tag:
+    description: Image tag, set with --set-string image.tag
+    required: true
+  timeout:
+    description: Helm --timeout for the upgrade
+    required: false
+    default: 5m0s
+
+runs:
+  using: composite
+  steps:
+    - name: Upgrade the release
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        NAMESPACE: ${{ inputs.namespace }}
+        CHART: ${{ inputs.chart }}
+        VALUES: ${{ inputs.values-file }}
+        IMAGE_REPOSITORY: ${{ inputs.image-repository }}
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        TIMEOUT: ${{ inputs.timeout }}
+      run: |
+        set -euo pipefail
+        args=(upgrade "$RELEASE" "$CHART" --install --wait --timeout "$TIMEOUT"
+          --namespace "$NAMESPACE" --create-namespace --set-string "image.tag=$IMAGE_TAG")
+        if [ -n "$IMAGE_REPOSITORY" ]; then
+          args+=(--set-string "image.repository=$IMAGE_REPOSITORY")
+        fi
+        if [ -n "$VALUES" ]; then
+          args+=(--values "$VALUES")
+        fi
+        helm "${args[@]}"

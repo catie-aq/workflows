@@ -1,0 +1,108 @@
+name: pipeline-service-trunk
+
+# Pipeline service-trunk, no theme: pre-commit, Docker image, Helm deployment
+# on a single environment, image identified by the commit sha.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request: CI, then the image is built without being pushed;
+# - push or manual run on the default branch: CI, image pushed with the tag
+#   sha-<commit>, then deployed.
+# Concurrency: on a pull request, a new commit cancels the previous run. On a
+# branch, ci and delivery run one commit at a time, so commits reach deploy-helm
+# (serialized per release) in push order; a commit still waiting when a newer
+# one arrives is skipped, and the newer one is deployed.
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Docker build context, relative to the repository root
+        type: string
+        required: false
+        default: .
+      file:
+        description: Path of the Dockerfile; empty for <context>/Dockerfile
+        type: string
+        required: false
+        default: ""
+      target:
+        description: Target stage of a multi-stage Dockerfile
+        type: string
+        required: false
+        default: ""
+      release:
+        description: Name of the Helm release
+        type: string
+        required: true
+      namespace:
+        description: Kubernetes namespace of the release
+        type: string
+        required: true
+      chart:
+        description: Path of the chart, relative to the repository root
+        type: string
+        required: false
+        default: helm
+      values-file:
+        description: Values file passed to --values; empty for the chart defaults only
+        type: string
+        required: false
+        default: ""
+      timeout:
+        description: Helm --timeout for the upgrade and the rollback
+        type: string
+        required: false
+        default: 5m0s
+      environment:
+        description: GitHub environment of the deploy job (deployment history, environment secrets and protection rules); empty for none
+        type: string
+        required: false
+        default: ""
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ci-pre-commit.yml
+    with:
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+    secrets: inherit
+
+  delivery:
+    needs: ci
+    concurrency:
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-delivery
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: ${{ inputs.context }}
+      file: ${{ inputs.file }}
+      target: ${{ inputs.target }}
+      push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    secrets: inherit
+
+  deploy:
+    needs: delivery
+    if: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    uses: ./.github/workflows/deploy-helm.yml
+    with:
+      release: ${{ inputs.release }}
+      namespace: ${{ inputs.namespace }}
+      chart: ${{ inputs.chart }}
+      values-file: ${{ inputs.values-file }}
+      image-repository: ${{ needs.delivery.outputs.image }}
+      image-tag: ${{ needs.delivery.outputs.image-tag }}
+      timeout: ${{ inputs.timeout }}
+      environment: ${{ inputs.environment }}
+      show-pod-logs: ${{ github.event.repository.private }}
+    secrets: inherit

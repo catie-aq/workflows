@@ -1,0 +1,44 @@
+name: helm-revision
+description: Read the last revision of a Helm release (0 if the release does not exist yet).
+
+# Expects deploy/helm-setup to have run in the same job. Called before
+# helm-upgrade so that helm-diagnose and helm-rollback know whether the upgrade
+# created a revision. Never reads the triggering event.
+
+inputs:
+  release:
+    description: Name of the Helm release
+    required: true
+  namespace:
+    description: Kubernetes namespace of the release
+    required: true
+
+outputs:
+  revision:
+    description: Last revision number, 0 if the release does not exist
+    value: ${{ steps.read.outputs.revision }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read the last revision
+      id: read
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        NAMESPACE: ${{ inputs.namespace }}
+      run: |
+        set +e -uo pipefail
+        err=$(mktemp)
+        if history=$(helm history "$RELEASE" --namespace "$NAMESPACE" --max 1 --output json 2>"$err"); then
+          revision=$(printf '%s' "$history" | jq -r 'max_by(.revision) | .revision')
+        elif grep -q 'release: not found' "$err"; then
+          revision=0
+        fi
+        if ! [[ "${revision:-}" =~ ^[0-9]+$ ]]; then
+          cat "$err" >&2
+          echo "::error title=helm-revision::Unreadable history for release $RELEASE, deployment cancelled."
+          exit 1
+        fi
+        echo "Last revision of $RELEASE: $revision"
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"

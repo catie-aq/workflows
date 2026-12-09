@@ -1,0 +1,4 @@
+apiVersion: v2
+name: fixture-service
+description: Test chart of deploy-helm and the service-trunk pipelines.
+version: 0.1.0
