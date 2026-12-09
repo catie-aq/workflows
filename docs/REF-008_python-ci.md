@@ -1,14 +1,30 @@
 ---
 titre: CI Python
+projet_id: REF-008
+projet_name: CI Python
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
 ---
 
-# CI Python
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+
+## Objet
 
 Workflow de la phase `ci`, thématique Python : lint (pre-commit), puis tests (pytest) avec uv ou poetry. Il n'est pas appelé directement par les projets, mais par les pipelines Python.
 
 Fichier : `.github/workflows/python-ci.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
@@ -18,30 +34,30 @@ Fichier : `.github/workflows/python-ci.yml` · Déclencheur : `workflow_call` ·
 | `coverage` | boolean | Échoue sous 80 % de couverture (`pytest-cov` requis dans le projet) | non | `false` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
 Aucun.
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
 Aucune.
 
-## Fonctionnement
+# Fonctionnement
 
 1. Job `lint` (conteneur `pre-commit_docker`) : `actions/checkout@v4`, puis l'action [`ci/pre-commit`](../ci/pre-commit/README.md) sur tout le dépôt.
 2. Job `test`, après `lint` (conteneur `python-image`) : `actions/checkout@v4`, puis les actions [`python/setup`](../python/setup/README.md) et [`python/test`](../python/test/README.md) dans `working-directory`.
 
-## Dépendances
+# Dépendances
 
 - `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/python/setup@main`, `catie-aq/workflows/python/test@main`.
 
-## Points d'attention
+# Points d'attention
 
 - Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (voir le README, « Limites du pilote »).
 - Les dépendances privées (dépôts git `catie-aq`) ne sont pas encore prises en charge.

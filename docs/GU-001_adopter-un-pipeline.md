@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,12 +17,13 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
+| 0.2 | 09/12/2026 | Fiches des pipelines en REF-003 à REF-006 | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (`docs/pipeline-*.md`). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Pilote : les pipelines sont en statut Pilote (REF-001). Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 

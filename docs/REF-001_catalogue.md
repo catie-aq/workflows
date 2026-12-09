@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,10 +17,11 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
+| 0.2 | 09/12/2026 | Fiches des pipelines et workflows en REF-003 à REF-010 | Sébastien Delpeuch |
 
 ## Objet
 
-Ce catalogue est la source de vérité de l'état du dépôt : chaque pipeline, workflow et action, avec son rôle, son statut et ses appelants. Les autres documents y renvoient au lieu de le recopier. Le détail de chaque élément (entrées, secrets, sorties, fonctionnement) est dans sa fiche : `docs/<nom>.md` pour un workflow ou un pipeline, `<domaine>/<action>/README.md` pour une action.
+Ce catalogue est la source de vérité de l'état du dépôt : chaque pipeline, workflow et action, avec son rôle, son statut et ses appelants. Les autres documents y renvoient au lieu de le recopier. Le détail de chaque élément (entrées, secrets, sorties, fonctionnement) est dans sa fiche : un document REF de `docs/` pour un pipeline ou un workflow (lien sur le nom dans les tableaux ci-dessous), `<domaine>/<action>/README.md` pour une action.
 
 Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans REF-002.
 
@@ -37,10 +38,10 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 
 | Pipeline | Type | Thématique | Enchaîne | Statut | Appelants |
 | -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
-| [`pipeline-ci-only`](../docs/pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal-test-ci` |
-| [`pipeline-python-ci-only`](../docs/pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal-test-python` ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
-| [`pipeline-service-trunk`](../docs/pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
-| [`pipeline-python-service-trunk`](../docs/pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
+| [`pipeline-ci-only`](REF-003_pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal-test-ci` |
+| [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal-test-python` ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
+| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
+| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
 
 Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
@@ -48,10 +49,10 @@ Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipe
 
 | Workflow | Phase | Thématique | Runner | Conteneur | Actions | Statut |
 | -------------------- | ------- | ------- | -------------------- | -------------------- | -------------------- | ------- |
-| [`ci-pre-commit`](../docs/ci-pre-commit.md) | `ci` | aucune | `sonu-github-arc` | `ghcr.io/catie-aq/pre-commit_docker` | `ci/pre-commit` | Pilote |
-| [`python-ci`](../docs/python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
-| [`delivery-docker`](../docs/delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
-| [`deploy-helm`](../docs/deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
+| [`ci-pre-commit`](REF-007_ci-pre-commit.md) | `ci` | aucune | `sonu-github-arc` | `ghcr.io/catie-aq/pre-commit_docker` | `ci/pre-commit` | Pilote |
+| [`python-ci`](REF-008_python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
+| [`delivery-docker`](REF-009_delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
+| [`deploy-helm`](REF-010_deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
 
 # Actions
 

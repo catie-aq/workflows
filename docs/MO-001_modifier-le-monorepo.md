@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
+| 0.2 | 09/12/2026 | Doc regroupée dans docs/, fiches des pipelines et workflows en documents REF (gabarit G1) | Sébastien Delpeuch |
 
 ## Objet
 
@@ -54,13 +55,13 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 4. Tester. Chaque pipeline est appelé par un workflow `internal-test-<thématique>` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans le fichier de sa thématique ; une nouvelle thématique ajoute un fichier `internal-test-<thématique>.yml`. Un test qui touche le cluster déploie dans le namespace de test et désinstalle ses releases en fin de run.
 
 5. Documenter, dans le même commit que le code :
-   - fiche du workflow ou du pipeline : `docs/<nom du fichier sans extension>.md`, gabarit G1 (annexe) ;
+   - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
-   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté ;
+   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, révision et statut dans l'index ;
    - GU-001 ou REF-002 si l'usage ou le modèle change.
 
-   Les fiches n'ont ni révision ni historique : l'historique git suffit. Les documents `src/` suivent la convention du `README.md` (révision, historique des versions, statut).
+   Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md` : `revision` augmentée de 0.1, ligne dans l'historique des versions, révision et statut reportés dans l'index. Les fiches d'actions n'ont ni révision ni historique. Un workflow supprimé garde sa fiche, qui passe en statut « Obsolète » avec le commit de suppression.
 
 6. Vérifier en local :
 
@@ -69,7 +70,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
    uv run scripts/lint_structure.py
    uvx --from actionlint-py actionlint
    uvx pre-commit run --all-files
-   ./compile.sh    # si un document src/ a changé
+   ./compile.sh --src-dir=docs    # si un document de docs/ a changé
    ```
 
 7. Ouvrir une pull request. Les workflows `internal-*` tournent sur le code de la branche ; ils doivent tous être verts. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`.
@@ -89,53 +90,69 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 # Annexe : gabarits des fiches
 
-## G1 : fiche d'un workflow ou d'un pipeline
+## G1 : fiche d'un workflow ou d'un pipeline (document REF)
 
-Fichier `docs/<nom du fichier sans extension>.md`. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
+Fichier `docs/REF-<NNN>_<nom du fichier sans extension>.md`. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
 
 ````markdown
 ---
 titre: <Titre lisible>
+projet_id: REF-<NNN>
+projet_name: <Titre lisible, 40 caractères au plus>
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: <Prénom Nom>
+    email: <adresse>
+date: <Mois Année>
 ---
 
-# <Titre lisible>
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | <JJ/MM/AAAA> | Création | <Prénom Nom> |
+
+## Objet
 
 <Une ou deux phrases : ce que fait le workflow et qui l'appelle.>
 
 Fichier : `.github/workflows/<fichier>` · Déclencheur : `workflow_call` · Runner : `<runs-on>`
 
-## Utilisation
+# Utilisation
 
 <Pour un pipeline : le fichier pipeline.yml du projet.>
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
-## Fonctionnement
+# Fonctionnement
 
 <Jobs, conteneurs, étapes et actions appelées.>
 
-## Dépendances
+# Dépendances
 
 <Actions appelées, avec leur référence.>
 
-## Points d'attention
+# Points d'attention
 
 <Limites et comportements à connaître ; section omise s'il n'y a rien.>
 ````
 
 ## G2 : fiche d'une action
 
-Fichier `<domaine>/<action>/README.md`. Même structure que G1 sans la section Secrets, avec la ligne `Fichier : <domaine>/<action>/action.yml · Type : action composite` et un exemple d'utilisation en `steps:`.
+Fichier `<domaine>/<action>/README.md`, à côté du code de l'action, sans code de document : frontmatter `titre:` seul, titre de niveau 1, puis une ou deux phrases, la ligne `Fichier : <domaine>/<action>/action.yml · Type : action composite`, et les sections de niveau 2 Utilisation (exemple en `steps:`), Entrées, Sorties, Fonctionnement, Dépendances et Points d'attention. Les tableaux Entrées et Sorties suivent les règles de G1.

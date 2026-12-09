@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import lint_structure
+import yaml
 
 WORKFLOW_OK = """\
 name: python-ci
@@ -28,15 +29,45 @@ jobs:
 """
 
 
+def doc_text(code: str, interface: dict, sections: dict, level: str = "#") -> str:
+    """A documentation page whose tables match `interface`."""
+    body = (
+        f"---\ntitre: Doc\nprojet_id: {code}\nprojet_name: Doc\n---\n\n# Contexte\n\n"
+    )
+    for key, section in sections.items():
+        body += f"{level} {section}\n\n| Nom | Description |\n| --- | --- |\n"
+        body += "".join(f"| `{name}` | x |\n" for name in interface.get(key) or {})
+        body += "\n"
+    return body
+
+
+def write_readme(repo: Path) -> None:
+    links = "".join(
+        f"- [doc](docs/{d.name})\n" for d in sorted((repo / "docs").glob("*.md"))
+    )
+    (repo / "README.md").write_text(f"# repo\n\n{links}")
+
+
 def make_repo(tmp_path: Path, files: dict[str, str], docs: bool = True) -> Path:
     wf = tmp_path / ".github" / "workflows"
     wf.mkdir(parents=True)
     (tmp_path / "docs").mkdir()
-    for name, content in files.items():
+    for number, (name, content) in enumerate(files.items(), start=3):
         (wf / name).write_text(content)
         if docs and not name.startswith("internal-"):
-            (tmp_path / "docs" / f"{Path(name).stem}.md").write_text("# doc\n")
+            on = lint_structure._triggers(yaml.safe_load(content))
+            interface = on.get("workflow_call") or {}
+            (tmp_path / "docs" / f"REF-{number:03d}_{Path(name).stem}.md").write_text(
+                doc_text(
+                    f"REF-{number:03d}", interface, lint_structure.WORKFLOW_SECTIONS
+                )
+            )
+    write_readme(tmp_path)
     return tmp_path
+
+
+def doc_path(repo: Path, stem: str) -> Path:
+    return lint_structure.doc_of(repo, stem)[0]
 
 
 def test_valid_repository_has_no_error(tmp_path):
@@ -107,7 +138,7 @@ def test_shared_file_with_other_trigger_is_refused(tmp_path):
 def test_missing_doc_is_refused(tmp_path):
     repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK}, docs=False)
     errors = lint_structure.check(repo)
-    assert any("docs/python-ci.md" in e for e in errors)
+    assert any("<TYPE>-<NNN>_python-ci.md" in e for e in errors)
 
 
 def test_internal_workflows_are_free(tmp_path):
@@ -141,7 +172,9 @@ def add_action(
     folder.mkdir(parents=True)
     (folder / "action.yml").write_text(content)
     if readme:
-        (folder / "README.md").write_text("# action\n")
+        (folder / "README.md").write_text(
+            doc_text("x", yaml.safe_load(content), lint_structure.ACTION_SECTIONS, "##")
+        )
 
 
 def test_workflow_using_an_existing_action_is_accepted(tmp_path):
@@ -226,3 +259,101 @@ def test_hidden_and_fixture_folders_are_ignored(tmp_path):
     repo = make_repo(tmp_path, {})
     add_action(repo, ".venv/lib/x", readme=False)
     assert lint_structure.check(repo) == []
+
+
+def test_undocumented_input_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK})
+    doc = doc_path(repo, "python-ci")
+    doc.write_text(doc.read_text().replace("| `tool` | x |\n", ""))
+    errors = lint_structure.check(repo)
+    assert any("`tool` not documented" in e for e in errors)
+
+
+def test_documented_input_absent_from_code_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK})
+    doc = doc_path(repo, "python-ci")
+    doc.write_text(
+        doc.read_text().replace("| `tool` | x |\n", "| `tool` | x |\n| `old` | x |\n")
+    )
+    errors = lint_structure.check(repo)
+    assert any("`old` documented but absent" in e for e in errors)
+
+
+def test_wrong_documented_default_is_refused(tmp_path):
+    workflow = WORKFLOW_OK.replace("required: true}", "required: false, default: uv}")
+    repo = make_repo(tmp_path, {"python-ci.yml": workflow})
+    doc = doc_path(repo, "python-ci")
+    text = doc.read_text().replace(
+        "| Nom | Description |\n| --- | --- |\n| `tool` | x |",
+        "| Nom | Description | Défaut |\n| --- | --- | --- |\n| `tool` | x | `poetry` |",
+    )
+    doc.write_text(text)
+    errors = lint_structure.check(repo)
+    assert any("Défaut" in e for e in errors)
+
+
+def test_missing_section_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK})
+    doc = doc_path(repo, "python-ci")
+    doc.write_text(doc.read_text().replace("# Secrets", "# Autre"))
+    errors = lint_structure.check(repo)
+    assert any("missing section 'Secrets'" in e for e in errors)
+
+
+def test_action_readme_must_match_inputs(tmp_path):
+    repo = make_repo(tmp_path, {})
+    add_action(repo, "python/test")
+    readme = repo / "python/test/README.md"
+    readme.write_text(readme.read_text().replace("| `tool` | x |\n", ""))
+    errors = lint_structure.check(repo)
+    assert any("python/test/README.md" in e and "`tool`" in e for e in errors)
+
+
+def test_badly_named_doc_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {})
+    (repo / "docs" / "notes.md").write_text("# notes\n")
+    errors = lint_structure.check(repo)
+    assert any("docs/notes.md" in e and "<TYPE>-<NNN>" in e for e in errors)
+
+
+def test_projet_id_must_match_the_code(tmp_path):
+    repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK})
+    doc = doc_path(repo, "python-ci")
+    doc.write_text(doc.read_text().replace("projet_id: REF-003", "projet_id: REF-009"))
+    errors = lint_structure.check(repo)
+    assert any("projet_id" in e for e in errors)
+
+
+def test_duplicate_code_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {})
+    for slug in ("guide-a", "guide-b"):
+        (repo / "docs" / f"GU-001_{slug}.md").write_text(
+            "---\nprojet_id: GU-001\n---\n"
+        )
+    write_readme(repo)
+    errors = lint_structure.check(repo)
+    assert any("already used" in e for e in errors)
+
+
+def test_doc_missing_from_readme_index_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {"python-ci.yml": WORKFLOW_OK})
+    (repo / "README.md").write_text("# repo\n")
+    errors = lint_structure.check(repo)
+    assert any("index" in e for e in errors)
+
+
+def test_doc_of_a_missing_workflow_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {})
+    (repo / "docs" / "REF-003_python-ci.md").write_text(
+        "---\nprojet_id: REF-003\n---\n"
+    )
+    write_readme(repo)
+    errors = lint_structure.check(repo)
+    assert any("does not exist" in e for e in errors)
+
+
+def test_dead_link_is_refused(tmp_path):
+    repo = make_repo(tmp_path, {})
+    (repo / "README.md").write_text("# repo\n\nSee [x](docs/missing.md).\n")
+    errors = lint_structure.check(repo)
+    assert any("dead link docs/missing.md" in e for e in errors)

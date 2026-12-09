@@ -1,14 +1,30 @@
 ---
 titre: Pipeline Python service-trunk
+projet_id: REF-006
+projet_name: Pipeline Python service-trunk
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
 ---
 
-# Pipeline Python service-trunk
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+
+## Objet
 
 Pipeline du type `service-trunk`, thématique Python : lint et tests du projet Python (uv ou poetry), puis service en conteneur déployé avec Helm sur un seul environnement à chaque commit de la branche par défaut. L'image est identifiée par le sha du commit.
 
 Fichier : `.github/workflows/pipeline-python-service-trunk.yml` · Déclencheur : `workflow_call`
 
-## Utilisation
+# Utilisation
 
 Fichier `.github/workflows/pipeline.yml` du projet :
 
@@ -35,7 +51,7 @@ jobs:
 
 Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `image.tag` ; le pipeline renseigne les deux avec l'image qu'il vient de construire.
 
-## Entrées
+# Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
@@ -54,27 +70,27 @@ Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `i
 | `environment` | string | Environment GitHub du job de déploiement (historique des déploiements, secrets et règles de protection de l'environment) ; vide pour aucun | non | `""` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
 
-## Secrets
+# Secrets
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
 Aucun. Le pipeline transmet les secrets du projet par `secrets: inherit` ; `deploy-helm` y lit le secret d'organisation `KUBECONFIG`, qui doit être accessible au projet.
 
-## Sorties
+# Sorties
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
 
 Aucune.
 
-## Fonctionnement
+# Fonctionnement
 
 | Job | Appelle | Quand |
 | ------------ | -------------------- | ---------------------------------------- |
-| `ci` | [`python-ci`](python-ci.md) | toujours |
-| `delivery` | [`delivery-docker`](delivery-docker.md) | après `ci` ; pousse l'image seulement sur la branche par défaut |
-| `deploy` | [`deploy-helm`](deploy-helm.md) | après `delivery`, seulement sur un push ou un lancement manuel de la branche par défaut |
+| `ci` | [`python-ci`](REF-008_python-ci.md) | toujours |
+| `delivery` | [`delivery-docker`](REF-009_delivery-docker.md) | après `ci` ; pousse l'image seulement sur la branche par défaut |
+| `deploy` | [`deploy-helm`](REF-010_deploy-helm.md) | après `delivery`, seulement sur un push ou un lancement manuel de la branche par défaut |
 
 - Sur une pull request : CI, puis construction de l'image sans poussée, ce qui vérifie le Dockerfile avant la fusion.
 - Sur la branche par défaut : CI, image poussée avec le tag `sha-<commit>`, puis déploiement de ce tag.
@@ -84,6 +100,6 @@ Aucune.
   - `deploy-helm` fait passer les déploiements d'une même release l'un après l'autre, quel que soit le pipeline.
 - Les logs des conteneurs ne sont affichés en cas d'échec que si le dépôt appelant est privé.
 
-## Points d'attention
+# Points d'attention
 
 - Un échec de la CI sur la branche par défaut bloque la livraison et le déploiement : rien ne part en production sans tests verts.

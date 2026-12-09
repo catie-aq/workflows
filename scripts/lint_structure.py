@@ -4,10 +4,10 @@
 # ///
 """Check the structure rules of the monorepo.
 
-Rules (see README):
+Rules (see docs/REF-002_modele-pipelines.md):
 - every file of .github/workflows/ starts with a known prefix;
 - a shared file (anything but internal-*) is only triggered by workflow_call
-  and has its documentation in docs/<name>.md;
+  and has its documentation in docs/REF-<NNN>_<name>.md;
 - a pipeline (pipeline-*) has no steps and only calls workflows of this
   repository, by local path, that exist;
 - a workflow never reads the triggering event and only calls actions;
@@ -15,6 +15,15 @@ Rules (see README):
   reads the triggering event and gives a shell to each run step;
 - an action of this repository is referenced as catie-aq/workflows/<path>@main
   (never ./<path>, which resolves in the caller repository) and exists.
+
+Documentation rules (see docs/MO-001_modifier-le-monorepo.md):
+- docs/ only holds <TYPE>-<NNN>_<slug>.md files (TYPE in GU, MO, REF), each with
+  a unique code matching its projet_id, a projet_name of 40 characters at
+  most, and a link from the README index;
+- the Entrées, Secrets and Sorties tables of a workflow documentation, and the
+  Entrées and Sorties tables of an action README, match the code (names, and
+  the Type, Requis and Défaut columns when present);
+- relative links of the README, CONTRIBUTING, docs/ and action READMEs resolve.
 
 Usage: uv run scripts/lint_structure.py [repository root]
 """
@@ -45,8 +54,113 @@ LOCAL_WORKFLOW = re.compile(r"^\./\.github/workflows/([\w.-]+\.ya?ml)$")
 ACTION_DOMAINS = ("ci", "version", "delivery", "deploy", "python", "ros", "zephyr")
 SELF_PREFIX = "catie-aq/workflows/"
 # Temporary: while the repository is private, callers cannot check it out, so its
-# actions are referenced remotely on main (see README, "Limites du pilote").
+# actions are referenced remotely on main (see REF-002).
 SELF_REF = "main"
+DOC_NAME = re.compile(r"^(GU|MO|REF)-(\d{3})_([a-z0-9-]+)\.md$")
+PROJECT_NAME_MAX = 40
+WORKFLOW_SECTIONS = {"inputs": "Entrées", "secrets": "Secrets", "outputs": "Sorties"}
+ACTION_SECTIONS = {"inputs": "Entrées", "outputs": "Sorties"}
+MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+
+
+def doc_of(root: Path, stem: str) -> list[Path]:
+    """Documentation files of a shared workflow: docs/<TYPE>-<NNN>_<stem>.md."""
+    return sorted(
+        path
+        for path in (root / "docs").glob(f"*_{stem}.md")
+        if (match := DOC_NAME.match(path.name)) and match.group(3) == stem
+    )
+
+
+def table_rows(text: str) -> dict[str, dict[str, str]]:
+    """Rows of the tables of `text` whose first cell is a name in backticks, by name then column."""
+    rows: dict[str, dict[str, str]] = {}
+    header: list[str] = []
+    for line in text.splitlines():
+        if not line.startswith("|"):
+            header = []
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        name = re.fullmatch(r"`([^`]+)`", cells[0])
+        if name and header:
+            rows[name.group(1)] = dict(zip(header, cells))
+        elif not header:
+            header = cells
+    return rows
+
+
+def literal(value) -> str:
+    if isinstance(value, bool):
+        return str(value).lower()
+    return "" if value is None else str(value)
+
+
+def check_cells(where: str, name: str, spec, row: dict[str, str]) -> list[str]:
+    """Compare the Type, Requis and Défaut columns of a documented row with the code."""
+    spec = spec or {}
+    errors = []
+    expected = {"Requis": "oui" if spec.get("required") else "non"}
+    if "type" in spec:
+        expected["Type"] = str(spec["type"])
+    for column, value in expected.items():
+        cell = row.get(column, "").strip("`")
+        if column in row and cell != value:
+            errors.append(
+                f"{where} `{name}`: {column} {cell!r} in the documentation, {value!r} in the code"
+            )
+    if "Défaut" in row:
+        cell, default = row["Défaut"], literal(spec.get("default")).strip()
+        quoted = re.fullmatch(r"`([^`]*)`", cell)
+        if quoted:
+            shown = quoted.group(1).strip()
+            if len(shown) >= 2 and shown[0] == shown[-1] == '"':
+                shown = shown[
+                    1:-1
+                ]  # string written in quotes, `""` for the empty string
+        elif cell in ("", "-"):
+            shown = ""
+        else:
+            return errors  # default described in prose
+        if " ".join(shown.split()) != " ".join(default.split()):
+            errors.append(
+                f"{where} `{name}`: Défaut {shown!r} in the documentation, {default!r} in the code"
+            )
+    return errors
+
+
+def check_interface(
+    doc_path: Path, interface: dict, sections: dict, root: Path
+) -> list[str]:
+    """Check that the documented tables of `doc_path` match the declared interface."""
+    rel = doc_path.relative_to(root)
+    doc = doc_path.read_text()
+    errors = []
+    for key, section in sections.items():
+        if len(re.findall(rf"^#{{1,2}} {section}$", doc, re.MULTILINE)) > 1:
+            errors.append(f"{rel}: section {section!r} appears twice")
+        match = re.search(
+            rf"^#{{1,2}} {section}\n(.*?)(?=^#{{1,2}} |\Z)",
+            doc,
+            re.MULTILINE | re.DOTALL,
+        )
+        if match is None:
+            errors.append(f"{rel}: missing section {section!r}")
+            continue
+        declared = interface.get(key) or {}
+        found = table_rows(match.group(1))
+        errors += [
+            f"{rel}: {section} `{n}` not documented"
+            for n in sorted(set(declared) - set(found))
+        ]
+        errors += [
+            f"{rel}: {section} `{n}` documented but absent from the code"
+            for n in sorted(set(found) - set(declared))
+        ]
+        for name in sorted(set(declared) & set(found)):
+            errors += check_cells(
+                f"{rel}: {section}", name, declared[name], found[name]
+            )
+    return errors
 
 
 def check_step_uses(rel: Path, where: str, uses: str, root: Path) -> list[str]:
@@ -103,8 +217,17 @@ def check_file(path: Path, root: Path) -> list[str]:
         errors.append(
             f"{rel}: a shared file is only triggered by workflow_call, found {sorted(map(str, triggers))}"
         )
-    if not (root / "docs" / f"{path.stem}.md").is_file():
-        errors.append(f"{rel}: missing documentation docs/{path.stem}.md")
+    docs = doc_of(root, path.stem)
+    if len(docs) != 1:
+        errors.append(
+            f"{rel}: expected one documentation docs/<TYPE>-<NNN>_{path.stem}.md, found {len(docs)}"
+        )
+    elif "workflow_call" in triggers:
+        errors.extend(
+            check_interface(
+                docs[0], triggers["workflow_call"] or {}, WORKFLOW_SECTIONS, root
+            )
+        )
 
     jobs = doc.get("jobs") or {}
     if name.startswith("pipeline-"):
@@ -148,14 +271,18 @@ def check_action(path: Path, root: Path) -> list[str]:
         errors.append(
             f"{rel}: unknown domain {parts[0]!r}, expected one of {', '.join(ACTION_DOMAINS)}"
         )
-    if not (path.parent / "README.md").is_file():
-        errors.append(f"{rel}: missing documentation {rel.parent}/README.md")
     text = path.read_text()
+    spec = yaml.safe_load(text) or {}
+    readme = path.parent / "README.md"
+    if not readme.is_file():
+        errors.append(f"{rel}: missing documentation {rel.parent}/README.md")
+    else:
+        errors.extend(check_interface(readme, spec, ACTION_SECTIONS, root))
     if EVENT_CONTEXT.search(text):
         errors.append(
             f"{rel}: an action never reads the triggering event (github.event_name, github.ref...): take it as an input"
         )
-    runs = (yaml.safe_load(text) or {}).get("runs") or {}
+    runs = spec.get("runs") or {}
     if runs.get("using") != "composite":
         errors.append(
             f"{rel}: an action of this repository is composite, found {runs.get('using')!r}"
@@ -164,6 +291,62 @@ def check_action(path: Path, root: Path) -> list[str]:
         if isinstance(step, dict) and "run" in step and "shell" not in step:
             errors.append(f"{rel}: step {index + 1}: a run step needs a shell")
     errors.extend(check_steps(rel, "runs", runs.get("steps"), root))
+    return errors
+
+
+def check_docs(root: Path) -> list[str]:
+    """Check the docs/ folder, the README index and relative links."""
+    errors: list[str] = []
+    readme = root / "README.md"
+    readme_links = (
+        set(MD_LINK.findall(readme.read_text())) if readme.is_file() else set()
+    )
+    codes: dict[str, Path] = {}
+    shared = {
+        p.stem
+        for p in (root / ".github" / "workflows").glob("*.y*ml")
+        if not p.name.startswith("internal-")
+    }
+    docs = sorted((root / "docs").glob("*")) if (root / "docs").is_dir() else []
+    for path in docs:
+        rel = path.relative_to(root)
+        match = DOC_NAME.match(path.name)
+        if not match:
+            errors.append(
+                f"{rel}: docs/ only holds <TYPE>-<NNN>_<slug>.md files (TYPE in GU, MO, REF)"
+            )
+            continue
+        code = f"{match.group(1)}-{match.group(2)}"
+        if code in codes:
+            errors.append(f"{rel}: code {code} already used by {codes[code].name}")
+        codes[code] = path
+        front = path.read_text().split("---\n", 2)
+        meta = yaml.safe_load(front[1]) if len(front) == 3 and not front[0] else None
+        if not isinstance(meta, dict):
+            errors.append(f"{rel}: missing YAML frontmatter")
+        else:
+            if meta.get("projet_id") != code:
+                errors.append(
+                    f"{rel}: projet_id is {meta.get('projet_id')!r}, expected {code!r}"
+                )
+            if len(str(meta.get("projet_name", ""))) > PROJECT_NAME_MAX:
+                errors.append(
+                    f"{rel}: projet_name longer than {PROJECT_NAME_MAX} characters"
+                )
+        if f"docs/{path.name}" not in readme_links:
+            errors.append(f"README.md: no link to docs/{path.name} in the index")
+        slug = match.group(3)
+        if slug.startswith(PREFIXES) and slug not in shared:
+            errors.append(f"{rel}: documents {slug}.yml, which does not exist")
+    pages = [readme, root / "CONTRIBUTING.md", *docs]
+    pages += [
+        p for p in sorted(root.glob("*/*/README.md")) if not p.parts[-3].startswith(".")
+    ]
+    for page in pages:
+        if page.is_file() and page.suffix == ".md":
+            for target in MD_LINK.findall(page.read_text()):
+                if ":" not in target and not (page.parent / target).exists():
+                    errors.append(f"{page.relative_to(root)}: dead link {target}")
     return errors
 
 
@@ -176,6 +359,7 @@ def check(root: Path) -> list[str]:
         if any(part.startswith(".") for part in path.relative_to(root).parts):
             continue
         errors.extend(check_action(path, root))
+    errors.extend(check_docs(root))
     return errors
 
 
