@@ -11,6 +11,9 @@ name: internal
 #   opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
 #   the cluster, with release names unique to the run
+# - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
+#   only run if the change touches what they use (scripts/internal_changes.py);
+#   on push, schedule and manual runs, every job runs
 # - result: one job, internal, that fails if any section failed (the check to
 #   require on pull requests) and explains each failure in the run summary and
 #   in a comment on the pull request
@@ -20,6 +23,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Weekly full run: catches what breaks without a change of this repository
+  # (container images, cluster, third-party actions).
+  schedule:
+    - cron: "0 4 * * 1"
 
 permissions:
   contents: read
@@ -46,8 +53,33 @@ jobs:
         run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
+      - name: Check the gates of internal.yml
+        run: uv run scripts/internal_changes.py --check
       - name: Run actionlint
         run: uvx --from actionlint-py actionlint
+
+  # --- changes ---------------------------------------------------------------
+
+  changes:
+    name: changes
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    container:
+      image: python:3.12
+    outputs:
+      run: ${{ steps.select.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The merge commit of a pull request and its first parent, the base.
+          fetch-depth: 2
+      - name: Install uv
+        run: pip install --no-cache-dir --quiet uv
+      - name: Select the jobs to run
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+        run: uv run scripts/internal_changes.py
 
   # --- ci-only ---------------------------------------------------------------
 
@@ -57,12 +89,16 @@ jobs:
   # --- python ----------------------------------------------------------------
 
   python-uv:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-uv')
     uses: ./.github/workflows/pipeline-python-ci-only.yml
     with:
       tool: uv
       working-directory: python/fixtures/fixture-uv
 
   python-poetry:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-poetry')
     uses: ./.github/workflows/pipeline-python-ci-only.yml
     with:
       tool: poetry
@@ -71,6 +107,8 @@ jobs:
   # --- zephyr ----------------------------------------------------------------
 
   zephyr-application:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application')
     uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
     with:
       kind: application
@@ -80,6 +118,8 @@ jobs:
     secrets: inherit
 
   zephyr-application-signed:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application-signed')
     uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
     with:
       kind: application
@@ -91,6 +131,8 @@ jobs:
       CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
 
   zephyr-driver:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-driver')
     uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
     with:
       kind: driver
@@ -133,6 +175,8 @@ jobs:
   # that every pull request tests the push and the deployment.
 
   service-pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-pipeline')
     permissions:
       contents: read
       packages: write
@@ -146,6 +190,8 @@ jobs:
     secrets: inherit
 
   service-pipeline-python:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-pipeline-python')
     permissions:
       contents: read
       packages: write
@@ -160,7 +206,8 @@ jobs:
     secrets: inherit
 
   service-delivery:
-    if: github.ref != 'refs/heads/main'
+    needs: changes
+    if: github.ref != 'refs/heads/main' && contains(fromJSON(needs.changes.outputs.run), 'service-delivery')
     permissions:
       contents: read
       packages: write
@@ -171,7 +218,8 @@ jobs:
       push: true
 
   service-deploy:
-    needs: service-delivery
+    needs: [changes, service-delivery]
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-deploy')
     uses: ./.github/workflows/deploy-helm.yml
     with:
       release: ci-deploy-helm-${{ github.run_id }}
@@ -184,7 +232,8 @@ jobs:
     secrets: inherit
 
   service-check:
-    needs: [service-delivery, service-deploy]
+    needs: [changes, service-delivery, service-deploy]
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-check')
     runs-on: sonu-github-arc
     timeout-minutes: 10
     container:
@@ -206,8 +255,8 @@ jobs:
           [ "$actual" = "$EXPECTED" ]
 
   service-cleanup:
-    needs: [service-pipeline, service-pipeline-python, service-deploy, service-check]
-    if: always()
+    needs: [changes, service-pipeline, service-pipeline-python, service-deploy, service-check]
+    if: always() && contains(fromJSON(needs.changes.outputs.run), 'service-cleanup')
     runs-on: sonu-github-arc
     timeout-minutes: 15
     container:
@@ -252,6 +301,7 @@ jobs:
     if: always()
     needs:
       - lint
+      - changes
       - ci-only
       - python-uv
       - python-poetry

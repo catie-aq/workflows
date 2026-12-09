@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 09/12/2026 | Fiches des pipelines et workflows en REF-003 à REF-010 | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Pipeline Zephyr ci-only, workflows zephyr-application-ci, zephyr-driver-ci et ci-reject, actions zephyr/* | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | CI interne regroupée dans internal.yml | Sébastien Delpeuch |
+| 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
 
 ## Objet
 
@@ -80,11 +81,14 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipelin
 
 # Workflows internes
 
-CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main` et à la main. Elle n'est jamais appelée par les projets.
+CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main`, à la main et chaque lundi à 4 h UTC (run complet qui attrape ce qui casse sans modification du dépôt : images, cluster, actions tierces). Elle n'est jamais appelée par les projets.
+
+Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci-only` (pre-commit sur tout le dépôt) et le test du jeton tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion.
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
-| `internal.yml`, section lint | tests et exécution de `scripts/lint_structure.py`, puis `actionlint` |
+| `internal.yml`, section lint | tests des scripts, `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
+| `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
 | `internal.yml`, section ci-only | lance `pipeline-ci-only` sur ce dépôt |
 | `internal.yml`, section python | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
 | `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |

@@ -95,7 +95,7 @@ def render(
             out.append("")
     out += ["", f"[Open the run]({run_url})", ""]
     out.append(
-        "Skipped jobs do not apply to this event (for example, direct delivery is not run on main)."
+        "Skipped jobs are not affected by this change, or do not apply to this event (direct delivery is not run on main)."
     )
     return "\n".join(out) + "\n", failed
 
