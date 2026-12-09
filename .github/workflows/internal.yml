@@ -23,6 +23,11 @@ on:
 permissions:
   contents: read
 
+# A container job runs steps with sh by default; the scripts below need bash.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # --- lint ------------------------------------------------------------------
 
