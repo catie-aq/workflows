@@ -58,7 +58,8 @@ Le chart (dossier `helm/` par défaut) lit l'image dans `image.repository` et `i
 
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
-| `KUBECONFIG` | Kubeconfig du cluster, secret d'organisation transmis par `secrets: inherit` | oui |
+
+Aucun. Le pipeline transmet les secrets du projet par `secrets: inherit` ; `deploy-helm` y lit le secret d'organisation `KUBECONFIG`, qui doit être accessible au projet.
 
 ## Sorties
 

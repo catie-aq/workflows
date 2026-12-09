@@ -1,0 +1,96 @@
+---
+titre: Catalogue des pipelines, workflows et actions
+projet_id: REF-001
+projet_name: Catalogue des pipelines et workflows
+confidentiel: Public
+revision: 0.1
+authors:
+  - nom: Sébastien Delpeuch
+    email: s.delpeuch@catie.fr
+date: Décembre 2026
+---
+
+# Contexte
+
+## Historique des versions
+
+| Version | Date | Motif | Auteur |
+| -------- | ---------------- | ------------------------------------------- | -------------------- |
+| 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
+
+## Objet
+
+Ce catalogue est la source de vérité de l'état du dépôt : chaque pipeline, workflow et action, avec son rôle, son statut et ses appelants. Les autres documents y renvoient au lieu de le recopier. Le détail de chaque élément (entrées, secrets, sorties, fonctionnement) est dans sa fiche : `docs/<nom>.md` pour un workflow ou un pipeline, `<domaine>/<action>/README.md` pour une action.
+
+Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans REF-002.
+
+## Statuts
+
+| Statut | Sens |
+| ------------ | ---------------------------------------- |
+| Pilote | testé par la CI du dépôt et par des bancs ou des projets pilotes ; pas encore proposé aux autres projets |
+| Actif | proposé à tous les projets, versionné |
+| Obsolète | conservé pour ses appelants, à ne plus utiliser ; le remplaçant est indiqué |
+| Retiré | supprimé du dépôt ; gardé ici avec son commit de suppression |
+
+# Pipelines
+
+| Pipeline | Type | Thématique | Enchaîne | Statut | Appelants |
+| -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
+| [`pipeline-ci-only`](../docs/pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal-test-ci` |
+| [`pipeline-python-ci-only`](../docs/pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal-test-python` ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
+| [`pipeline-service-trunk`](../docs/pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
+| [`pipeline-python-service-trunk`](../docs/pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal-test-service` |
+
+Combinaisons prévues, pas encore construites : `pipeline-zephyr-ci-only`, `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
+
+# Workflows
+
+| Workflow | Phase | Thématique | Runner | Conteneur | Actions | Statut |
+| -------------------- | ------- | ------- | -------------------- | -------------------- | -------------------- | ------- |
+| [`ci-pre-commit`](../docs/ci-pre-commit.md) | `ci` | aucune | `sonu-github-arc` | `ghcr.io/catie-aq/pre-commit_docker` | `ci/pre-commit` | Pilote |
+| [`python-ci`](../docs/python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
+| [`delivery-docker`](../docs/delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
+| [`deploy-helm`](../docs/deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
+
+# Actions
+
+| Action | Rôle | Utilisée par | Statut |
+| -------------------- | ---------------------------------------- | -------------------- | ------- |
+| [`ci/pre-commit`](../ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci` | Pilote |
+| [`python/setup`](../python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` | Pilote |
+| [`python/test`](../python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` | Pilote |
+| [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` | Pilote |
+| [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et kubectl, écrit le kubeconfig | `deploy-helm` | Pilote |
+| [`deploy/helm-revision`](../deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` | Pilote |
+| [`deploy/helm-upgrade`](../deploy/helm-upgrade/README.md) | `helm upgrade --install --wait`, avec `image.repository` et `image.tag` | `deploy-helm` | Pilote |
+| [`deploy/helm-diagnose`](../deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` | Pilote |
+| [`deploy/helm-rollback`](../deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` | Pilote |
+
+# Workflows internes
+
+CI du dépôt lui-même, déclenchée sur pull request, push sur `main` et à la main. Ces workflows ne sont jamais appelés par les projets.
+
+| Workflow | Rôle |
+| -------------------- | ---------------------------------------- |
+| `internal-lint` | tests et exécution de `scripts/lint_structure.py`, puis `actionlint` |
+| `internal-test-ci` | lance `pipeline-ci-only` sur ce dépôt |
+| `internal-test-python` | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
+| `internal-test-service` | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, désinstallées en fin de run |
+
+# Runners et secrets
+
+| Élément | Usage | Constaté |
+| -------------------- | ---------------------------------------- | -------------------- |
+| Runner `sonu-github-arc` | tous les jobs (runners auto-hébergés de l'organisation, Docker disponible hors conteneur) | 09/12/2026 |
+| Secret d'organisation `KUBECONFIG` | lu par `deploy-helm` via `secrets: inherit` ; accessible à ce dépôt | 09/12/2026 |
+| `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
+
+# Points d'attention
+
+- Pilote : les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
+- `service-trunk` ne prend pas encore en charge les secrets applicatifs, les sous-modules privés ni les arguments de construction Docker.
+- Le namespace de test `ci-workflows` est écrit en dur dans `internal-test-service` ; à passer en variable avant le passage du dépôt en public.
+- Avant le passage en public : les jobs de `internal-test-service` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
+- Le diagnostic de `deploy-helm` affiche les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
+- `actions/checkout@v4` tourne sur Node.js 20, déprécié par GitHub (avertissement dans les runs).
