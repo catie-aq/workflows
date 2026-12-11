@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.5
+revision: 0.6
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -21,6 +21,7 @@ date: Décembre 2026
 | 0.3 | 09/12/2026 | Pipeline Zephyr ci-only, workflows zephyr-application-ci, zephyr-driver-ci et ci-reject, actions zephyr/* | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | CI interne regroupée dans internal.yml | Sébastien Delpeuch |
 | 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
+| 0.6 | 11/12/2026 | Premier appelant réel de pipeline-python-service-trunk : sonu_kiosk | Sébastien Delpeuch |
 
 ## Objet
 
@@ -44,7 +45,7 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 | [`pipeline-ci-only`](REF-003_pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci-only) |
 | [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
 | [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
-| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
+| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) |
 | [`pipeline-zephyr-ci-only`](REF-011_pipeline-zephyr-ci-only.md) | `ci-only` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 
 Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
