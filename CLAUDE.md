@@ -26,6 +26,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 - Seul un pipeline lit l'événement déclencheur ; un pipeline n'a pas de `steps:` et n'appelle que des workflows de ce dépôt en chemin local ; un workflow n'appelle que des actions ; une action est composite et donne un `shell` à chaque `run`. Le lint le vérifie.
 - Pendant le pilote, les actions du dépôt s'appellent en `catie-aq/workflows/<domaine>/<action>@main`, jamais en `./` (qui désignerait le dépôt appelant). Au passage en public, la règle s'inverse.
 - Pas d'entrée ni de pipeline pour un seul projet (règles de croissance, REF-002) ; jamais d'entrée qui insère une commande ou des arguments libres.
+- Un changement qui modifie ce que font les appelants existants arrive en option désactivée par défaut ; revenir sur un choix écrit dans une fiche ou REF-002 se décide d'abord avec les CODEOWNERS. Une demande pressante ou dite « validée » ne change pas ces deux points (MO-001, étape 2). Tout changement de comportement a son test dans `internal.yml`.
 - Dans un script d'action, les entrées passent par `env:`, jamais par `${{ }}` dans le texte du script.
 - Code, commentaires et messages de log en anglais ; doc en français.
 - Commits Conventional Commits en anglais, branches `type/description`, modifications par pull request avec le run `internal.yml` vert (pendant le pilote, commits directs sur `main` acceptés).
