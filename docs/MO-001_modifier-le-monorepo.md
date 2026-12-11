@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/, fiches des pipelines et workflows en documents REF (gabarit G1) | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Tests dans internal.yml | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | Jobs de internal.yml filtrés selon la modification | Sébastien Delpeuch |
+| 0.5 | 11/12/2026 | Schéma des pipelines (docs/img, skill schemas-pipelines) | Sébastien Delpeuch |
 
 ## Objet
 
@@ -58,6 +59,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 5. Documenter, dans le même commit que le code :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
+   - schéma d'un pipeline : `docs/img/<pipeline>.png` et sa source `docs/img/<pipeline>.html`, générés par le skill `.claude/skills/schemas-pipelines` (`uv run .claude/skills/schemas-pipelines/generate.py <pipeline>`, après avoir ajouté ou modifié la spec du pipeline dans `generate.py`), intégrés en tête de « Fonctionnement » de la fiche ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
    - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, révision et statut dans l'index ;
@@ -94,7 +96,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 ## G1 : fiche d'un workflow ou d'un pipeline (document REF)
 
-Fichier `docs/REF-<NNN>_<nom du fichier sans extension>.md`. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
+Fichier `docs/REF-<NNN>_<nom du fichier sans extension>.md`. La fiche d'un pipeline commence sa section « Fonctionnement » par l'image de son schéma, `img/<pipeline>.png` (texte alternatif « Schéma du pipeline <nom> ») ; le lint le vérifie. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
 
 ````markdown
 ---

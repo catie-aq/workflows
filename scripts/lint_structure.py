@@ -20,7 +20,10 @@ Rules (see docs/REF-002_modele-pipelines.md):
 Documentation rules (see docs/MO-001_modifier-le-monorepo.md):
 - docs/ only holds <TYPE>-<NNN>_<slug>.md files (TYPE in GU, MO, REF), each with
   a unique code matching its projet_id, a projet_name of 40 characters at
-  most, and a link from the README index;
+  most, and a link from the README index, plus the img/ folder;
+- docs/img/ only holds <name>.png diagrams, each with its <name>.html source
+  and used by a document; the documentation of a pipeline embeds
+  img/<pipeline>.png (diagrams: .claude/skills/schemas-pipelines);
 - the Entrées, Secrets and Sorties tables of a workflow documentation, and the
   Entrées and Sorties tables of an action README, match the code (names, and
   the Type, Requis and Défaut columns when present);
@@ -69,6 +72,7 @@ PROJECT_NAME_MAX = 40
 WORKFLOW_SECTIONS = {"inputs": "Entrées", "secrets": "Secrets", "outputs": "Sorties"}
 ACTION_SECTIONS = {"inputs": "Entrées", "outputs": "Sorties"}
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
+IMG_DIR = "img"
 
 
 def doc_of(root: Path, stem: str) -> list[Path]:
@@ -302,6 +306,40 @@ def check_action(path: Path, root: Path) -> list[str]:
     return errors
 
 
+def check_images(root: Path, docs: list[Path], shared: set[str]) -> list[str]:
+    """Check docs/img/ and the diagram embedded in each pipeline documentation."""
+    errors: list[str] = []
+    img = root / "docs" / IMG_DIR
+    files = sorted(img.iterdir()) if img.is_dir() else []
+    links: dict[Path, set[str]] = {
+        doc: set(MD_LINK.findall(doc.read_text())) for doc in docs if doc.is_file()
+    }
+    used = {target for targets in links.values() for target in targets}
+    for path in files:
+        rel = path.relative_to(root)
+        if path.is_dir() or path.suffix not in (".png", ".html"):
+            errors.append(
+                f"{rel}: docs/img/ only holds <name>.png diagrams and their <name>.html source"
+            )
+        elif path.suffix == ".png":
+            if not path.with_suffix(".html").is_file():
+                errors.append(f"{rel}: no {path.stem}.html source next to the diagram")
+            if f"{IMG_DIR}/{path.name}" not in used:
+                errors.append(f"{rel}: not used by any document in docs/")
+        elif not path.with_suffix(".png").is_file():
+            errors.append(f"{rel}: source of {path.stem}.png, which does not exist")
+    for doc, targets in links.items():
+        match = DOC_NAME.match(doc.name)
+        slug = match.group(3) if match else ""
+        if slug in shared and slug.startswith("pipeline-"):
+            if f"{IMG_DIR}/{slug}.png" not in targets:
+                errors.append(
+                    f"{doc.relative_to(root)}: missing the diagram {IMG_DIR}/{slug}.png"
+                    " of the pipeline (skill schemas-pipelines)"
+                )
+    return errors
+
+
 def check_docs(root: Path) -> list[str]:
     """Check the docs/ folder, the README index and relative links."""
     errors: list[str] = []
@@ -315,7 +353,8 @@ def check_docs(root: Path) -> list[str]:
         for p in (root / ".github" / "workflows").glob("*.y*ml")
         if not is_internal(p.name)
     }
-    docs = sorted((root / "docs").glob("*")) if (root / "docs").is_dir() else []
+    entries = sorted((root / "docs").glob("*")) if (root / "docs").is_dir() else []
+    docs = [p for p in entries if not (p.is_dir() and p.name == IMG_DIR)]
     for path in docs:
         rel = path.relative_to(root)
         match = DOC_NAME.match(path.name)
@@ -346,6 +385,7 @@ def check_docs(root: Path) -> list[str]:
         slug = match.group(3)
         if slug.startswith(PREFIXES) and slug not in shared:
             errors.append(f"{rel}: documents {slug}.yml, which does not exist")
+    errors.extend(check_images(root, docs, shared))
     pages = [readme, root / "CONTRIBUTING.md", *docs]
     pages += [
         p for p in sorted(root.glob("*/*/README.md")) if not p.parts[-3].startswith(".")
