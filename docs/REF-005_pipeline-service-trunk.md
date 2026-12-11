@@ -3,7 +3,7 @@ titre: Pipeline service-trunk
 projet_id: REF-005
 projet_name: Pipeline service-trunk
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 
 ## Objet
 
@@ -80,6 +81,8 @@ Aucun. Le pipeline transmet les secrets du projet par `secrets: inherit` ; `depl
 Aucune.
 
 # Fonctionnement
+
+![Schéma du pipeline service-trunk](img/pipeline-service-trunk.png)
 
 | Job | Appelle | Quand |
 | ------------ | -------------------- | ---------------------------------------- |

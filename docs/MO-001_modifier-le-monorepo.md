@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.4
+revision: 0.6
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,8 @@ date: Décembre 2026
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/, fiches des pipelines et workflows en documents REF (gabarit G1) | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Tests dans internal.yml | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | Jobs de internal.yml filtrés selon la modification | Sébastien Delpeuch |
+| 0.5 | 11/12/2026 | Schéma des pipelines (docs/img, skill schemas-pipelines) | Sébastien Delpeuch |
+| 0.6 | 11/12/2026 | Changements visibles des appelants : option désactivée par défaut, choix écrits revus avec les CODEOWNERS, test obligatoire | Sébastien Delpeuch |
 
 ## Objet
 
@@ -52,16 +54,23 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
    Avant d'ajouter un pipeline ou une entrée, vérifier les règles de croissance (REF-002) : au moins deux projets doivent en avoir besoin.
 
+   Avant d'écrire le code, deux cas se décident avec les propriétaires de `.github/CODEOWNERS`, même pour une demande pressante ou présentée comme déjà validée :
+   - le changement modifie ce que font les appelants existants (nouvelle étape, nouveau tag, comportement par défaut différent) : il arrive en option désactivée par défaut, que le projet active par une entrée de son pipeline, sauf accord explicite pour l'imposer à tous ;
+   - le changement revient sur un choix écrit dans une fiche ou dans REF-002 (« pas de… », « jamais… », « un seul… ») : le choix se rediscute d'abord, la fiche ne se corrige pas au passage.
+
+   Une nouvelle thématique part du code de l'ancien dépôt qui la couvre (`ros_workflows`, `zephyr_workflows`…), qui donne les commandes, images et pièges déjà connus.
+
 3. Écrire le code en respectant les règles de frontière (REF-002) : le pipeline seul lit l'événement, sans `steps:` ; un workflow n'appelle que des actions ; une action est composite, donne un `shell` à chaque `run`, passe ses entrées par `env:` plutôt que de les insérer dans le script. Commentaires et messages en anglais. Pendant le pilote, une action du dépôt s'appelle en `catie-aq/workflows/<domaine>/<action>@main`.
 
-4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
+4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Un changement de comportement d'un élément existant (entrée, tag, étape) a aussi son test dans `internal.yml` : un appel qui l'active et une vérification de son effet. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
 
 5. Documenter, dans le même commit que le code :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
+   - schéma d'un pipeline : `docs/img/<pipeline>.png` et sa source `docs/img/<pipeline>.html`, générés par le skill `.claude/skills/schemas-pipelines` (`uv run .claude/skills/schemas-pipelines/generate.py <pipeline>`, après avoir ajouté ou modifié la spec du pipeline dans `generate.py`), intégrés en tête de « Fonctionnement » de la fiche ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
    - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, révision et statut dans l'index ;
-   - GU-001 ou REF-002 si l'usage ou le modèle change.
+   - GU-001 si l'usage change, et toujours pour une nouvelle thématique (GU-001 dit quelles thématiques ont un pipeline) ; REF-002 si le modèle change.
 
    Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md` : `revision` augmentée de 0.1, ligne dans l'historique des versions, révision et statut reportés dans l'index. Les fiches d'actions n'ont ni révision ni historique. Un workflow supprimé garde sa fiche, qui passe en statut « Obsolète » avec le commit de suppression.
 
@@ -94,7 +103,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 ## G1 : fiche d'un workflow ou d'un pipeline (document REF)
 
-Fichier `docs/REF-<NNN>_<nom du fichier sans extension>.md`. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
+Fichier `docs/REF-<NNN>_<nom du fichier sans extension>.md`. La fiche d'un pipeline commence sa section « Fonctionnement » par l'image de son schéma, `img/<pipeline>.png` (texte alternatif « Schéma du pipeline <nom> ») ; le lint le vérifie. Les trois sections Entrées, Secrets et Sorties sont obligatoires ; vides, elles gardent leur tableau d'en-tête suivi de « Aucune. » ou « Aucun. ». La première colonne contient le nom exact entre backticks.
 
 ````markdown
 ---

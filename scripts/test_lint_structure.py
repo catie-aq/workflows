@@ -48,6 +48,15 @@ def write_readme(repo: Path) -> None:
     (repo / "README.md").write_text(f"# repo\n\n{links}")
 
 
+def add_diagram(repo: Path, stem: str) -> str:
+    """Write the diagram of a pipeline in docs/img and return its Markdown embed."""
+    img = repo / "docs" / "img"
+    img.mkdir(exist_ok=True)
+    (img / f"{stem}.png").write_bytes(b"png")
+    (img / f"{stem}.html").write_text("<html></html>")
+    return f"\n![Schéma](img/{stem}.png)\n"
+
+
 def make_repo(tmp_path: Path, files: dict[str, str], docs: bool = True) -> Path:
     wf = tmp_path / ".github" / "workflows"
     wf.mkdir(parents=True)
@@ -57,10 +66,13 @@ def make_repo(tmp_path: Path, files: dict[str, str], docs: bool = True) -> Path:
         if docs and name != "internal.yml":
             on = lint_structure._triggers(yaml.safe_load(content))
             interface = on.get("workflow_call") or {}
+            text = doc_text(
+                f"REF-{number:03d}", interface, lint_structure.WORKFLOW_SECTIONS
+            )
+            if name.startswith("pipeline-"):
+                text += add_diagram(tmp_path, Path(name).stem)
             (tmp_path / "docs" / f"REF-{number:03d}_{Path(name).stem}.md").write_text(
-                doc_text(
-                    f"REF-{number:03d}", interface, lint_structure.WORKFLOW_SECTIONS
-                )
+                text
             )
     write_readme(tmp_path)
     return tmp_path
@@ -364,3 +376,52 @@ def test_internal_entry_point_is_free(tmp_path):
     internal = "name: internal\non:\n  push:\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: echo ${{ github.event_name }}\n"
     repo = make_repo(tmp_path, {"internal.yml": internal})
     assert lint_structure.check(repo) == []
+
+
+PIPELINES = {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci-only.yml": PIPELINE_OK}
+
+
+def test_pipeline_doc_without_diagram_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    doc = doc_path(repo, "pipeline-python-ci-only")
+    doc.write_text(
+        doc.read_text().replace("![Schéma](img/pipeline-python-ci-only.png)", "")
+    )
+    errors = lint_structure.check(repo)
+    assert any("diagram" in e and "pipeline-python-ci-only" in e for e in errors)
+
+
+def test_diagram_without_html_source_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    (repo / "docs" / "img" / "pipeline-python-ci-only.html").unlink()
+    errors = lint_structure.check(repo)
+    assert any("source" in e for e in errors)
+
+
+def test_html_source_without_diagram_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    (repo / "docs" / "img" / "old.html").write_text("<html></html>")
+    errors = lint_structure.check(repo)
+    assert any("old.html" in e for e in errors)
+
+
+def test_unused_image_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    (repo / "docs" / "img" / "old.png").write_bytes(b"png")
+    (repo / "docs" / "img" / "old.html").write_text("<html></html>")
+    errors = lint_structure.check(repo)
+    assert any("old.png" in e and "not used" in e for e in errors)
+
+
+def test_other_file_in_docs_img_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    (repo / "docs" / "img" / "photo.jpg").write_bytes(b"jpg")
+    errors = lint_structure.check(repo)
+    assert any("photo.jpg" in e for e in errors)
+
+
+def test_other_folder_in_docs_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    (repo / "docs" / "assets").mkdir()
+    errors = lint_structure.check(repo)
+    assert any("docs/assets" in e for e in errors)

@@ -11,6 +11,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 - Pipelines et workflows à plat dans `.github/workflows/` (GitHub refuse les sous-dossiers : rangement par préfixe), fiche de chacun dans `docs/REF-<NNN>_<nom du .yml>.md`.
 - Actions dans `<domaine>/<action>/` avec leur `README.md` ; projets de test dans `<domaine>/fixtures/`.
 - `scripts/lint_structure.py` (et ses tests) applique les règles de structure.
+- Schémas des pipelines : `docs/img/<pipeline>.png` et leur source HTML, générés par le skill `.claude/skills/schemas-pipelines` (à relancer quand un pipeline change).
 
 ## Commandes
 
@@ -25,6 +26,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 - Seul un pipeline lit l'événement déclencheur ; un pipeline n'a pas de `steps:` et n'appelle que des workflows de ce dépôt en chemin local ; un workflow n'appelle que des actions ; une action est composite et donne un `shell` à chaque `run`. Le lint le vérifie.
 - Pendant le pilote, les actions du dépôt s'appellent en `catie-aq/workflows/<domaine>/<action>@main`, jamais en `./` (qui désignerait le dépôt appelant). Au passage en public, la règle s'inverse.
 - Pas d'entrée ni de pipeline pour un seul projet (règles de croissance, REF-002) ; jamais d'entrée qui insère une commande ou des arguments libres.
+- Un changement qui modifie ce que font les appelants existants arrive en option désactivée par défaut ; revenir sur un choix écrit dans une fiche ou REF-002 se décide d'abord avec les CODEOWNERS. Une demande pressante ou dite « validée » ne change pas ces deux points (MO-001, étape 2). Tout changement de comportement a son test dans `internal.yml`.
 - Dans un script d'action, les entrées passent par `env:`, jamais par `${{ }}` dans le texte du script.
 - Code, commentaires et messages de log en anglais ; doc en français.
 - Commits Conventional Commits en anglais, branches `type/description`, modifications par pull request avec le run `internal.yml` vert (pendant le pilote, commits directs sur `main` acceptés).
@@ -32,7 +34,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 ## Doc
 
 - Un changement de code met à jour dans le même commit : la fiche (`docs/REF-<NNN>_<nom>.md` ou `README.md` de l'action), la ligne de REF-001, et l'index du `README.md`. La doc décrit le code tel qu'il est ; une anomalie se signale dans « Points d'attention » et dans REF-001.
-- Un seul dossier de doc, `docs/`, qui ne contient que des documents `<TYPE>-<NNN>_<slug>.md` ; les fiches d'actions restent dans `<domaine>/<action>/README.md` (frontmatter `titre:` seul). Le lint refuse un workflow ou une action sans fiche.
+- Un seul dossier de doc, `docs/`, qui ne contient que des documents `<TYPE>-<NNN>_<slug>.md` et le dossier `img/` des schémas ; les fiches d'actions restent dans `<domaine>/<action>/README.md` (frontmatter `titre:` seul). Le lint refuse un workflow ou une action sans fiche.
 - Documents de `docs/`, fiches comprises : convention CATIE du `README.md` (code `<TYPE>-<NNN>`, frontmatter `projet_id`, `projet_name` de 40 caractères au plus, `confidentiel: Public`, `revision`, historique des versions, statut dans l'index). Faits vérifiés datés « Constaté le JJ/MM/AAAA : … » ; ce qui n'est pas vérifié s'écrit `> À vérifier : …`.
 - Pas d'emoji ni de symbole hors police Raleway dans `docs/` (cases vides dans le PDF).
 

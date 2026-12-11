@@ -3,7 +3,7 @@ titre: Pipeline Zephyr ci-only
 projet_id: REF-011
 projet_name: Pipeline Zephyr ci-only
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
+| 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 
 ## Objet
 
@@ -79,6 +80,8 @@ Les projets transmettent les deux par `secrets: inherit`, sans les nommer.
 Aucune.
 
 # Fonctionnement
+
+![Schéma du pipeline Zephyr ci-only](img/pipeline-zephyr-ci-only.png)
 
 Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 
