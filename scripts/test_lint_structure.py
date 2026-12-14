@@ -19,7 +19,7 @@ jobs:
 """
 
 PIPELINE_OK = """\
-name: pipeline-python-ci-only
+name: pipeline-python-ci
 on:
   workflow_call:
 jobs:
@@ -85,7 +85,7 @@ def doc_path(repo: Path, stem: str) -> Path:
 def test_valid_repository_has_no_error(tmp_path):
     repo = make_repo(
         tmp_path,
-        {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci-only.yml": PIPELINE_OK},
+        {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci.yml": PIPELINE_OK},
     )
     assert lint_structure.check(repo) == []
 
@@ -102,7 +102,7 @@ def test_pipeline_with_steps_is_refused(tmp_path):
         + "  glue:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
     )
     repo = make_repo(
-        tmp_path, {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci-only.yml": bad}
+        tmp_path, {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci.yml": bad}
     )
     errors = lint_structure.check(repo)
     assert any("steps" in e for e in errors)
@@ -114,14 +114,14 @@ def test_pipeline_calling_remote_workflow_is_refused(tmp_path):
         "catie-aq/other/.github/workflows/x.yml@main",
     )
     repo = make_repo(
-        tmp_path, {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci-only.yml": bad}
+        tmp_path, {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci.yml": bad}
     )
     errors = lint_structure.check(repo)
     assert any("local path" in e for e in errors)
 
 
 def test_pipeline_calling_missing_workflow_is_refused(tmp_path):
-    repo = make_repo(tmp_path, {"pipeline-python-ci-only.yml": PIPELINE_OK})
+    repo = make_repo(tmp_path, {"pipeline-python-ci.yml": PIPELINE_OK})
     errors = lint_structure.check(repo)
     assert any("does not exist" in e for e in errors)
 
@@ -378,22 +378,20 @@ def test_internal_entry_point_is_free(tmp_path):
     assert lint_structure.check(repo) == []
 
 
-PIPELINES = {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci-only.yml": PIPELINE_OK}
+PIPELINES = {"python-ci.yml": WORKFLOW_OK, "pipeline-python-ci.yml": PIPELINE_OK}
 
 
 def test_pipeline_doc_without_diagram_is_refused(tmp_path):
     repo = make_repo(tmp_path, PIPELINES)
-    doc = doc_path(repo, "pipeline-python-ci-only")
-    doc.write_text(
-        doc.read_text().replace("![Schéma](img/pipeline-python-ci-only.png)", "")
-    )
+    doc = doc_path(repo, "pipeline-python-ci")
+    doc.write_text(doc.read_text().replace("![Schéma](img/pipeline-python-ci.png)", ""))
     errors = lint_structure.check(repo)
-    assert any("diagram" in e and "pipeline-python-ci-only" in e for e in errors)
+    assert any("diagram" in e and "pipeline-python-ci" in e for e in errors)
 
 
 def test_diagram_without_html_source_is_refused(tmp_path):
     repo = make_repo(tmp_path, PIPELINES)
-    (repo / "docs" / "img" / "pipeline-python-ci-only.html").unlink()
+    (repo / "docs" / "img" / "pipeline-python-ci.html").unlink()
     errors = lint_structure.check(repo)
     assert any("source" in e for e in errors)
 

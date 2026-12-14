@@ -19,17 +19,17 @@ Cette page donne l'ordre de lecture et les décisions à valider avant d'aller p
 | [REF-001](docs/REF-001_catalogue.md) | état de chaque pipeline, workflow et action, et points d'attention |
 | [REF-002](docs/REF-002_modele-pipelines.md) | le modèle complet : croissance, nommage, versions, concurrence, secrets |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | modifier le dépôt : tests, doc, vérification, retour arrière |
-| [REF-011](docs/REF-011_pipeline-zephyr-ci-only.md) | le pipeline Zephyr et l'aiguillage par variante |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | le pipeline Zephyr et l'aiguillage par variante |
 | [`scripts/lint_structure.py`](scripts/lint_structure.py) | les règles du modèle, vérifiées à chaque run |
 
 ## Ce qui tourne
 
 | Pipeline | Ce qui est vérifié |
 | -------------------- | ---------------------------------------- |
-| `pipeline-ci-only` | pre-commit sur ce dépôt |
-| `pipeline-python-ci-only` | lint puis pytest, avec uv et avec poetry ; vert aussi depuis un vrai dépôt appelant (`python_package-ci`) |
+| `pipeline-ci` | pre-commit sur ce dépôt |
+| `pipeline-python-ci` | lint puis pytest, avec uv et avec poetry ; vert aussi depuis un vrai dépôt appelant (`python_package-ci`) |
 | `pipeline-service-trunk` et `pipeline-python-service-trunk` | CI, image poussée sur `main`, déploiement Helm dans un namespace de test, tag déployé contrôlé ; chemin d'échec testé (diagnostic et retour à la révision précédente) |
-| `pipeline-zephyr-ci-only` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
+| `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
 
 Sur une pull request, le job `internal` résume le run dans un commentaire : section par section, et pour chaque échec, l'étape en cause, le message d'erreur et la fin du log.
 
@@ -47,13 +47,14 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 5. `@main` pendant le pilote. Tant que le dépôt est privé, un projet ne peut pas télécharger ses actions au même commit que le workflow. Elles s'appellent donc en `catie-aq/workflows/<domaine>/<action>@main`. Prix : une pull request qui modifie une action teste celle de `main`, et le vrai test est le run qui suit la fusion. Au passage en public, les actions s'appelleront en `./` et les projets épingleront une version (`@v1`).
 6. Tests dans ce dépôt. Un seul fichier de CI, `internal.yml`. Son job final, `internal`, sera le seul check exigé sur `main`. Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi, pour attraper ce qui casse sans modification du dépôt (images, cluster, actions tierces).
 7. Secrets d'organisation. Le jeton des dépendances Zephyr privées est le secret d'organisation `CI_6TRON_ZEPHYR_RO`, transmis par `secrets: inherit` : les projets ne le déclarent plus. Il remplace le `secrets.PAT` propre à chaque dépôt.
+8. Cinq types de pipelines, lus par leurs phases (CI, version, livraison, déploiement) : `ci`, `artifact-trunk`, `artifact-release`, `service-trunk`, `service-release` (REF-002, « Types de pipelines et thématiques »). La livraison est facultative dans les types `service` : un dépôt qui ne contient qu'un chart d'un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle est un `artifact-release`. Le type `ci-only` a été renommé `ci` le 14/12, avant que des projets ne l'appellent.
 
 ## Ce qui reste
 
-- Pipeline `artifact-release` Python (publication d'un paquet).
+- Pipeline `artifact-release` Python (publication d'un paquet), en pause depuis le 09/12.
 - Versions : release-please, tags, environnement de release, ruleset de tags.
 - Protection de `main` avec le check `internal` exigé. Jusque-là, les commits directs sur `main` sont acceptés.
 - Zephyr : variantes board et shield.
+- `pipeline-service-trunk` sans livraison, pour les dépôts qui ne contiennent qu'un chart, avec la vérification du chart (`helm template`) en CI.
 - Avant le passage en public : actions en `./`, puis restreindre les runners auto-hébergés ou imposer l'approbation des workflows des contributeurs externes, car une pull request venant d'un fork peut modifier un workflow.
-- Premier projet réel en `service-trunk`.
 - Migration des projets, par vagues, puis retrait des anciens dépôts.

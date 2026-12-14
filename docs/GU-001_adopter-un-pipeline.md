@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
 | 0.2 | 09/12/2026 | Fiches des pipelines en REF-003 à REF-006 | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Pipeline Zephyr ci-only | Sébastien Delpeuch |
+| 0.4 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -32,11 +33,11 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 
 | Mon projet est… | Pipeline |
 | ---------------------------------------- | -------------------- |
-| un projet Python (uv ou poetry), sans livraison | `pipeline-python-ci-only` |
+| un projet Python (uv ou poetry), sans livraison | `pipeline-python-ci` |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | `pipeline-python-service-trunk` |
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
-| une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci-only` (REF-011) |
-| autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci-only` |
+| une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
+| autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
 Les shields et cartes Zephyr, ROS, les paquets publiés et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
 
@@ -52,7 +53,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci-only.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@main
     with:
       tool: uv
     secrets: inherit
@@ -95,7 +96,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 
 # Ce qui se passe
 
-| Événement | Pipeline `ci-only` | Pipeline `service-trunk` |
+| Événement | Pipeline `ci` | Pipeline `service-trunk` |
 | -------------------- | -------------------- | ---------------------------------------- |
 | Pull request | CI | CI, puis construction de l'image sans poussée |
 | Nouveau commit sur la pull request | le run précédent est annulé | le run précédent est annulé |

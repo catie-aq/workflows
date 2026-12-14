@@ -1,6 +1,6 @@
-name: pipeline-ci-only
+name: pipeline-ci
 
-# Pipeline ci-only, no theme: lint only.
+# Pipeline ci, no theme: lint only.
 # A pipeline only chains workflows of this repository, called by local path.
 
 on:

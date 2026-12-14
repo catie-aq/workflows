@@ -1,6 +1,6 @@
-name: pipeline-python-ci-only
+name: pipeline-python-ci
 
-# Pipeline ci-only, theme python: the python CI workflow, lint included.
+# Pipeline ci, theme python: the python CI workflow, lint included.
 # A pipeline only chains workflows of this repository, called by local path.
 
 on:

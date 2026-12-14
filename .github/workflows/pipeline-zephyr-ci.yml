@@ -1,6 +1,6 @@
-name: pipeline-zephyr-ci-only
+name: pipeline-zephyr-ci
 
-# Pipeline ci-only, theme zephyr: routes on the input kind to the CI workflow
+# Pipeline ci, theme zephyr: routes on the input kind to the CI workflow
 # of the variant (application or driver), lint included. An unknown kind fails
 # the run through ci-reject. A pipeline only chains workflows of this
 # repository, called by local path.
@@ -87,4 +87,4 @@ jobs:
     if: inputs.kind != 'application' && inputs.kind != 'driver'
     uses: ./.github/workflows/ci-reject.yml
     with:
-      message: "Input kind must be application or driver, got '${{ inputs.kind }}'. See docs/REF-011_pipeline-zephyr-ci-only.md in catie-aq/workflows."
+      message: "Input kind must be application or driver, got '${{ inputs.kind }}'. See docs/REF-011_pipeline-zephyr-ci.md in catie-aq/workflows."

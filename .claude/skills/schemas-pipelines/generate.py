@@ -255,7 +255,7 @@ def trunk(slug, ref, title, sub, pour, ci_steps, ci_labels, ci_wf):
     }
 
 
-def ci_only(slug, ref, title, sub, pour, steps, labels, wf):
+def ci_pipeline(slug, ref, title, sub, pour, steps, labels, wf):
     n, e = column(
         480,
         [
@@ -293,20 +293,20 @@ PRECOMMIT = ("precommit", "pre-commit", "run --all-files")
 PYTEST = ("pytest", "pytest", "uv run pytest")
 
 specs = [
-    ci_only(
-        "pipeline-ci-only",
+    ci_pipeline(
+        "pipeline-ci",
         "REF-003",
-        "Pipeline ci-only",
+        "Pipeline ci",
         "Pour tout dépôt sans livraison : documentation, scripts, configuration, recherche. Le dépôt passe ses hooks pre-commit, rien de plus.",
         "tout dépôt sans livraison (doc, scripts, configuration, recherche)",
         [PRECOMMIT],
         ["lint OK"],
         ("precommit", "ci-pre-commit", "ci"),
     ),
-    ci_only(
-        "pipeline-python-ci-only",
+    ci_pipeline(
+        "pipeline-python-ci",
         "REF-004",
-        "Pipeline Python ci-only",
+        "Pipeline Python ci",
         "Pour un projet Python sans livraison. Le dépôt passe ses hooks pre-commit, puis les tests pytest dans l'environnement du projet.",
         "projet Python (uv ou poetry) sans livraison",
         [PRECOMMIT, PYTEST],
@@ -385,9 +385,9 @@ z_edges += (
 z_h = B[4] + 130 - 20
 specs.append(
     {
-        "slug": "pipeline-zephyr-ci-only",
+        "slug": "pipeline-zephyr-ci",
         "ref": "REF-011",
-        "title": "Pipeline Zephyr ci-only",
+        "title": "Pipeline Zephyr ci",
         "H": z_h + 50,
         "sub": "Pour une application ou un driver Zephyr, sans livraison. Le projet choisit sa variante avec l'entrée kind ; le pipeline vérifie que le firmware ou les samples se construisent.",
         "pour": "application ou driver Zephyr (6TRON compris), sans livraison",

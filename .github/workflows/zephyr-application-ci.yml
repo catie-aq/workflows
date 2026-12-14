@@ -2,7 +2,7 @@ name: zephyr-application-ci
 
 # Workflow, phase ci, theme zephyr, variant application: lint (pre-commit), then
 # west build of an application that has its own west.yml.
-# Called by pipeline-zephyr-ci-only, which picks the variant from its input
+# Called by pipeline-zephyr-ci, which picks the variant from its input
 # kind. Never reads the triggering event: everything comes from inputs.
 #
 # Actions of this repository are referenced with @main while the repository is
