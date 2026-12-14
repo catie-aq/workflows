@@ -1,9 +1,9 @@
 ---
-titre: Pipeline Python ci-only
-projet_id: REF-004
-projet_name: Pipeline Python ci-only
+titre: Pipeline ci
+projet_id: REF-003
+projet_name: Pipeline ci
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,12 +18,13 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
+| 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 
 ## Objet
 
-Pipeline du type `ci-only`, thématique Python : lint et tests d'un projet Python (uv ou poetry), sans version ni livraison.
+Pipeline du type `ci`, sans thématique : lint seul, pour un dépôt qui n'a pas de CI de thématique (scripts, doc, configuration).
 
-Fichier : `.github/workflows/pipeline-python-ci-only.yml` · Déclencheur : `workflow_call`
+Fichier : `.github/workflows/pipeline-ci.yml` · Déclencheur : `workflow_call`
 
 # Utilisation
 
@@ -35,9 +36,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci-only.yml@main
-    with:
-      tool: uv
+    uses: catie-aq/workflows/.github/workflows/pipeline-ci.yml@main
     secrets: inherit
 ```
 
@@ -45,10 +44,7 @@ jobs:
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
-| `tool` | string | Gestionnaire du projet : `uv` ou `poetry` | oui | |
-| `python-image` | string | Image du conteneur des tests | non | `python:3.12` |
-| `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
-| `coverage` | boolean | Échoue sous 80 % de couverture (`pytest-cov` requis dans le projet) | non | `false` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
 
 # Secrets
 
@@ -66,6 +62,6 @@ Aucune.
 
 # Fonctionnement
 
-![Schéma du pipeline Python ci-only](img/pipeline-python-ci-only.png)
+![Schéma du pipeline ci](img/pipeline-ci.png)
 
-Appelle `python-ci` en chemin local, avec les mêmes entrées.
+Appelle `ci-pre-commit` en chemin local.

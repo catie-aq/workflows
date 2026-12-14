@@ -19,7 +19,7 @@ From the repository root:
 
 ```bash
 uv run .claude/skills/schemas-pipelines/generate.py                  # all pipelines
-uv run .claude/skills/schemas-pipelines/generate.py pipeline-ci-only # one pipeline
+uv run .claude/skills/schemas-pipelines/generate.py pipeline-ci # one pipeline
 ```
 
 It writes `docs/img/<pipeline>.html` and `.png`. The PNG needs Google Chrome or Chromium (headless, transparent background); set `CHROME` to its path if it is not on the `PATH`. Open the PNG and read it before committing: no wrapped role line, no label on a line or a box.
@@ -39,7 +39,7 @@ One diagram, read from top to bottom:
 
 The specs are at the end of `generate.py`:
 
-- `ci_only(...)`: pipelines that only verify (one lane);
+- `ci_pipeline(...)`: pipelines that only verify (one lane);
 - `trunk(...)`: CI, image, Helm deployment (two lanes, rollback on failure);
 - a free spec (see the Zephyr one) for a pipeline that routes on an input: `node`, `down`, `elbow` and `side` place the nodes and edges on a 150 px grid.
 

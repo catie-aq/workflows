@@ -4,9 +4,9 @@ name: internal
 # part of the repository as a project would use it; sections are independent
 # jobs, so one failure does not hide the others.
 # - lint: structure rules (scripts/lint_structure.py and its tests), actionlint
-# - ci-only: pipeline-ci-only on this repository
-# - python: pipeline-python-ci-only on the uv and poetry fixtures
-# - zephyr: pipeline-zephyr-ci-only on an application, the same application
+# - ci: pipeline-ci on this repository
+# - python: pipeline-python-ci on the uv and poetry fixtures
+# - zephyr: pipeline-zephyr-ci on an application, the same application
 #   signed with the MCUboot development key, and a driver; CI_6TRON_ZEPHYR_RO
 #   opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
@@ -81,17 +81,17 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: uv run scripts/internal_changes.py
 
-  # --- ci-only ---------------------------------------------------------------
+  # --- ci --------------------------------------------------------------------
 
-  ci-only:
-    uses: ./.github/workflows/pipeline-ci-only.yml
+  ci:
+    uses: ./.github/workflows/pipeline-ci.yml
 
   # --- python ----------------------------------------------------------------
 
   python-uv:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'python-uv')
-    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    uses: ./.github/workflows/pipeline-python-ci.yml
     with:
       tool: uv
       working-directory: python/fixtures/fixture-uv
@@ -99,7 +99,7 @@ jobs:
   python-poetry:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'python-poetry')
-    uses: ./.github/workflows/pipeline-python-ci-only.yml
+    uses: ./.github/workflows/pipeline-python-ci.yml
     with:
       tool: poetry
       working-directory: python/fixtures/fixture-poetry
@@ -109,7 +109,7 @@ jobs:
   zephyr-application:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application')
-    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
     with:
       kind: application
       working-directory: zephyr/fixtures/application
@@ -120,7 +120,7 @@ jobs:
   zephyr-application-signed:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-application-signed')
-    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
     with:
       kind: application
       working-directory: zephyr/fixtures/application
@@ -133,7 +133,7 @@ jobs:
   zephyr-driver:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-driver')
-    uses: ./.github/workflows/pipeline-zephyr-ci-only.yml
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
     with:
       kind: driver
       working-directory: zephyr/fixtures/driver
@@ -302,7 +302,7 @@ jobs:
     needs:
       - lint
       - changes
-      - ci-only
+      - ci
       - python-uv
       - python-poetry
       - zephyr-application

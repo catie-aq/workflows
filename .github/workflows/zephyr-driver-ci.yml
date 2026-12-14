@@ -3,7 +3,7 @@ name: zephyr-driver-ci
 # Workflow, phase ci, theme zephyr, variant driver: lint (pre-commit), then
 # Twister on the samples of a Zephyr module (driver), inside a test
 # west.yml written around it.
-# Called by pipeline-zephyr-ci-only, which picks the variant from its input
+# Called by pipeline-zephyr-ci, which picks the variant from its input
 # kind. Never reads the triggering event: everything comes from inputs.
 #
 # Actions of this repository are referenced with @main while the repository is

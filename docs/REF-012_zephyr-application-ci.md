@@ -3,7 +3,7 @@ titre: Workflow zephyr-application-ci
 projet_id: REF-012
 projet_name: Workflow zephyr-application-ci
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,10 +17,11 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
+| 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 
 ## Objet
 
-Workflow de la phase `ci`, thématique Zephyr, variante application : lint (pre-commit), puis `west build` d'une application qui a son propre `west.yml`. Il n'est pas appelé directement par les projets, mais par `pipeline-zephyr-ci-only` avec `kind: application`.
+Workflow de la phase `ci`, thématique Zephyr, variante application : lint (pre-commit), puis `west build` d'une application qui a son propre `west.yml`. Il n'est pas appelé directement par les projets, mais par `pipeline-zephyr-ci` avec `kind: application`.
 
 Fichier : `.github/workflows/zephyr-application-ci.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 

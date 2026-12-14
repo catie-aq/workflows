@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.6
+revision: 0.7
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -22,6 +22,7 @@ date: Décembre 2026
 | 0.4 | 09/12/2026 | CI interne regroupée dans internal.yml | Sébastien Delpeuch |
 | 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
 | 0.6 | 11/12/2026 | Premier appelant réel de pipeline-python-service-trunk : sonu_kiosk | Sébastien Delpeuch |
+| 0.7 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -42,13 +43,13 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 
 | Pipeline | Type | Thématique | Enchaîne | Statut | Appelants |
 | -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
-| [`pipeline-ci-only`](REF-003_pipeline-ci-only.md) | `ci-only` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci-only) |
-| [`pipeline-python-ci-only`](REF-004_pipeline-python-ci-only.md) | `ci-only` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
+| [`pipeline-ci`](REF-003_pipeline-ci.md) | `ci` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci) |
+| [`pipeline-python-ci`](REF-004_pipeline-python-ci.md) | `ci` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` (branche `pilot/sonu-workflows`) |
 | [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
 | [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) |
-| [`pipeline-zephyr-ci-only`](REF-011_pipeline-zephyr-ci-only.md) | `ci-only` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
+| [`pipeline-zephyr-ci`](REF-011_pipeline-zephyr-ci.md) | `ci` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 
-Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
+Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
 # Workflows
 
@@ -84,16 +85,16 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci-only`, `pipelin
 
 CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main`, à la main et chaque lundi à 4 h UTC (run complet qui attrape ce qui casse sans modification du dépôt : images, cluster, actions tierces). Elle n'est jamais appelée par les projets.
 
-Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci-only` (pre-commit sur tout le dépôt) et le test du jeton tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion.
+Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci` (pre-commit sur tout le dépôt) et le test du jeton tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion.
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
 | `internal.yml`, section lint | tests des scripts, `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
 | `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
-| `internal.yml`, section ci-only | lance `pipeline-ci-only` sur ce dépôt |
-| `internal.yml`, section python | lance `pipeline-python-ci-only` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
+| `internal.yml`, section ci | lance `pipeline-ci` sur ce dépôt |
+| `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
 | `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
-| `internal.yml`, section zephyr | lance `pipeline-zephyr-ci-only` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
+| `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
 # Runners et secrets

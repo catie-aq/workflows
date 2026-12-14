@@ -19,17 +19,17 @@ Cette page donne l'ordre de lecture et les décisions à valider avant d'aller p
 | [REF-001](docs/REF-001_catalogue.md) | état de chaque pipeline, workflow et action, et points d'attention |
 | [REF-002](docs/REF-002_modele-pipelines.md) | le modèle complet : croissance, nommage, versions, concurrence, secrets |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | modifier le dépôt : tests, doc, vérification, retour arrière |
-| [REF-011](docs/REF-011_pipeline-zephyr-ci-only.md) | le pipeline Zephyr et l'aiguillage par variante |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | le pipeline Zephyr et l'aiguillage par variante |
 | [`scripts/lint_structure.py`](scripts/lint_structure.py) | les règles du modèle, vérifiées à chaque run |
 
 ## Ce qui tourne
 
 | Pipeline | Ce qui est vérifié |
 | -------------------- | ---------------------------------------- |
-| `pipeline-ci-only` | pre-commit sur ce dépôt |
-| `pipeline-python-ci-only` | lint puis pytest, avec uv et avec poetry ; vert aussi depuis un vrai dépôt appelant (`python_package-ci`) |
+| `pipeline-ci` | pre-commit sur ce dépôt |
+| `pipeline-python-ci` | lint puis pytest, avec uv et avec poetry ; vert aussi depuis un vrai dépôt appelant (`python_package-ci`) |
 | `pipeline-service-trunk` et `pipeline-python-service-trunk` | CI, image poussée sur `main`, déploiement Helm dans un namespace de test, tag déployé contrôlé ; chemin d'échec testé (diagnostic et retour à la révision précédente) |
-| `pipeline-zephyr-ci-only` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
+| `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
 
 Sur une pull request, le job `internal` résume le run dans un commentaire : section par section, et pour chaque échec, l'étape en cause, le message d'erreur et la fin du log.
 

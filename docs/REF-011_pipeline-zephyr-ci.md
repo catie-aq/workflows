@@ -1,9 +1,9 @@
 ---
-titre: Pipeline Zephyr ci-only
+titre: Pipeline Zephyr ci
 projet_id: REF-011
-projet_name: Pipeline Zephyr ci-only
+projet_name: Pipeline Zephyr ci
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,12 +18,13 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
+| 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 
 ## Objet
 
-Pipeline du type `ci-only`, thématique Zephyr : lint et build d'une application (`west build`) ou des samples d'un driver (Twister), sans version ni livraison.
+Pipeline du type `ci`, thématique Zephyr : lint et build d'une application (`west build`) ou des samples d'un driver (Twister), sans version ni livraison.
 
-Fichier : `.github/workflows/pipeline-zephyr-ci-only.yml` · Déclencheur : `workflow_call`
+Fichier : `.github/workflows/pipeline-zephyr-ci.yml` · Déclencheur : `workflow_call`
 
 # Utilisation
 
@@ -37,7 +38,7 @@ on:
     branches: [main]
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-ci-only.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-ci.yml@main
     with:
       kind: application
       application: app
@@ -81,7 +82,7 @@ Aucune.
 
 # Fonctionnement
 
-![Schéma du pipeline Zephyr ci-only](img/pipeline-zephyr-ci-only.png)
+![Schéma du pipeline Zephyr ci](img/pipeline-zephyr-ci.png)
 
 Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 
@@ -91,6 +92,6 @@ Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 | `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image`, `boards`, `zephyr-modules`, `samples-path` |
 | autre valeur | [`ci-reject`](REF-014_ci-reject.md) | message d'erreur : le run échoue |
 
-Les jobs des autres variantes apparaissent « skipped » dans le run. Les secrets passent par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci-only`.
+Les jobs des autres variantes apparaissent « skipped » dans le run. Les secrets passent par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci`.
 
 Signature MCUboot des applications : voir REF-012.

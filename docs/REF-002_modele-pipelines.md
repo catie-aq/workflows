@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 09/12/2026 | Doc regroupée dans docs/ | Sébastien Delpeuch |
 | 0.3 | 09/12/2026 | Variantes d'une thématique : aiguillage par le pipeline, nommage `<thématique>-<variante>-<phase>`, `ci-reject` | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | CI interne : un seul fichier, internal.yml | Sébastien Delpeuch |
+| 0.5 | 14/12/2026 | Types décrits par les quatre phases : `ci-only` renommé `ci`, type `artifact-trunk`, livraison facultative des types `service` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -53,20 +54,27 @@ Les projets n'appellent que des pipelines. Un projet qui ne rentre dans aucun pi
 
 # Types de pipelines et thématiques
 
-Un pipeline se définit par un type, qui dit ce que le projet livre et comment il est versionné, et par une thématique, qui dit comment il est testé.
+Un pipeline se définit par un type, qui dit ce qu'est le projet, et par une thématique, qui dit comment il est testé.
 
-| Type | Ce que fait le projet | Version | Livraison | Déploiement |
-| ------------ | ---------------------------------------- | ------------ | ------------ | ------------ |
-| `ci-only` | dépôt de recherche, script, doc, configuration | aucune | aucune | aucun |
-| `service-trunk` | service en conteneur déployé en continu | aucune, l'image est identifiée par le sha du commit | à chaque commit de la branche par défaut | un seul environnement, après la livraison |
-| `service-release` | service avec versions et plusieurs environnements | release | par version | test, staging, production |
-| `artifact-release` | bibliothèque, paquet, binaire, firmware | release | si la version change | aucun |
+Un pipeline enchaîne au plus quatre phases : CI, version, livraison, déploiement. Le type dit ce qui sort du projet : rien, un artefact, ou un service qui tourne. Le suffixe dit comment il est versionné : `trunk`, chaque commit de la branche par défaut sort, identifié par son sha ; `release`, seule une version sort.
+
+| Type | Ce qu'est le projet | Phases | Ce qui sort |
+| ------------ | ---------------------------------------- | -------------------- | ---------------------------------------- |
+| `ci` | dépôt de recherche, script, doc, configuration, ou code vérifié sans rien produire | CI | rien |
+| `artifact-trunk` | artefact récupéré par une personne pour s'en servir ou le tester (image de dev, firmware de banc) | CI, livraison | un artefact à chaque commit, identifié par le sha |
+| `artifact-release` | artefact consommé par d'autres projets : bibliothèque, paquet, image épinglée, binaire, firmware | CI, version, livraison | un artefact par version |
+| `service-trunk` | service déployé en continu | CI, livraison facultative, déploiement | chaque commit, identifié par le sha, déployé dans un seul environnement |
+| `service-release` | service avec versions et plusieurs environnements | CI, version, livraison facultative, déploiement | chaque version, déployée en test, staging puis production |
+
+La livraison d'un type `service` est vide quand le projet ne construit pas l'image qu'il déploie : un chart qui installe un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle dans un fichier versionné (tag d'image dans une configuration, version dans un manifeste) est un `artifact-release` : un sha ne dit pas à celui qui met à jour ce qui a changé. Les combinaisons sans CI, et la version sans rien livrer, ne sont pas des types.
+
+Aujourd'hui, `pipeline-service-trunk` livre toujours une image : la livraison facultative et le type `artifact-trunk` ne sont pas encore construits (REF-001).
 
 Thématiques : Python, Zephyr, ROS. Un projet hors de ces trois thématiques prend le pipeline sans thématique, qui lance seulement pre-commit en CI. Un pipeline n'existe que pour les combinaisons réellement utilisées ; REF-001 donne celles qui existent aujourd'hui.
 
 Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
 
-Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci-only`, `pipeline-python-ci-only`, `pipeline-service-trunk`, `pipeline-python-service-trunk`.
+Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
 
 # Règles de frontière
 
