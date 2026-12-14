@@ -47,13 +47,14 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 5. `@main` pendant le pilote. Tant que le dépôt est privé, un projet ne peut pas télécharger ses actions au même commit que le workflow. Elles s'appellent donc en `catie-aq/workflows/<domaine>/<action>@main`. Prix : une pull request qui modifie une action teste celle de `main`, et le vrai test est le run qui suit la fusion. Au passage en public, les actions s'appelleront en `./` et les projets épingleront une version (`@v1`).
 6. Tests dans ce dépôt. Un seul fichier de CI, `internal.yml`. Son job final, `internal`, sera le seul check exigé sur `main`. Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi, pour attraper ce qui casse sans modification du dépôt (images, cluster, actions tierces).
 7. Secrets d'organisation. Le jeton des dépendances Zephyr privées est le secret d'organisation `CI_6TRON_ZEPHYR_RO`, transmis par `secrets: inherit` : les projets ne le déclarent plus. Il remplace le `secrets.PAT` propre à chaque dépôt.
+8. Cinq types de pipelines, lus par leurs phases (CI, version, livraison, déploiement) : `ci`, `artifact-trunk`, `artifact-release`, `service-trunk`, `service-release` (REF-002, « Types de pipelines et thématiques »). La livraison est facultative dans les types `service` : un dépôt qui ne contient qu'un chart d'un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle est un `artifact-release`. Le type `ci-only` a été renommé `ci` le 14/12, avant que des projets ne l'appellent.
 
 ## Ce qui reste
 
-- Pipeline `artifact-release` Python (publication d'un paquet).
+- Pipeline `artifact-release` Python (publication d'un paquet), en pause depuis le 09/12.
 - Versions : release-please, tags, environnement de release, ruleset de tags.
 - Protection de `main` avec le check `internal` exigé. Jusque-là, les commits directs sur `main` sont acceptés.
 - Zephyr : variantes board et shield.
+- `pipeline-service-trunk` sans livraison, pour les dépôts qui ne contiennent qu'un chart, avec la vérification du chart (`helm template`) en CI.
 - Avant le passage en public : actions en `./`, puis restreindre les runners auto-hébergés ou imposer l'approbation des workflows des contributeurs externes, car une pull request venant d'un fork peut modifier un workflow.
-- Premier projet réel en `service-trunk`.
 - Migration des projets, par vagues, puis retrait des anciens dépôts.
