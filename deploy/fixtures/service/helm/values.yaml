@@ -5,3 +5,6 @@ image:
   repository: ghcr.io/catie-aq/workflows
   tag: ""
 runImage: busybox:1.37
+# Application secrets, a map of strings: the test passes fake values through the
+# values block of deploy-helm (internal.yml); no Secret is created when empty.
+secret: {}

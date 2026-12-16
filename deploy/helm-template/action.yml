@@ -1,0 +1,79 @@
+name: helm-template
+description: Render a Helm chart with the options of a deployment, without a cluster, to check that it builds. The rendered YAML is never printed, as it holds the secrets.
+
+# Expects deploy/helm-setup (cluster-access "false") to have run in the same
+# job. Composes the chart and values options with the same script as
+# helm-upgrade, so that the check and the deployment never diverge. The log
+# gives the number of objects per kind, and the message of Helm on failure.
+# Never reads the triggering event.
+
+inputs:
+  release:
+    description: Name of the Helm release, as in the deployment
+    required: true
+  namespace:
+    description: Kubernetes namespace, as in the deployment
+    required: true
+  chart:
+    description: Path of the chart relative to the repository root, the name of a chart of a repository, or an oci:// reference
+    required: true
+  chart-repository:
+    description: URL of the chart repository for a remote chart; empty for a chart of the repository or an oci:// chart
+    required: false
+    default: ""
+  chart-version:
+    description: Version of a remote chart; required for one, refused for a chart of the repository
+    required: false
+    default: ""
+  values-file:
+    description: Values file passed to --values; empty for the chart defaults only
+    required: false
+    default: ""
+  values:
+    description: YAML block of secret values, a mapping whose values are composed with toJSON; applied after values-file. Never printed, each text of 4 characters or more is masked
+    required: false
+    default: ""
+  image-tag:
+    description: Image tag, set with --set-string image.tag; empty to keep the chart value
+    required: false
+    default: ""
+  kube-version:
+    description: Kubernetes version the chart is rendered for (--kube-version); follows the kubectl version of deploy/helm-setup
+    required: false
+    default: 1.29.15
+
+runs:
+  using: composite
+  steps:
+    - name: Render the chart
+      shell: bash
+      env:
+        RELEASE: ${{ inputs.release }}
+        NAMESPACE: ${{ inputs.namespace }}
+        CHART: ${{ inputs.chart }}
+        CHART_REPOSITORY: ${{ inputs.chart-repository }}
+        CHART_VERSION: ${{ inputs.chart-version }}
+        VALUES_FILE: ${{ inputs.values-file }}
+        VALUES: ${{ inputs.values }}
+        # This action has no image-repository input: keep one of the job environment out of chart_args.
+        IMAGE_REPOSITORY: ""
+        IMAGE_TAG: ${{ inputs.image-tag }}
+        KUBE_VERSION: ${{ inputs.kube-version }}
+      run: |
+        set -euo pipefail
+        # shellcheck source=../helm-setup/chart-args.sh
+        source "$GITHUB_ACTION_PATH/../helm-setup/chart-args.sh"
+        chart_args
+        # The rendering goes to a file of CHART_WORK, removed by the trap of chart_args.
+        rendered="$CHART_WORK/rendered.yaml"
+        errors="$CHART_WORK/helm-errors.txt"
+        if ! helm template "$RELEASE" "${CHART_ARGS[@]}" --namespace "$NAMESPACE" \
+          --include-crds --kube-version "$KUBE_VERSION" >"$rendered" 2>"$errors"; then
+          echo "::error title=helm template::Helm could not render the chart:"
+          cat "$errors"
+          exit 1
+        fi
+        # Warnings of Helm (the masks are already declared); the rendering itself is never shown.
+        cat "$errors"
+        echo "Rendered objects by kind:"
+        awk '/^kind:/ { gsub(/["'"'"']/, "", $2); count[$2]++ } END { for (kind in count) printf "%d %s\n", count[kind], kind }' "$rendered" | sort -k2

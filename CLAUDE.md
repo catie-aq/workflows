@@ -15,7 +15,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 
 ## Commandes
 
-- Tests de `scripts/` et de `version/prerelease` : `uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ -q`
+- Tests de `scripts/`, de `version/prerelease` et de `deploy/` : `uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ -q`
 - Lint de structure : `uv run scripts/lint_structure.py` (doit afficher `OK` ; vérifie aussi la doc : fiches, entrées, secrets et sorties contre le code, index du README, liens)
 - `uvx --from actionlint-py actionlint`
 - `uvx pre-commit run --all-files`

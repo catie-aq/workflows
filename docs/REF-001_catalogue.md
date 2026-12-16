@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.9
+revision: 0.10
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -25,6 +25,7 @@ date: Décembre 2026
 | 0.7 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.8 | 16/12/2026 | Workflow `delivery-python`, action `python/build`, entrée `locked` de `python-ci` ; test d'échec de `python/build` | Sébastien Delpeuch |
 | 0.9 | 16/12/2026 | Pipeline `pipeline-python-artifact-release`, workflows `version-python` et `version-publish`, actions `version/tagpr` et `version/prerelease`, App SONU PR Bot | Sébastien Delpeuch |
+| 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -80,9 +81,10 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | [`version/tagpr`](../version/tagpr/README.md) | tient la PR de release à jour avec tagpr, puis pose le tag et crée la release GitHub | `version-python`, `version-publish` | Pilote |
 | [`version/prerelease`](../version/prerelease/README.md) | pose le label `patch` sur une PR sans niveau, calcule sa pré-version, crée les labels manquants, supprime les pré-versions remplacées | `version-python`, `version-publish` | Pilote |
 | [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` | Pilote |
-| [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et kubectl, écrit le kubeconfig | `deploy-helm` | Pilote |
+| [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et yq, et kubectl avec le kubeconfig quand l'accès au cluster est demandé ; sert aussi sans cluster ; compose les options de chart et de values | `deploy-helm` | Pilote |
+| [`deploy/helm-template`](../deploy/helm-template/README.md) | rend le chart avec `helm template`, sans cluster ; affiche le nombre d'objets par type, jamais le rendu | `internal.yml` (`service-chart-refused`) ; workflow à venir | Pilote |
 | [`deploy/helm-revision`](../deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` | Pilote |
-| [`deploy/helm-upgrade`](../deploy/helm-upgrade/README.md) | `helm upgrade --install --wait`, avec `image.repository` et `image.tag` | `deploy-helm` | Pilote |
+| [`deploy/helm-upgrade`](../deploy/helm-upgrade/README.md) | `helm upgrade --install --wait` d'un chart du dépôt ou d'un chart distant, avec les secrets applicatifs du bloc `values` et, si le projet a une image, `image.repository` et `image.tag` | `deploy-helm` | Pilote |
 | [`deploy/helm-diagnose`](../deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` | Pilote |
 | [`deploy/helm-rollback`](../deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` | Pilote |
 | [`zephyr/init`](../zephyr/init/README.md) | `west init -l` et `west update`, jeton passé sans fichier | `zephyr-application-ci`, `zephyr-driver-ci` | Pilote |
@@ -98,11 +100,11 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
-| `internal.yml`, section lint | tests unitaires de `scripts/` et de `version/prerelease`, `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
+| `internal.yml`, section lint | tests unitaires de `scripts/`, de `version/prerelease` et de `deploy/` (installation de `jq` avant), `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
 | `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
 | `internal.yml`, section ci | lance `pipeline-ci` sur ce dépôt |
 | `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`, `python-ci` avec `locked` sur `python/fixtures/package-uv`, `delivery-python` sur `package-uv` sans version (construction seule) puis en version `0.1.0` et `package-poetry` (version `0.2.0.dev1` posée dans le runner) ; vérifie que `python/build` échoue quand la version demandée n'est pas celle des fichiers (`python-build-mismatch`, action en chemin local) |
-| `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
+| `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h ; `service-chart-refused` vérifie que `helm-template`, après `helm-setup` sans cluster, échoue sur le chart de test sans `image-tag`, puis sur un bloc qui contient un secret inexistant |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 

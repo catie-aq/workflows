@@ -1,14 +1,20 @@
 name: helm-setup
-description: Install Helm and kubectl (pinned versions, checked SHA-256) and write the kubeconfig for the following steps.
+description: Install Helm, yq and, with cluster access, kubectl (pinned versions, checked SHA-256), and write the kubeconfig for the following steps.
 
 # Runs in a Debian or Ubuntu container (apt-get available). Never reads the
 # triggering event. The kubeconfig file lives in RUNNER_TEMP and is exported
-# through KUBECONFIG for the rest of the job.
+# through KUBECONFIG for the rest of the job. Also holds chart-args.sh, which
+# helm-template and helm-upgrade source.
 
 inputs:
+  cluster-access:
+    description: '"true" installs kubectl and writes the kubeconfig; "false" installs neither (rendering a chart needs no cluster)'
+    required: false
+    default: "true"
   kubeconfig:
-    description: Content of the kubeconfig
-    required: true
+    description: Content of the kubeconfig; required when cluster-access is "true"
+    required: false
+    default: ""
   helm-version:
     description: Helm version
     required: false
@@ -17,23 +23,54 @@ inputs:
     description: kubectl version
     required: false
     default: v1.29.15
+  yq-version:
+    description: yq version; the SHA-256 sums of the supported versions are written in the action
+    required: false
+    default: v4.55.1
 
 runs:
   using: composite
   steps:
+    - name: Check the inputs
+      shell: bash
+      env:
+        CLUSTER_ACCESS: ${{ inputs.cluster-access }}
+      run: |
+        case "$CLUSTER_ACCESS" in
+          true | false) ;;
+          *)
+            echo "::error title=helm-setup::cluster-access must be exactly true or false, not '$CLUSTER_ACCESS': any other value would skip the cluster setup without a message."
+            exit 1
+            ;;
+        esac
+
     - name: Install system packages
       shell: bash
       run: |
         if ! command -v curl >/dev/null || ! command -v jq >/dev/null; then
-          apt-get update -qq
-          apt-get install -y -qq curl jq ca-certificates >/dev/null
+          # Each download is bounded and retried: a mirror that stops answering
+          # would otherwise hold the job until its own limit, one hour for a
+          # deployment. Only the downloads can be killed, never the installation.
+          packages="curl jq ca-certificates"
+          for attempt in 1 2 3; do
+            if timeout -k 10 120 apt-get update -qq \
+              && timeout -k 10 120 apt-get install -y -qq --download-only $packages >/dev/null; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error title=helm-setup::The Ubuntu or Debian mirrors did not deliver $packages after 3 attempts. Run the job again later."
+              exit 1
+            fi
+            echo "The package download failed or took too long, attempt $attempt of 3."
+            sleep 5
+          done
+          apt-get install -y -qq $packages >/dev/null
         fi
 
-    - name: Install Helm and kubectl
+    - name: Install Helm
       shell: bash
       env:
         HELM_VERSION: ${{ inputs.helm-version }}
-        KUBECTL_VERSION: ${{ inputs.kubectl-version }}
       run: |
         set -euo pipefail
         arch=$(dpkg --print-architecture)
@@ -41,20 +78,69 @@ runs:
         trap 'rm -rf "$work"' EXIT
 
         helm_archive="helm-$HELM_VERSION-linux-$arch.tar.gz"
-        curl -fsSLo "$work/$helm_archive" "https://get.helm.sh/$helm_archive"
-        echo "$(curl -fsSL "https://get.helm.sh/$helm_archive.sha256sum" | cut -d ' ' -f 1)  $work/$helm_archive" | sha256sum --check --quiet
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/$helm_archive" "https://get.helm.sh/$helm_archive"
+        echo "$(curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 "https://get.helm.sh/$helm_archive.sha256sum" | cut -d ' ' -f 1)  $work/$helm_archive" | sha256sum --check --quiet
         tar -xzf "$work/$helm_archive" -C "$work"
         install -m 0755 "$work/linux-$arch/helm" /usr/local/bin/helm
 
+        helm version --short
+
+    - name: Install yq
+      shell: bash
+      env:
+        YQ_VERSION: ${{ inputs.yq-version }}
+      run: |
+        set -euo pipefail
+        arch=$(dpkg --print-architecture)
+        # SHA-256 of the binaries, written here and compared with the checksums
+        # file published with the release. To use another version, add its sums.
+        case "$YQ_VERSION/$arch" in
+          v4.55.1/amd64) expected=6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9 ;;
+          v4.55.1/arm64) expected=69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9 ;;
+          *)
+            echo "::error title=helm-setup::No SHA-256 written in the action for yq $YQ_VERSION on $arch. Add it to deploy/helm-setup/action.yml in catie-aq/workflows."
+            exit 1
+            ;;
+        esac
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+
+        base="https://github.com/mikefarah/yq/releases/download/$YQ_VERSION"
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/yq" "$base/yq_linux_$arch"
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/checksums" "$base/checksums"
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/order" "$base/checksums_hashes_order"
+        # The checksums file has one column per hash, in the order of the second file.
+        column=$(( $(grep -n -x 'SHA-256' "$work/order" | cut -d: -f1) + 1 ))
+        published=$(awk -v name="yq_linux_$arch" -v col="$column" '$1 == name { print $col }' "$work/checksums")
+        if [ "$published" != "$expected" ]; then
+          echo "::error title=helm-setup::The SHA-256 of yq $YQ_VERSION ($arch) published with the release differs from the one written in the action."
+          exit 1
+        fi
+        echo "$expected  $work/yq" | sha256sum --check --quiet
+        install -m 0755 "$work/yq" /usr/local/bin/yq
+
+        yq --version
+
+    - name: Install kubectl
+      if: inputs.cluster-access == 'true'
+      shell: bash
+      env:
+        KUBECTL_VERSION: ${{ inputs.kubectl-version }}
+      run: |
+        set -euo pipefail
+        arch=$(dpkg --print-architecture)
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+
         url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$arch/kubectl"
-        curl -fsSLo "$work/kubectl" "$url"
-        echo "$(curl -fsSL "$url.sha256")  $work/kubectl" | sha256sum --check --quiet
+        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/kubectl" "$url"
+        echo "$(curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 "$url.sha256")  $work/kubectl" | sha256sum --check --quiet
         install -m 0755 "$work/kubectl" /usr/local/bin/kubectl
 
-        helm version --short
         kubectl version --client
 
     - name: Write the kubeconfig
+      if: inputs.cluster-access == 'true'
       shell: bash
       env:
         KUBECONFIG_CONTENT: ${{ inputs.kubeconfig }}

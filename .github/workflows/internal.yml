@@ -3,7 +3,8 @@ name: internal
 # CI of this repository, the only workflow it triggers. Each section tests a
 # part of the repository as a project would use it; sections are independent
 # jobs, so one failure does not hide the others.
-# - lint: structure rules (scripts/lint_structure.py and its tests), actionlint
+# - lint: structure rules (scripts/lint_structure.py and its tests, deploy/
+#   tests), actionlint
 # - ci: pipeline-ci on this repository
 # - python: pipeline-python-ci on the uv and poetry fixtures, python-ci with a
 #   locked uv.lock, delivery-python (wheel and sdist) on a uv and a poetry package, a build
@@ -12,7 +13,8 @@ name: internal
 #   signed with the MCUboot development key, and a driver; CI_6TRON_ZEPHYR_RO
 #   opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
-#   the cluster, with release names unique to the run
+#   the cluster, with release names unique to the run, and charts that must be
+#   refused, which need no cluster
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -51,8 +53,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install uv
         run: pip install --no-cache-dir --quiet uv
+      - name: Install jq
+        # Needed by the tests of deploy/helm-setup/chart-args.sh.
+        run: apt-get update -qq && apt-get install -y -qq jq
       - name: Test the structure lint
-        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ -q
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
       - name: Check the gates of internal.yml
@@ -321,6 +326,63 @@ jobs:
           echo "actual:   $actual"
           [ "$actual" = "$EXPECTED" ]
 
+  service-chart-refused:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-chart-refused')
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: ubuntu:24.04
+    steps:
+      - uses: actions/checkout@v4
+      # No cluster: the chart is only rendered.
+      - uses: ./deploy/helm-setup
+        with:
+          cluster-access: "false"
+      # The fixture chart refuses an empty image.tag through its required.
+      - name: Render without an image tag
+        id: no-tag
+        continue-on-error: true
+        uses: ./deploy/helm-template
+        with:
+          release: ci-refused
+          namespace: ci-workflows
+          chart: deploy/fixtures/service/helm
+      # secrets.CI_DOES_NOT_EXIST is not defined: toJSON gives null, which the
+      # action must refuse before calling Helm.
+      - name: Render with a secret that does not exist
+        id: null-secret
+        continue-on-error: true
+        uses: ./deploy/helm-template
+        with:
+          release: ci-refused
+          namespace: ci-workflows
+          chart: deploy/fixtures/service/helm
+          image-tag: sha-refused
+          values: |
+            secret:
+              password: ${{ toJSON(secrets.CI_DOES_NOT_EXIST) }}
+      # Control: with a tag and a defined value the same chart renders, so the
+      # two refusals above come from their cause and not from the setup.
+      - name: Render a valid chart
+        uses: ./deploy/helm-template
+        with:
+          release: ci-refused
+          namespace: ci-workflows
+          chart: deploy/fixtures/service/helm
+          image-tag: sha-refused
+          values: |
+            secret:
+              password: "not-a-secret"
+      - name: Check that both renderings were refused
+        env:
+          NO_TAG: ${{ steps.no-tag.outcome }}
+          NULL_SECRET: ${{ steps.null-secret.outcome }}
+        run: |
+          echo "without an image tag: $NO_TAG"
+          echo "secret that does not exist: $NULL_SECRET"
+          [ "$NO_TAG" = failure ] && [ "$NULL_SECRET" = failure ]
+
   service-cleanup:
     needs: [changes, service-pipeline, service-pipeline-python, service-deploy, service-check]
     if: always() && contains(fromJSON(needs.changes.outputs.run), 'service-cleanup')
@@ -386,6 +448,7 @@ jobs:
       - service-delivery
       - service-deploy
       - service-check
+      - service-chart-refused
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5
