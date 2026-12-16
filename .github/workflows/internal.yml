@@ -52,7 +52,7 @@ jobs:
       - name: Install uv
         run: pip install --no-cache-dir --quiet uv
       - name: Test the structure lint
-        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
       - name: Check the gates of internal.yml

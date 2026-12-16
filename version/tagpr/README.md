@@ -1,0 +1,97 @@
+---
+titre: Action version/tagpr
+---
+
+# Action version/tagpr
+
+Tient à jour la PR de release d'un projet Python avec [Songmu/tagpr](https://github.com/Songmu/tagpr) (`plan`), puis pose le tag et crée la release GitHub une fois le paquet construit (`apply`). Utilisée par les workflows `version-python` et `version-publish`.
+
+Fichier : `version/tagpr/action.yml` · Type : action composite
+
+## Utilisation
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+    with:
+      ref: ${{ inputs.commit }}
+      fetch-depth: 0
+      persist-credentials: false
+  - id: plan
+    uses: catie-aq/workflows/version/tagpr@main
+    with:
+      mode: plan
+      tool: uv
+      default-branch: main
+      commit: ${{ inputs.commit }}
+      token: ${{ steps.app.outputs.token }}
+```
+
+Le job tourne dans un conteneur Python où `pip` et `git` sont disponibles (par exemple `python:3.12`). `token` est le jeton de l'App SONU PR Bot : une PR ouverte avec le `GITHUB_TOKEN` du job ne déclencherait aucun workflow.
+
+## Entrées
+
+| Nom | Type | Description | Requis | Défaut |
+| ------------ | ------- | ---------------------------------------- | ----- | ------------ |
+| `mode` | string | `plan` ou `apply` | oui | |
+| `tool` | string | Gestionnaire du projet : `uv` ou `poetry` | oui | |
+| `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
+| `default-branch` | string | Branche d'où partent les releases | oui | |
+| `commit` | string | Commit de cette branche sur lequel porte le run | oui | |
+| `plan` | string | Pour `apply` : sortie `plan` du mode `plan` | non | `""` |
+| `token` | string | Jeton en écriture sur le contenu et les PR, en lecture sur les issues | oui | |
+
+## Sorties
+
+Remplies par `plan` quand le commit est la fusion de la PR de release, vides sinon.
+
+| Nom | Description |
+| ------------ | ---------------------------------------- |
+| `version` | Version à construire et à publier |
+| `plan` | Plan à rendre à `apply` |
+
+## Fonctionnement
+
+1. Échec avec un message `::error title=version::` si `mode` ou `tool` a une autre valeur, si `working-directory` n'est pas un chemin relatif simple, ou s'il ne contient pas de `pyproject.toml`.
+2. Place la copie de travail sur la branche `default-branch`, au commit `commit`, et installe le gestionnaire avec `pip`.
+3. Lance `Songmu/tagpr` (v1.22.0, figée par SHA) dans le mode demandé.
+4. Lit la version dans le plan, s'il y en a un.
+
+Réglages de tagpr, communs à tous les projets et passés par des variables d'environnement :
+
+| Réglage | Valeur |
+| -------------------- | ---------------------------------------- |
+| Branche de release | `default-branch` |
+| Fichier de version | `pyproject.toml` de `working-directory` |
+| Préfixe `v` des tags | aucun ; un tag `v1.2.0` n'est pas reconnu |
+| Commande avant la montée | `prepare.sh` : repart de la pointe de la branche, ajoute `.github/release.yml` s'il manque, puis remet dans `pyproject.toml` la version du dernier tag |
+| Commande après la montée | `lock_version.py` avec uv : écrit la version dans `uv.lock` ; aucune avec Poetry |
+| Messages de commit | préfixe `chore(release):` |
+
+`prepare.sh` remet la version du dernier tag parce que tagpr la remplace par la suivante. Si le fichier en porte une autre (release fusionnée mais jamais publiée, modification à la main), tagpr ne trouverait rien à remplacer et garderait cette version, quels que soient les labels. Sans aucun tag, le script laisse `pyproject.toml` tel quel : la version du fichier est celle de la première release.
+
+En mode `plan`, sur un commit ordinaire, tagpr ouvre ou met à jour une PR depuis une branche `tagpr-from-<dernière version>`, avec le label `tagpr`. Elle contient la version dans `pyproject.toml`, `uv.lock` avec uv, et une section de `CHANGELOG.md` à la racine du dépôt. Les notes viennent de GitHub, à partir des titres des PR. Si le dépôt n'a pas de `.github/release.yml`, la PR y ajoute [le nôtre](release.yml) : il range les PR par niveau (changements incompatibles, nouveautés, corrections) et exclut la PR de release. GitHub le lit sur la branche, donc il compte à partir de la release suivante. Le projet peut le modifier.
+
+Le titre de la PR est `Release X.Y.Z`. La description, en français, donne la version précédente, la liste des changements, les points à vérifier avant de fusionner, ce qui se passe ensuite et la façon de corriger le numéro. tagpr la réécrit en entier à chaque mise à jour : une modification à la main se perd. GitHub écrit les phrases fixes des notes en anglais (« What's Changed », « Full Changelog ») : `translate.py` les met en français dans la PR et dans la release. Il ne touche pas à `CHANGELOG.md`, où « by » et « in » restent.
+
+En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag sur le commit et crée la release GitHub. Un tag déjà posé sur ce commit et une release déjà créée sont acceptés.
+
+## Dépendances
+
+- `Songmu/tagpr`, action tierce figée par SHA (v1.22.0).
+- `uv` ou `poetry`, installé par `pip`.
+
+## Points d'attention
+
+- Les modes `plan` et `apply` de tagpr sont expérimentaux. Tester toute nouvelle version sur le dépôt d'essai avant de changer le SHA (MO-001).
+- `version` doit être statique et placée dans `pyproject.toml` avant les dépendances et `[build-system]` : tagpr remplace la première occurrence de l'ancien numéro, qui peut aussi être celui d'une dépendance.
+- tagpr reçoit le jeton de l'App, et les commandes qu'il lance tournent à côté de lui : elles n'exécutent pas de code du projet ni de ses dépendances. C'est pourquoi `uv lock` n'est pas appelé ; il pourrait aussi changer la version d'une dépendance dans la PR de release.
+- Une fusion faite dans les quelques secondes entre la lecture de la branche et l'écriture de la PR de release peut encore y être annulée, jusqu'au run suivant. Attendre la fin du dernier run avant de fusionner cette PR.
+- Le SHA fige le code de l'action. Elle télécharge à chaque run le binaire de tagpr v1.22.0 et le contrôle par attestation si `gh` est disponible, sinon avec le fichier `SHA256SUMS` de la même release.
+- Une PR sans label de niveau compte comme `patch`. Une PR de Dependabot aussi, quels que soient ses labels.
+- Un label `tagpr:minor` ou `tagpr:major` déjà posé sur la PR de release y reste, même si le label de la PR d'origine est corrigé à la baisse. Il faut le retirer aussi.
+- Une correction faite à la main dans `CHANGELOG.md` sur la PR de release se perd à la mise à jour suivante. La faire juste avant de fusionner.
+- La release d'un paquet qui n'a pas pu être construit laisse sa section dans `CHANGELOG.md`. La PR de release suivante en ajoute une autre : retirer celle en trop.
+- La version du gestionnaire n'est pas fixée : `pip` installe la dernière.
+
+Constaté le 16/12/2026 sur le dépôt d'essai : releases publiées avec un projet uv et avec un projet Poetry.

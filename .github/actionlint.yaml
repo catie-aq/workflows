@@ -1,3 +1,18 @@
 self-hosted-runner:
   labels:
     - sonu-github-arc
+
+# Messages of actionlint 1.7.12 that are wrong (checked on 16/12/2026). Each
+# pattern hides one message only. Remove a pattern once actionlint is up to date.
+paths:
+  # `queue` is a key of `concurrency`: with queue: max, up to 100 jobs wait in
+  # the group.
+  .github/workflows/*.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'
+  # actionlint carries the inputs of an older v3 of this action: `client-id`
+  # exists and replaces `app-id`, which is optional and deprecated.
+  .github/workflows/version-*.yml:
+    ignore:
+      - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
+      - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'

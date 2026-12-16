@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.6
+revision: 0.8
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -22,6 +22,8 @@ date: Décembre 2026
 | 0.4 | 09/12/2026 | Jobs de internal.yml filtrés selon la modification | Sébastien Delpeuch |
 | 0.5 | 11/12/2026 | Schéma des pipelines (docs/img, skill schemas-pipelines) | Sébastien Delpeuch |
 | 0.6 | 11/12/2026 | Changements visibles des appelants : option désactivée par défaut, choix écrits revus avec les CODEOWNERS, test obligatoire | Sébastien Delpeuch |
+| 0.7 | 16/12/2026 | Tests de version/ dans la série de vérifications locales et dans internal.yml | Sébastien Delpeuch |
+| 0.8 | 16/12/2026 | Phase version : essais sur un dépôt séparé, montée de version de tagpr | Sébastien Delpeuch |
 
 ## Objet
 
@@ -64,6 +66,8 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Un changement de comportement d'un élément existant (entrée, tag, étape) a aussi son test dans `internal.yml` : un appel qui l'active et une vérification de son effet. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
 
+   Exception : la phase version. `internal.yml` n'appelle ni `pipeline-python-artifact-release`, ni `version-python`, ni `version-publish`, car ils poseraient des tags et ouvriraient des PR dans ce dépôt. Le script de `version/prerelease` a ses tests unitaires à côté de lui. Toute modification de `version/` ou de ces workflows se teste sur un dépôt d'essai séparé, qui appelle le pipeline comme un projet : PR sans label, PR qui passe de `patch` à `minor`, PR de Dependabot, création des labels, pré-version, release, release qui ne se construit pas, relance d'un run. Une montée de version de tagpr ou de `softprops/action-gh-release` change le SHA et le commentaire de version, après lecture des changements : ces actions reçoivent un jeton en écriture.
+
 5. Documenter, dans le même commit que le code :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
    - schéma d'un pipeline : `docs/img/<pipeline>.png` et sa source `docs/img/<pipeline>.html`, générés par le skill `.claude/skills/schemas-pipelines` (`uv run .claude/skills/schemas-pipelines/generate.py <pipeline>`, après avoir ajouté ou modifié la spec du pipeline dans `generate.py`), intégrés en tête de « Fonctionnement » de la fiche ;
@@ -77,7 +81,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 6. Vérifier en local :
 
    ```bash
-   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ -q
+   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ -q
    uv run scripts/lint_structure.py
    uvx --from actionlint-py actionlint
    uvx pre-commit run --all-files
@@ -92,6 +96,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 - Le run `internal.yml` du commit de fusion sur `main` est vert.
 - Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action.
+- Pour un changement de la phase version : les essais du dépôt séparé donnent le résultat attendu, et la section Tests de REF-018 est à jour.
 - REF-001 et les fiches décrivent le code fusionné ; aucune fiche ne manque (le lint le refuse).
 
 # Retour arrière

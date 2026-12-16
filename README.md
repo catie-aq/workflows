@@ -1,6 +1,6 @@
 # workflows
 
-Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt : CI, et selon le type, livraison de l'image et déploiement.
+Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt : CI, et selon le type, version, livraison et déploiement.
 
 > Pilote : tout est en statut Pilote et s'appelle en `@main`, sans version. Ne l'adopter qu'en accord avec les mainteneurs. Présentation du pilote et décisions à valider : [PILOTE.md](PILOTE.md).
 
@@ -9,6 +9,7 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | Mon projet est… | Pipeline |
 | ---------------------------------------- | -------------------- |
 | un projet Python (uv ou poetry), sans livraison | [`pipeline-python-ci`](docs/REF-004_pipeline-python-ci.md) |
+| un paquet Python (uv ou poetry) dont d'autres projets utilisent les versions | [`pipeline-python-artifact-release`](docs/REF-018_pipeline-python-artifact-release.md) |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | [`pipeline-python-service-trunk`](docs/REF-006_pipeline-python-service-trunk.md) |
 | un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
 | une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
@@ -34,10 +35,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.4 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.7 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.8 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.5 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.5 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.8 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.9 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.6 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.3 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.2 | En vigueur |
@@ -50,7 +51,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.2 | En vigueur |
 | [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.2 | Brouillon (points « À vérifier » restants) |
 | [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
-| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.1 | En vigueur |
+| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.2 | En vigueur |
+| [REF-016](docs/REF-016_version-python.md) | Workflow `version-python` | 0.1 | En vigueur |
+| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.1 | En vigueur |
+| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.1 | Brouillon (points « À vérifier » restants) |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

@@ -1,0 +1,16 @@
+# Release notes of GitHub: pull requests grouped by level label.
+# Added by the release pipeline (catie-aq/workflows, version/tagpr); edit freely.
+changelog:
+  exclude:
+    labels:
+      - tagpr
+  categories:
+    - title: 💥 Changements incompatibles
+      labels:
+        - major
+    - title: ✨ Nouveautés
+      labels:
+        - minor
+    - title: 🔧 Corrections et divers
+      labels:
+        - "*"

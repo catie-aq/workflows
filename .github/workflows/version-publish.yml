@@ -1,0 +1,137 @@
+name: version-publish
+
+# Workflow, phase version: tags the commit that was built and publishes the GitHub
+# release with its files. A release is tagged by tagpr from the plan of
+# version-python, then the development versions it replaces are removed. A
+# prerelease is created directly.
+# Running it again after a failure completes what is missing.
+# Never reads the triggering event: the pipeline gives the version and the commit.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private: a relative path resolves in the caller repository. They switch to
+# relative paths when the repository becomes public.
+
+on:
+  workflow_call:
+    inputs:
+      kind:
+        description: release or prerelease, output of version-python
+        type: string
+        required: true
+      version:
+        description: Version to publish, output of version-python; it is the name of the tag
+        type: string
+        required: true
+      plan:
+        description: Output plan of version-python, for a release
+        type: string
+        required: false
+        default: ""
+      tool:
+        description: Python project manager, uv or poetry
+        type: string
+        required: true
+      working-directory:
+        description: Directory of the Python project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      commit:
+        description: Commit that was built, it gets the tag
+        type: string
+        required: true
+      default-branch:
+        description: Default branch of the repository
+        type: string
+        required: true
+      artifact:
+        description: Artifact of this run whose files are attached to the GitHub release
+        type: string
+        required: true
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY:
+        description: Private key of the App SONU PR Bot (organization secret, passed with secrets inherit)
+        required: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  publish:
+    name: publish
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: python:3.12
+    env:
+      HAS_KEY: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY != '' }}
+    steps:
+      - name: Require the key of the App
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error title=version::The secret SONU_PR_BOT_PRIVATE_KEY is empty: share it with this repository and pass it with 'secrets: inherit'. A pull request from a fork or from Dependabot never receives it and cannot publish a prerelease."
+          exit 1
+
+      - name: Create the token of the App
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.SONU_PR_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: read
+
+      - name: Explain a refused token
+        if: failure() && steps.app.outcome == 'failure'
+        run: |
+          echo "::error title=version::No token for the App SONU PR Bot: check that it is installed on this repository and that the variable SONU_PR_BOT_CLIENT_ID is shared with it."
+
+      - name: Checkout the commit that was built
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Tag the release
+        if: inputs.kind == 'release'
+        uses: catie-aq/workflows/version/tagpr@main
+        with:
+          mode: apply
+          plan: ${{ inputs.plan }}
+          tool: ${{ inputs.tool }}
+          working-directory: ${{ inputs.working-directory }}
+          default-branch: ${{ inputs.default-branch }}
+          commit: ${{ inputs.commit }}
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Download the files
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: .release-files
+
+      - name: Attach the files, create the prerelease
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          tag_name: ${{ inputs.version }}
+          target_commitish: ${{ inputs.commit }}
+          prerelease: ${{ inputs.kind == 'prerelease' }}
+          files: .release-files/*
+          fail_on_unmatched_files: true
+          # A new run adds the missing files and never replaces a published one.
+          overwrite_files: false
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Remove the development versions it replaces
+        if: inputs.kind == 'release'
+        uses: catie-aq/workflows/version/prerelease@main
+        with:
+          mode: clean
+          version: ${{ inputs.version }}
+          token: ${{ steps.app.outputs.token }}

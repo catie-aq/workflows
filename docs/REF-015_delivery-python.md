@@ -3,7 +3,7 @@ titre: Livraison Python
 projet_id: REF-015
 projet_name: Livraison Python
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 16/12/2026 | Premier pipeline appelant : `pipeline-python-artifact-release` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -65,7 +66,7 @@ Pour une release, la version est déjà dans les fichiers (`set-version: false`)
 # Points d'attention
 
 - Les noms d'artefact sont uniques par run : deux livraisons de la même version dans un même run se heurteraient, la seconde écrasant la première. Le nom suit la version pour que deux versions différentes cohabitent.
-- Aucun pipeline n'appelle encore ce workflow : seul `internal.yml` le fait, sur les fixtures `package-uv` et `package-poetry` (REF-001).
+- [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) est le seul pipeline qui l'appelle. `internal.yml` le teste directement, sur les fixtures `package-uv` et `package-poetry` (REF-001).
 - Les dépendances du projet ne sont pas installées. Un backend de construction qui les exige, ou une construction qui lance du code du projet, échoue.
 - Le projet doit être un paquet (`[tool.uv] package = false` et `package-mode = false` ne produisent rien) et porter une version statique dans `pyproject.toml`.
 - La vérification d'un `uv.lock` à jour se fait en CI avec l'entrée `locked` de `python-ci` (REF-008) : cette construction ne lit pas le lock.
