@@ -1,0 +1,54 @@
+name: version-prerelease
+description: Put the default level label on a pull request and give its development version, create the labels, or remove the development versions replaced by a release.
+
+# Expects the repository to be checked out with its tags (fetch-depth: 0) and to
+# run in an image with python3 and git. Never reads the triggering event: the
+# pipeline gives the number of the pull request.
+
+inputs:
+  mode:
+    description: check (labels and development version of a pull request), labels (create the missing ones) or clean (after a release)
+    required: true
+  pull-request:
+    description: Number of the pull request, for check
+    required: false
+    default: ""
+  version:
+    description: Version just released, X.Y.Z, for clean
+    required: false
+    default: ""
+  token:
+    description: Token that can write pull requests, for check and labels, and contents, for clean
+    required: true
+
+outputs:
+  version:
+    description: Development version X.Y.Z.devN, empty without the label prerelease
+    value: ${{ steps.run.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+      run: |
+        case "$MODE" in
+          check|labels|clean) ;;
+          *)
+            echo "::error title=version::Input mode must be check, labels or clean, got '$MODE'. See version/prerelease/README.md in catie-aq/workflows."
+            exit 1
+            ;;
+        esac
+
+    - name: Labels and development versions
+      id: run
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        PULL_REQUEST: ${{ inputs.pull-request }}
+        VERSION: ${{ inputs.version }}
+        TOKEN: ${{ inputs.token }}
+        RUN_NUMBER: ${{ github.run_number }}
+      run: python3 "$GITHUB_ACTION_PATH/prerelease.py"

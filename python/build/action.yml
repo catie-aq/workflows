@@ -1,0 +1,131 @@
+name: python-build
+description: Build the wheel and the sdist of a Python project and check that they carry the expected version.
+
+# Expects the repository to be checked out and to run in a Python container
+# (pip available). Installs the project manager only: the dependencies of the
+# project are not needed to build it. Never reads the triggering event.
+
+inputs:
+  tool:
+    description: Python project manager, uv or poetry
+    required: true
+  working-directory:
+    description: Directory of the Python project, relative to the repository root
+    required: false
+    default: .
+  version:
+    description: Version the artifacts must carry, X.Y.Z or X.Y.Z.devN; empty to only check that the package builds
+    required: false
+    default: ""
+  set-version:
+    description: Write the version into the project before building, true or false (never committed)
+    required: false
+    default: "false"
+
+outputs:
+  dist:
+    description: Directory holding the wheel and the sdist, relative to the repository root
+    value: ${{ steps.build.outputs.dist }}
+
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+        VERSION: ${{ inputs.version }}
+        SET_VERSION: ${{ inputs.set-version }}
+      run: |
+        case "$TOOL" in
+          uv|poetry) ;;
+          *)
+            echo "::error title=python-build::Input tool must be uv or poetry, got '$TOOL'. See python/build/README.md in catie-aq/workflows."
+            exit 1
+            ;;
+        esac
+        if [ -n "$VERSION" ] && ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.dev[0-9]+)?$ ]]; then
+          echo "::error title=python-build::Input version must be empty, X.Y.Z or X.Y.Z.devN, got '$VERSION'. See python/build/README.md in catie-aq/workflows."
+          exit 1
+        fi
+        case "$SET_VERSION" in
+          true)
+            if [ -z "$VERSION" ]; then
+              echo "::error title=python-build::Input set-version needs a version. See python/build/README.md in catie-aq/workflows."
+              exit 1
+            fi
+            ;;
+          false) ;;
+          *)
+            echo "::error title=python-build::Input set-version must be true or false, got '$SET_VERSION'. See python/build/README.md in catie-aq/workflows."
+            exit 1
+            ;;
+        esac
+
+    - name: Install the project manager
+      shell: bash
+      env:
+        TOOL: ${{ inputs.tool }}
+      run: pip install --no-cache-dir --quiet "$TOOL"
+
+    - name: Set the version
+      if: inputs.set-version == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TOOL: ${{ inputs.tool }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [ "$TOOL" = uv ]; then
+          uv version "$VERSION" --frozen
+        else
+          poetry version "$VERSION"
+        fi
+
+    - name: Build and check the artifacts
+      id: build
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        TOOL: ${{ inputs.tool }}
+        VERSION: ${{ inputs.version }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        rm -rf dist
+        if [ "$TOOL" = uv ]; then
+          uv build --out-dir dist
+        else
+          poetry build --output dist
+        fi
+
+        # uv writes a .gitignore in the output directory: it is not an artifact.
+        shopt -s nullglob
+        if [ -n "$VERSION" ]; then
+          wheels=(dist/*-"$VERSION"-*.whl)
+          sdists=(dist/*-"$VERSION".tar.gz)
+        else
+          wheels=(dist/*.whl)
+          sdists=(dist/*.tar.gz)
+        fi
+        built=()
+        for file in dist/*; do
+          built+=("$(basename "$file")")
+        done
+        if [ "${#wheels[@]}" -ne 1 ] || [ "${#sdists[@]}" -ne 1 ] || [ "${#built[@]}" -ne 2 ]; then
+          if [ -n "$VERSION" ]; then
+            echo "::error title=python-build::expected version $VERSION, built: ${built[*]:-nothing}"
+          else
+            echo "::error title=python-build::expected one wheel and one sdist, built: ${built[*]:-nothing}"
+          fi
+          exit 1
+        fi
+        echo "Built ${wheels[0]} and ${sdists[0]}."
+
+        dir="${WORKING_DIRECTORY%/}"
+        if [ -z "$dir" ] || [ "$dir" = . ]; then
+          echo "dist=dist" >> "$GITHUB_OUTPUT"
+        else
+          echo "dist=${dir#./}/dist" >> "$GITHUB_OUTPUT"
+        fi

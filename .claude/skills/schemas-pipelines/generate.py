@@ -166,7 +166,7 @@ def build(spec):
     body = f"""  <header class="head">
     <div class="titlebox">
       <div class="kicker">catie-aq/workflows · {spec["ref"]}</div>
-      <h1>{spec["title"]}</h1>
+      <h1>{spec.get("h1", spec["title"])}</h1>
       <p class="sub">{spec["sub"]}</p>
     </div>
     <dl class="card">
@@ -408,6 +408,87 @@ specs.append(
         ),
         "edges": z_edges,
         "nodes": z_nodes,
+    }
+)
+
+
+# Python artifact-release: two lanes, ci (left column) and version (right column)
+# start together. tagpr keeps the release pull request, then tags the release.
+R0, R1, R2, R3, R4 = 100, 240, 370, 500, 670
+PR, PR_CI, PR_V = 240, 130, 335
+MN, MN_CI, MN_V = 705, 590, 820
+BUILD = ("package", "uv build", "wheel et sdist")
+r_nodes = (
+    node(PR, R0, "github", "Pull request", "commit ou label")
+    + node(PR_CI, R1, *PRECOMMIT)
+    + node(PR_V, R1, "tag", "Labels", "le plus fort gagne")
+    + node(PR_CI, R2, *PYTEST)
+    + node(PR_V, R2, "tag", "Label patch", "ajouté à la PR")
+    + node(PR_CI, R3, *BUILD)
+    + node(PR_CI, R4, "done", "Prête à fusionner", "rien n'est publié")
+    + node(PR_V, R4, "github", "Pré-version", "tag 1.7.0.dev57")
+    + node(MN, R0, "github", "Push sur main", "ou lancement manuel")
+    + node(MN_CI, R1, *PRECOMMIT)
+    + node(MN_V, R1, "pull-request", "tagpr", "lit les labels")
+    + node(MN_CI, R2, *PYTEST)
+    + node(MN_V, R2, "github", "PR de release", "créée ou à jour")
+    + node(MN_CI, R3, *BUILD)
+    + node(MN_CI, R4, "pull-request", "tagpr", "pose le tag 1.7.0")
+    + node(MN_V, R4, "github", "Release GitHub", "wheel et sdist")
+)
+r_edges = (
+    elbow(PR, R0, PR_CI, R1, R0 + 120)
+    + elbow(PR, R0, PR_V, R1, R0 + 120)
+    + down(PR_CI, R1, R2, "lint OK")
+    + down(PR_V, R1, R2, "sans niveau")
+    + down(PR_CI, R2, R3, "tests OK")
+    + elbow(PR_CI, R3, PR_V, R4, R3 + 124, "si prerelease")
+    + down(PR_CI, R3, R4, "build OK")
+    + elbow(MN, R0, MN_CI, R1, R0 + 120)
+    + elbow(MN, R0, MN_V, R1, R0 + 120)
+    + down(MN_CI, R1, R2, "lint OK")
+    + down(MN_V, R1, R2, "commit normal")
+    + down(MN_CI, R2, R3, "tests OK")
+    + down(MN_CI, R3, R4, "si PR de release fusionnée")
+    + side(MN_CI, R4, MN_V, "tag posé", "e")
+)
+r_h = R4 + 130 - 20
+specs.append(
+    {
+        "slug": "pipeline-python-artifact-release",
+        "ref": "REF-018",
+        "title": "Pipeline Python artifact-release",
+        "h1": 'Pipeline Python <span style="white-space:nowrap">artifact-release</span>',
+        "H": r_h + 50,
+        "sub": "Pour un paquet Python dont d'autres projets utilisent les versions. Les labels des pull requests donnent le numéro&nbsp;; chaque commit de main met à jour la PR de release, et la fusion de cette PR publie la version.",
+        "pour": "paquet Python (uv ou poetry) versionné",
+        "declenche": "pull request, push sur main, lancement manuel",
+        "workflows": [
+            ("pytest", "python-ci", "ci"),
+            ("pull-request", "version-python", "version"),
+            ("package", "delivery-python", "delivery"),
+            ("github", "version-publish", "publish"),
+        ],
+        "lanes": lane(
+            "gb",
+            30,
+            20,
+            420,
+            r_h,
+            "Pull request",
+            "Tester le code, poser le label. Un nouveau commit annule la CI en cours.",
+        )
+        + lane(
+            "ga",
+            480,
+            20,
+            450,
+            r_h,
+            "Push sur main ou lancement manuel",
+            "Préparer la release, la publier à sa fusion. Un run à la fois.",
+        ),
+        "edges": r_edges,
+        "nodes": r_nodes,
     }
 )
 

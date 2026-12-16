@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.5
+revision: 0.6
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -21,6 +21,7 @@ date: Décembre 2026
 | 0.3 | 09/12/2026 | Variantes d'une thématique : aiguillage par le pipeline, nommage `<thématique>-<variante>-<phase>`, `ci-reject` | Sébastien Delpeuch |
 | 0.4 | 09/12/2026 | CI interne : un seul fichier, internal.yml | Sébastien Delpeuch |
 | 0.5 | 14/12/2026 | Types décrits par les quatre phases : `ci-only` renommé `ci`, type `artifact-trunk`, livraison facultative des types `service` | Sébastien Delpeuch |
+| 0.6 | 16/12/2026 | Phase version construite (PR de release tenue par tagpr), concurrence de `artifact-release`, jeton de l'App SONU PR Bot | Sébastien Delpeuch |
 
 ## Objet
 
@@ -47,7 +48,7 @@ flowchart LR
 | ------------ | -------------------- | ---------------------------------------- | -------------------- |
 | Fichier du projet | workflow déclenché par des événements | déclare les événements et appelle un pipeline | `.github/workflows/pipeline.yml` du projet |
 | Pipeline | workflow réutilisable (`workflow_call`) | lit l'événement, décide quelles phases tournent, relie leurs sorties | `.github/workflows/pipeline-*.yml` |
-| Workflow | workflow réutilisable (`workflow_call`) | fait une phase (`ci`, `delivery`, `deploy`, plus tard `version`) : runner, conteneur, permissions, enchaînement d'actions | `.github/workflows/<préfixe>-*.yml` |
+| Workflow | workflow réutilisable (`workflow_call`) | fait une phase (`ci`, `version`, `delivery`, `deploy`) : runner, conteneur, permissions, enchaînement d'actions | `.github/workflows/<préfixe>-*.yml` |
 | Action | action composite | une suite d'étapes réutilisable, sans runner propre | `<domaine>/<action>/action.yml` |
 
 Les projets n'appellent que des pipelines. Un projet qui ne rentre dans aucun pipeline peut assembler lui-même les workflows dans son propre fichier : c'est un pipeline libre, que le dépôt ne maintient pas.
@@ -70,11 +71,13 @@ La livraison d'un type `service` est vide quand le projet ne construit pas l'ima
 
 Aujourd'hui, `pipeline-service-trunk` livre toujours une image : la livraison facultative et le type `artifact-trunk` ne sont pas encore construits (REF-001).
 
+La phase version encadre la livraison : `version-python` donne le numéro avant, `version-publish` pose le tag après. Un tag n'existe donc que si le paquet a été construit. Le numéro vient des labels des PR (`patch` par défaut), et une version sort à la fusion d'une PR de release tenue à jour par tagpr, un outil tiers figé par SHA. `pipeline-python-artifact-release` est le premier pipeline qui a cette phase (REF-018).
+
 Thématiques : Python, Zephyr, ROS. Un projet hors de ces trois thématiques prend le pipeline sans thématique, qui lance seulement pre-commit en CI. Un pipeline n'existe que pour les combinaisons réellement utilisées ; REF-001 donne celles qui existent aujourd'hui.
 
 Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
 
-Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
+Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`, `pipeline-python-artifact-release`. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
 
 # Règles de frontière
 
@@ -102,7 +105,7 @@ GitHub n'accepte les workflows qu'à plat dans `.github/workflows/`. Constaté l
 | Préfixe | Contenu |
 | ------------ | ---------------------------------------- |
 | `pipeline-` | pipelines |
-| `ci-`, `version-`, `delivery-`, `deploy-` | workflows sans thématique, nommés `<phase>-<outil>` (`ci-pre-commit`, `delivery-docker`, `deploy-helm`) |
+| `ci-`, `version-`, `delivery-`, `deploy-` | workflows nommés d'après leur phase : `<phase>-<outil>` (`ci-pre-commit`, `delivery-docker`, `deploy-helm`), `<phase>-<thématique>` (`delivery-python`, `version-python`) ou `<phase>-<rôle>` (`ci-reject`, `version-publish`) |
 | `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-driver-ci`) |
 | `internal.yml` | CI de ce dépôt, jamais appelée par les projets : un seul fichier, une section par partie du dépôt |
 
@@ -120,15 +123,20 @@ Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus 
 
 | Niveau | Groupe | Comportement |
 | ------------ | -------------------- | ---------------------------------------- |
-| Pipeline, sur une pull request | par workflow appelant, release et PR | un nouveau commit annule le run précédent |
-| Pipeline, sur une branche | par workflow appelant, release et branche | `ci` et `delivery` traitent un commit à la fois ; un commit encore en attente quand un plus récent arrive est sauté |
+| Pipeline `ci` ou `service-trunk`, sur une pull request | par workflow appelant, release et PR | un nouveau commit annule le run précédent |
+| Pipeline `service-trunk`, sur une branche | par workflow appelant, release et branche | `ci` et `delivery` traitent un commit à la fois ; un commit encore en attente quand un plus récent arrive est sauté |
+| Pipeline `artifact-release`, sur une pull request | par workflow appelant et PR, pour le seul job `ci` | un nouveau run annule la CI du précédent |
+| Pipeline `artifact-release`, sur une branche | par dépôt et branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) |
 | `deploy-helm` | par namespace et release | un déploiement attend la fin du précédent ; jamais d'annulation d'un déploiement en cours |
 
 Un `helm upgrade` interrompu laisse la release en `pending-upgrade`, et les déploiements suivants échouent jusqu'à un `helm rollback` manuel. C'est pourquoi la protection vit dans `deploy-helm`, quel que soit le pipeline qui l'appelle.
+
+Sans `queue: max`, GitHub ne garde qu'un run en attente par groupe et l'annule quand un autre arrive. Pour un déploiement, sauter un commit est sans conséquence, puisque le suivant le contient. Une release sautée ne serait jamais publiée.
 
 # Secrets et permissions
 
 - Les secrets passent par `secrets: inherit` à chaque niveau (même organisation seulement). Un secret d'infrastructure, comme le kubeconfig, est un secret d'organisation lu par le workflow qui en a besoin ; le projet ne le déclare pas.
 - Les permissions du jeton GitHub sont accordées par le fichier du projet et ne peuvent que se réduire en descendant. Un pipeline `service-trunk` demande `contents: read` et `packages: write` ; les workflows de CI se limitent à `contents: read`, si bien que le code d'une pull request ne reçoit jamais le droit d'écrire dans le registre.
+- La phase version écrit avec le jeton de l'App SONU PR Bot, créé dans le job à partir de la variable `SONU_PR_BOT_CLIENT_ID` et du secret `SONU_PR_BOT_PRIVATE_KEY`, et limité au dépôt appelant. Un pipeline `artifact-release` demande `contents: read`, et `pull-requests: write` pour les labels : il les écrit avec le jeton du workflow, car un label posé par l'App lancerait un second run. Une PR ouverte avec ce jeton déclenche la CI, ce que le `GITHUB_TOKEN` ne permet pas.
 - Avec l'entrée `environment` de `deploy-helm`, un secret défini dans cet environment GitHub remplace celui de l'organisation, et ses règles de protection s'appliquent au déploiement.
 - Les logs des conteneurs ne sont affichés en cas d'échec de déploiement que si le dépôt appelant est privé, car les logs Actions d'un dépôt public sont publics.

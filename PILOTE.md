@@ -29,6 +29,7 @@ Cette page donne l'ordre de lecture et les décisions à valider avant d'aller p
 | `pipeline-ci` | pre-commit sur ce dépôt |
 | `pipeline-python-ci` | lint puis pytest, avec uv et avec poetry ; vert aussi depuis un vrai dépôt appelant (`python_package-ci`) |
 | `pipeline-service-trunk` et `pipeline-python-service-trunk` | CI, image poussée sur `main`, déploiement Helm dans un namespace de test, tag déployé contrôlé ; chemin d'échec testé (diagnostic et retour à la révision précédente) |
+| `pipeline-python-artifact-release` | label `patch` par défaut, création des labels et calcul des pré-versions par des tests unitaires ; construction de la wheel et du sdist avec uv et avec poetry ; pipeline entier essayé sur un dépôt séparé le 16/12, pas encore sur un projet réel ([REF-018](docs/REF-018_pipeline-python-artifact-release.md)) |
 | `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
 
 Sur une pull request, le job `internal` résume le run dans un commentaire : section par section, et pour chaque échec, l'étape en cause, le message d'erreur et la fin du log.
@@ -36,7 +37,7 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 ## Décisions à valider
 
 1. Un seul dépôt, destiné à devenir public. Les quatre dépôts actuels ont chacun leur structure et leurs conventions ; ici, tous les workflows suivent le même modèle, vérifié par le même lint, avec une seule doc. Les règles du dépôt interdisent déjà toute information interne dans le code et la doc, ce qui prépare le passage en public.
-2. Trois niveaux. Un projet appelle un pipeline. Le pipeline est le seul à lire l'événement et décide ce qui tourne. Un workflow fait une phase (CI, livraison, déploiement). Une action est une brique réutilisable. En général, un projet choisit un pipeline et lui passe quelques entrées. S'il ne rentre dans aucun pipeline, il peut écrire le sien en appelant directement les workflows : c'est un pipeline libre, que ce dépôt ne maintient pas (REF-002, « Trois niveaux »).
+2. Trois niveaux. Un projet appelle un pipeline. Le pipeline est le seul à lire l'événement et décide ce qui tourne. Un workflow fait une phase (CI, version, livraison, déploiement). Une action est une brique réutilisable. En général, un projet choisit un pipeline et lui passe quelques entrées. S'il ne rentre dans aucun pipeline, il peut écrire le sien en appelant directement les workflows : c'est un pipeline libre, que ce dépôt ne maintient pas (REF-002, « Trois niveaux »).
 3. Variantes : le pipeline aiguille, un workflow par variante. Un projet Zephyr est une application, un driver, une carte ou un shield. Les quatre utilisent les mêmes outils, mais pas de la même façon. Trois options ont été étudiées :
    - un workflow `zephyr-ci` qui aiguille ses propres étapes : compact, mais il mélange décider et faire, et ses entrées ne valent que pour certaines variantes ;
    - une action composite par variante, appelée par ce même workflow : l'aiguillage reste au même endroit, et une action imbriquée s'affiche comme une seule étape dans les logs ;
@@ -49,10 +50,12 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 7. Secrets d'organisation. Le jeton des dépendances Zephyr privées est le secret d'organisation `CI_6TRON_ZEPHYR_RO`, transmis par `secrets: inherit` : les projets ne le déclarent plus. Il remplace le `secrets.PAT` propre à chaque dépôt.
 8. Cinq types de pipelines, lus par leurs phases (CI, version, livraison, déploiement) : `ci`, `artifact-trunk`, `artifact-release`, `service-trunk`, `service-release` (REF-002, « Types de pipelines et thématiques »). La livraison est facultative dans les types `service` : un dépôt qui ne contient qu'un chart d'un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle est un `artifact-release`. Le type `ci-only` a été renommé `ci` le 14/12, avant que des projets ne l'appellent.
 
+9. Release Python avec tagpr. Une version sort à la fusion d'une PR de release, et son numéro vient des labels `major`, `minor` et `patch` des PR (`patch` par défaut). L'outil tiers [tagpr](https://github.com/Songmu/tagpr) tient cette PR, le changelog, le tag et la release GitHub. Ce dépôt n'ajoute que la création des labels, le label `patch` par défaut, les pré-versions `.devN` et les fichiers joints. Prix : tagpr reçoit un jeton en écriture, et les deux modes utilisés, `plan` et `apply`, sont expérimentaux. Sa version est figée par SHA et se teste sur un dépôt séparé avant d'être changée.
+
 ## Ce qui reste
 
-- Pipeline `artifact-release` Python (publication d'un paquet), en pause depuis le 09/12.
-- Versions : release-please, tags, environnement de release, ruleset de tags.
+- Pipeline `artifact-release` Python : essai complet sur le dépôt séparé (points à vérifier de REF-018), puis un premier projet réel. Installer l'App SONU PR Bot sur chaque dépôt qui l'adopte.
+- Versions de ce dépôt : release-please, tags, environnement de release, ruleset de tags.
 - Protection de `main` avec le check `internal` exigé. Jusque-là, les commits directs sur `main` sont acceptés.
 - Zephyr : variantes board et shield.
 - `pipeline-service-trunk` sans livraison, pour les dépôts qui ne contiennent qu'un chart, avec la vérification du chart (`helm template`) en CI.

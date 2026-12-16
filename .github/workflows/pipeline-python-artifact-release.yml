@@ -1,0 +1,112 @@
+name: pipeline-python-artifact-release
+
+# Pipeline artifact-release, theme python: a package (wheel and sdist) released by
+# merging a release pull request kept up to date by tagpr. The version comes from
+# the labels major, minor and patch of the merged pull requests.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request: CI, default level label, package built but not published; with
+#   the label prerelease, it is published as a development version;
+# - push or manual run on the default branch: CI, package built, release pull
+#   request updated; when the commit is the merge of that pull request, the
+#   package is tagged and published instead;
+# - any other branch: CI only.
+# The package is built on every pull request, so that one that cannot be built is seen
+# before the merge. A release is tagged only once it is tested and built.
+#
+# Concurrency: on the default branch, the runs go one after the other, entirely.
+# A run that started while a release is being built would see no tag yet, and open
+# a second pull request for the same release. queue: max keeps every run waiting;
+# by default, a later merge would cancel the waiting run of a release. On a pull
+# request, the group is unique to the run, and a new commit cancels the CI of the
+# previous one.
+
+on:
+  workflow_call:
+    inputs:
+      tool:
+        description: Python project manager, uv or poetry
+        type: string
+        required: true
+      python-image:
+        description: Container image used to run the tests and to build
+        type: string
+        required: false
+        default: python:3.12
+      working-directory:
+        description: Directory of the Python project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      coverage:
+        description: Fail under 80 % of coverage (needs pytest-cov in the project)
+        type: boolean
+        required: false
+        default: false
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: latest
+
+concurrency:
+  group: ${{ github.repository }}-artifact-release-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      tool: ${{ inputs.tool }}
+      python-image: ${{ inputs.python-image }}
+      working-directory: ${{ inputs.working-directory }}
+      coverage: ${{ inputs.coverage }}
+      locked: true
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+    secrets: inherit
+
+  version:
+    if: ${{ github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    uses: ./.github/workflows/version-python.yml
+    with:
+      mode: ${{ github.event_name == 'pull_request' && 'pull-request' || 'main' }}
+      tool: ${{ inputs.tool }}
+      working-directory: ${{ inputs.working-directory }}
+      commit: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      pull-request: ${{ github.event.pull_request.number || 0 }}
+      default-branch: ${{ github.event.repository.default_branch }}
+    secrets: inherit
+
+  delivery:
+    needs: [ci, version]
+    uses: ./.github/workflows/delivery-python.yml
+    with:
+      tool: ${{ inputs.tool }}
+      python-image: ${{ inputs.python-image }}
+      working-directory: ${{ inputs.working-directory }}
+      version: ${{ needs.version.outputs.version }}
+      set-version: ${{ needs.version.outputs.kind == 'prerelease' }}
+      commit: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+
+  publish:
+    needs: [version, delivery]
+    if: ${{ needs.version.outputs.kind != '' }}
+    uses: ./.github/workflows/version-publish.yml
+    with:
+      kind: ${{ needs.version.outputs.kind }}
+      version: ${{ needs.version.outputs.version }}
+      plan: ${{ needs.version.outputs.plan }}
+      tool: ${{ inputs.tool }}
+      working-directory: ${{ inputs.working-directory }}
+      commit: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      default-branch: ${{ github.event.repository.default_branch }}
+      artifact: ${{ needs.delivery.outputs.artifact }}
+    secrets: inherit

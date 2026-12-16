@@ -1,0 +1,174 @@
+name: version-tagpr
+description: Keep the release pull request of a Python project with tagpr, then tag and publish the release once it is built.
+
+# Runs Songmu/tagpr, pinned, with the settings shared by every project. `plan`
+# updates the release pull request or, on the commit that merges it, gives the
+# version to build without tagging. `apply` then creates the tag and the GitHub
+# release. Both modes are experimental in tagpr: test a new version on the bench
+# before changing the pin.
+#
+# Expects the repository to be checked out with fetch-depth: 0 and to run in a
+# Python container. Never reads the triggering event itself (tagpr does, to find
+# the commit before the release).
+
+inputs:
+  mode:
+    description: plan or apply
+    required: true
+  tool:
+    description: Python project manager, uv or poetry
+    required: true
+  working-directory:
+    description: Directory of the Python project, relative to the repository root
+    required: false
+    default: .
+  default-branch:
+    description: Branch the releases are made from
+    required: true
+  commit:
+    description: Commit of that branch the run works on
+    required: true
+  plan:
+    description: Output plan of the mode plan, for apply
+    required: false
+    default: ""
+  token:
+    description: Token that can write contents and pull requests, and read issues
+    required: true
+
+outputs:
+  version:
+    description: Version to build and publish, empty when the commit is not a release
+    value: ${{ steps.version.outputs.version }}
+  plan:
+    description: Plan to give back to apply, empty when the commit is not a release
+    value: ${{ steps.tagpr.outputs.plan }}
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the repository
+      id: settings
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        TOOL: ${{ inputs.tool }}
+        DIRECTORY: ${{ inputs.working-directory }}
+        BRANCH: ${{ inputs.default-branch }}
+        COMMIT: ${{ inputs.commit }}
+      run: |
+        fail() {
+          echo "::error title=version::$1 See version/tagpr/README.md in catie-aq/workflows."
+          exit 1
+        }
+        case "$MODE" in plan|apply) ;; *) fail "Input mode must be plan or apply, got '$MODE'." ;; esac
+        case "$TOOL" in uv|poetry) ;; *) fail "Input tool must be uv or poetry, got '$TOOL'." ;; esac
+        DIRECTORY="${DIRECTORY#./}"
+        DIRECTORY="${DIRECTORY%/}"
+        DIRECTORY="${DIRECTORY:-.}"
+        # The directory ends up in the commands tagpr runs.
+        [[ "$DIRECTORY" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]] || fail "Input working-directory is not a plain relative path: '$DIRECTORY'."
+        [ -f "$DIRECTORY/pyproject.toml" ] || fail "No pyproject.toml in '$DIRECTORY'."
+
+        # The checkout belongs to another user than the one of the job container.
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+        # tagpr wants to be on the branch, the checkout is on a commit.
+        git checkout --quiet -B "$BRANCH" "$COMMIT"
+
+        # For the description of the release pull request.
+        name=$(python3 - "$DIRECTORY/pyproject.toml" <<'EOF'
+        import re, sys, tomllib
+        with open(sys.argv[1], "rb") as file:
+            data = tomllib.load(file)
+        name = data.get("project", {}).get("name")
+        name = name or data.get("tool", {}).get("poetry", {}).get("name", "")
+        print(re.sub(r"[^A-Za-z0-9._-]", "", name))
+        EOF
+        )
+        last=$(git tag --list --sort=-version:refname | grep -m1 -xE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+
+        pip install --no-cache-dir --quiet "$TOOL"
+        # These commands run next to the token of tagpr: they must not run code of the
+        # project or of its dependencies.
+        file=pyproject.toml
+        [ "$DIRECTORY" = . ] || file="$DIRECTORY/pyproject.toml"
+        {
+          echo "file=$file"
+          echo "name=$name"
+          echo "last=${last:-aucune}"
+          echo "prepare=env -u GITHUB_TOKEN sh '$GITHUB_ACTION_PATH/prepare.sh' $TOOL $DIRECTORY"
+          if [ "$TOOL" = uv ]; then
+            echo "lock=env -u GITHUB_TOKEN python3 -I '$GITHUB_ACTION_PATH/lock_version.py' $DIRECTORY"
+          fi
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Run tagpr
+      id: tagpr
+      uses: Songmu/tagpr@047aec4b6c0ce166f52958b5a97f5a3d927fd65b # v1.22.0
+      with:
+        mode: ${{ inputs.mode }}
+        plan: ${{ inputs.plan }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.token }}
+        TAGPR_RELEASE_BRANCH: ${{ inputs.default-branch }}
+        TAGPR_VERSION_FILE: ${{ steps.settings.outputs.file }}
+        TAGPR_VPREFIX: "false"
+        TAGPR_COMMAND: ${{ steps.settings.outputs.prepare }}
+        TAGPR_POST_VERSION_COMMAND: ${{ steps.settings.outputs.lock }}
+        TAGPR_COMMIT_PREFIX: "chore(release):"
+        # The first line is the title of the release pull request. tagpr writes the
+        # whole description again at each update.
+        TAGPR_TEMPLATE_TEXT: |
+          Release {{.NextVersion}}
+
+          Cette PR prépare la version **{{.NextVersion}}** de `${{ steps.settings.outputs.name }}` (dernière version publiée : ${{ steps.settings.outputs.last }}). Elle est mise à jour après chaque fusion sur `${{ inputs.default-branch }}` et peut rester ouverte tant que la version n'est pas prête.
+
+          {{.Changelog}}
+
+          ## Avant de fusionner
+
+          - Le numéro correspond aux changements : `major` pour une rupture de compatibilité, `minor` pour une nouveauté, `patch` pour le reste.
+          - Les titres des PR listées sont compréhensibles : ils deviennent les notes de la release et l'entrée du `CHANGELOG.md`. Pour en corriger un, modifier le titre de la PR concernée, puis relancer le workflow.
+          - Le dernier run de `${{ inputs.default-branch }}` est terminé et la CI de cette PR est verte.
+
+          ## Après la fusion
+
+          1. Le paquet est testé et construit.
+          2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, avec la wheel et le sdist.
+          3. Les pré-versions `.dev` que cette version remplace sont supprimées.
+
+          Si les tests ou la construction échouent, rien n'est publié. Fusionner un correctif : une nouvelle PR de release s'ouvre.
+
+          <details>
+          <summary>Le numéro n'est pas le bon ?</summary>
+
+          Il suit le label le plus fort des PR fusionnées depuis la dernière version. Une PR sans label compte comme `patch`.
+
+          - Pour le monter : poser `minor` ou `major` sur la PR concernée, même déjà fusionnée, puis relancer le workflow (Actions, Run workflow).
+          - Pour le baisser : corriger le label de la PR concernée, retirer `tagpr:minor` ou `tagpr:major` de cette PR, puis relancer le workflow.
+
+          </details>
+
+    - name: Translate the notes of GitHub
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        PULL_REQUEST: ${{ steps.tagpr.outputs.pull_request }}
+        TAG: ${{ steps.tagpr.outputs.tag }}
+        MODE: ${{ inputs.mode }}
+      run: |
+        # apply also gives the merged pull request: there, only the release counts.
+        [ "$MODE" = plan ] || unset PULL_REQUEST
+        python3 "$GITHUB_ACTION_PATH/translate.py"
+
+    - name: Read the version of the plan
+      id: version
+      shell: bash
+      env:
+        PLAN: ${{ steps.tagpr.outputs.plan }}
+      run: |
+        version=""
+        if [ -n "$PLAN" ]; then
+          version=$(python3 -c 'import json, os; print(json.loads(os.environ["PLAN"])["tag"])')
+        fi
+        echo "version=$version" >> "$GITHUB_OUTPUT"
