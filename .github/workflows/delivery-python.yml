@@ -1,0 +1,88 @@
+name: delivery-python
+
+# Workflow, phase delivery, theme python: checks out the commit, builds the
+# wheel and the sdist with the version given by the caller, checks that they
+# carry it, and uploads them as the artifact dist-<version>. Without a version
+# it only checks that the package builds and uploads nothing.
+# Never reads the triggering event: the pipeline gives the version and the commit.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      tool:
+        description: Python project manager, uv or poetry
+        type: string
+        required: true
+      python-image:
+        description: Container image used to build
+        type: string
+        required: false
+        default: python:3.12
+      working-directory:
+        description: Directory of the Python project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      version:
+        description: Version the artifacts must carry, X.Y.Z or X.Y.Z.devN; empty to only check that the package builds, nothing is then uploaded
+        type: string
+        required: false
+        default: ""
+      set-version:
+        description: Write the version into the project in the runner before building (a prerelease); false when the files already hold it (a release)
+        type: boolean
+        required: false
+        default: false
+      commit:
+        description: Commit to build, checked out with actions/checkout
+        type: string
+        required: true
+    outputs:
+      artifact:
+        description: Name of the uploaded artifact, dist-<version>; empty when no version is given
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: sonu-github-arc
+    timeout-minutes: 30
+    container:
+      image: ${{ inputs.python-image }}
+    env:
+      ARTIFACT_NAME: dist-${{ inputs.version }}
+    outputs:
+      artifact: ${{ inputs.version != '' && env.ARTIFACT_NAME || '' }}
+    steps:
+      - name: Checkout the commit to build
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Build and check the wheel and the sdist
+        id: build
+        uses: catie-aq/workflows/python/build@main
+        with:
+          tool: ${{ inputs.tool }}
+          working-directory: ${{ inputs.working-directory }}
+          version: ${{ inputs.version }}
+          set-version: ${{ inputs.set-version }}
+
+      - name: Upload the artifacts
+        if: inputs.version != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          overwrite: true
+          path: |
+            ${{ steps.build.outputs.dist }}/*.whl
+            ${{ steps.build.outputs.dist }}/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

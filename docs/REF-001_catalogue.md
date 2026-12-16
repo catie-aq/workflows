@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.7
+revision: 0.8
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -23,6 +23,7 @@ date: Décembre 2026
 | 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
 | 0.6 | 11/12/2026 | Premier appelant réel de pipeline-python-service-trunk : sonu_kiosk | Sébastien Delpeuch |
 | 0.7 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.8 | 16/12/2026 | Workflow `delivery-python`, action `python/build`, entrée `locked` de `python-ci` ; test d'échec de `python/build` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -57,6 +58,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-pyt
 | -------------------- | ------- | ------- | -------------------- | -------------------- | -------------------- | ------- |
 | [`ci-pre-commit`](REF-007_ci-pre-commit.md) | `ci` | aucune | `sonu-github-arc` | `ghcr.io/catie-aq/pre-commit_docker` | `ci/pre-commit` | Pilote |
 | [`python-ci`](REF-008_python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
+| [`delivery-python`](REF-015_delivery-python.md) | `delivery` | Python | `sonu-github-arc` | `python-image` | `python/build` | Pilote |
 | [`delivery-docker`](REF-009_delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
 | [`deploy-helm`](REF-010_deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
 | [`ci-reject`](REF-014_ci-reject.md) | `ci` | aucune | `sonu-github-arc` | aucun | aucune | Pilote |
@@ -70,6 +72,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-pyt
 | [`ci/pre-commit`](../ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci` | Pilote |
 | [`python/setup`](../python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` | Pilote |
 | [`python/test`](../python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` | Pilote |
+| [`python/build`](../python/build/README.md) | construit la wheel et le sdist, vérifie la version si elle est donnée | `delivery-python` | Pilote |
 | [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` | Pilote |
 | [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et kubectl, écrit le kubeconfig | `deploy-helm` | Pilote |
 | [`deploy/helm-revision`](../deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` | Pilote |
@@ -92,7 +95,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, section lint | tests des scripts, `scripts/lint_structure.py`, `scripts/internal_changes.py --check` (portes des jobs filtrés, `needs` du job `internal`), puis `actionlint` |
 | `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
 | `internal.yml`, section ci | lance `pipeline-ci` sur ce dépôt |
-| `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry` |
+| `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`, `python-ci` avec `locked` sur `python/fixtures/package-uv`, `delivery-python` sur `package-uv` sans version (construction seule) puis en version `0.1.0` et `package-poetry` (version `0.2.0.dev1` posée dans le runner) ; vérifie que `python/build` échoue quand la version demandée n'est pas celle des fichiers (`python-build-mismatch`, action en chemin local) |
 | `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |

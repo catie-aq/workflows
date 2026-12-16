@@ -28,6 +28,11 @@ on:
         type: boolean
         required: false
         default: false
+      locked:
+        description: With uv, fail if uv.lock is out of date instead of updating it (no effect with poetry)
+        type: boolean
+        required: false
+        default: false
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
@@ -67,6 +72,7 @@ jobs:
         with:
           tool: ${{ inputs.tool }}
           working-directory: ${{ inputs.working-directory }}
+          locked: ${{ inputs.locked }}
 
       - name: Run tests
         uses: catie-aq/workflows/python/test@main

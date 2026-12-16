@@ -12,6 +12,10 @@ inputs:
     description: Directory of the Python project, relative to the repository root
     required: false
     default: .
+  locked:
+    description: With uv, fail if uv.lock is out of date instead of updating it, true or false (no effect with poetry, which already refuses a stale lock)
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -40,9 +44,14 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       env:
         TOOL: ${{ inputs.tool }}
+        LOCKED: ${{ inputs.locked }}
       run: |
         if [ "$TOOL" = uv ]; then
-          uv sync
+          if [ "$LOCKED" = true ]; then
+            uv sync --locked
+          else
+            uv sync
+          fi
         else
           poetry install --no-interaction
         fi

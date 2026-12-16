@@ -5,7 +5,9 @@ name: internal
 # jobs, so one failure does not hide the others.
 # - lint: structure rules (scripts/lint_structure.py and its tests), actionlint
 # - ci: pipeline-ci on this repository
-# - python: pipeline-python-ci on the uv and poetry fixtures
+# - python: pipeline-python-ci on the uv and poetry fixtures, python-ci with a
+#   locked uv.lock, delivery-python (wheel and sdist) on a uv and a poetry package, a build
+#   without version, and a build that must fail on a wrong version
 # - zephyr: pipeline-zephyr-ci on an application, the same application
 #   signed with the MCUboot development key, and a driver; CI_6TRON_ZEPHYR_RO
 #   opens a private repository
@@ -103,6 +105,71 @@ jobs:
     with:
       tool: poetry
       working-directory: python/fixtures/fixture-poetry
+
+  python-locked:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-locked')
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      tool: uv
+      working-directory: python/fixtures/package-uv
+      locked: true
+
+  python-delivery-uv:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-delivery-uv')
+    uses: ./.github/workflows/delivery-python.yml
+    with:
+      tool: uv
+      working-directory: python/fixtures/package-uv
+      version: 0.1.0
+      commit: ${{ github.sha }}
+
+  python-build-only:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-build-only')
+    uses: ./.github/workflows/delivery-python.yml
+    with:
+      tool: uv
+      working-directory: python/fixtures/package-uv
+      commit: ${{ github.sha }}
+
+  python-build-mismatch:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-build-mismatch')
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: python:3.12
+    steps:
+      - uses: actions/checkout@v4
+      # Local path: tests the python/build of the pull request. The files say
+      # 0.1.0, the action is asked for 9.9.9 without set-version: it must fail.
+      - name: Build with a version the files do not carry
+        id: build
+        continue-on-error: true
+        uses: ./python/build
+        with:
+          tool: uv
+          working-directory: python/fixtures/package-uv
+          version: 9.9.9
+      - name: Check that the build failed
+        env:
+          OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          echo "outcome: $OUTCOME"
+          [ "$OUTCOME" = failure ]
+
+  python-delivery-poetry:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'python-delivery-poetry')
+    uses: ./.github/workflows/delivery-python.yml
+    with:
+      tool: poetry
+      working-directory: python/fixtures/package-poetry
+      version: 0.2.0.dev1
+      set-version: true
+      commit: ${{ github.sha }}
 
   # --- zephyr ----------------------------------------------------------------
 
@@ -305,6 +372,11 @@ jobs:
       - ci
       - python-uv
       - python-poetry
+      - python-locked
+      - python-delivery-uv
+      - python-build-only
+      - python-build-mismatch
+      - python-delivery-poetry
       - zephyr-application
       - zephyr-application-signed
       - zephyr-driver

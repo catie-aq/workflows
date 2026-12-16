@@ -26,6 +26,7 @@ Le job doit tourner dans un conteneur Python où `pip` est disponible (par exemp
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `tool` | string | Gestionnaire du projet : `uv` ou `poetry` | oui | |
 | `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
+| `locked` | string | `true` pour que `uv sync` échoue si `uv.lock` est périmé au lieu de le réparer ; sans effet avec poetry | non | `false` |
 
 ## Sorties
 
@@ -38,9 +39,10 @@ Aucune.
 
 1. Échec avec un message explicite si `tool` ne vaut ni `uv` ni `poetry`.
 2. `pip install` du gestionnaire.
-3. Dans `working-directory` : `uv sync` ou `poetry install --no-interaction`.
+3. Dans `working-directory` : `uv sync` (`uv sync --locked` si `locked` vaut `true`) ou `poetry install --no-interaction`.
 
 ## Points d'attention
 
+- Par défaut, `uv sync` répare en silence un `uv.lock` périmé : `locked: "true"` rend la vérification possible. Poetry refuse déjà un lock périmé.
 - La version du gestionnaire n'est pas fixée : `pip` installe la dernière.
 - Les dépendances privées (dépôts git `catie-aq`) ne sont pas encore prises en charge.
