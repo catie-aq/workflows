@@ -211,24 +211,29 @@ def column(cx, steps, labels):
 
 
 def trunk(slug, ref, title, sub, pour, ci_steps, ci_labels, ci_wf):
+    chart = ("helm", "Helm", "parallèle à la CI")
     P, M = 240, 640
     pr_steps = [
         ("github", "Pull request", "nouveau commit"),
         *ci_steps,
+        chart,
         ("docker", "Docker", "build, sans push"),
         ("done", "Prête à fusionner", "rien n'est publié"),
     ]
     mn_steps = [
         ("github", "Push sur main", "ou lancement manuel"),
         *ci_steps,
+        chart,
         ("docker", "Docker", "build de l'image"),
         ("github", "GHCR", "push sha-&lt;commit&gt;"),
         ("helm", "Helm", "upgrade --install"),
         ("kubernetes", "Kubernetes", "release à jour"),
     ]
-    pr_n, pr_e = column(P, pr_steps, [None, *ci_labels, "build OK"])
+    pr_n, pr_e = column(P, pr_steps, [None, *ci_labels, "chart OK", "build OK"])
     mn_n, mn_e = column(
-        M, mn_steps, [None, *ci_labels, "build OK", "image publiée", "succès"]
+        M,
+        mn_steps,
+        [None, *ci_labels, "chart OK", "build OK", "image publiée", "succès"],
     )
     helm = len(mn_steps) - 2
     rb = node(820, T[helm], "rollback", "Rollback", "après diagnostic")
@@ -243,6 +248,7 @@ def trunk(slug, ref, title, sub, pour, ci_steps, ci_labels, ci_wf):
         "declenche": "pull request, push sur main, lancement manuel",
         "workflows": [
             ci_wf,
+            ("helm", "ci-helm-chart", "chart"),
             ("docker", "delivery-docker", "delivery"),
             ("helm", "deploy-helm", "deploy"),
         ],
@@ -317,8 +323,8 @@ specs = [
         "pipeline-service-trunk",
         "REF-005",
         "Pipeline service-trunk",
-        "Pour un service en conteneur déployé avec Helm, quelle que soit sa technologie. Chaque pull request est vérifiée sans rien publier&nbsp;; chaque commit de main est vérifié, publié en image puis déployé.",
-        "service en conteneur avec un Dockerfile et un chart Helm",
+        "Pour un service déployé avec Helm, quelle que soit sa technologie, avec ou sans image construite. Chaque pull request est vérifiée sans rien publier&nbsp;; chaque commit de main est vérifié, publié en image (facultative) puis déployé.",
+        "service en conteneur avec un chart Helm, image facultative",
         [PRECOMMIT],
         ["lint OK"],
         ("precommit", "ci-pre-commit", "ci"),

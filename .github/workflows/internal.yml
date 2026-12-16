@@ -13,8 +13,11 @@ name: internal
 #   signed with the MCUboot development key, and a driver; CI_6TRON_ZEPHYR_RO
 #   opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
-#   the cluster, with release names unique to the run, and charts that must be
-#   refused, which need no cluster
+#   the cluster, with release names unique to the run: the fixture chart with
+#   fake application secrets (the deployed Secret is compared byte for byte,
+#   after deploy-helm and, on main, after a pipeline), a public chart from a
+#   repository (pipeline, no image) and from an OCI registry (deploy-helm, no
+#   image), and charts that must be refused, which need no cluster
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -245,6 +248,18 @@ jobs:
   # CI and build the image without push; on main, they push and deploy.
   # Outside main, delivery-docker and deploy-helm are also called directly, so
   # that every pull request tests the push and the deployment.
+  # Application secrets: service-deploy passes a values block of FAKE values,
+  # literals of this file and not real secrets, with characters that break a
+  # naive transmission (quotes, braces, backslash, percent, a line break);
+  # service-check and service-pipeline-check compare the Secret of the cluster
+  # with deploy/fixtures/service/expected-secret.json (check-secret.sh).
+  # service-pipeline, service-pipeline-chart and service-deploy list KUBECONFIG
+  # and values instead of secrets: inherit, the way a project with application
+  # secrets calls them; service-pipeline-python keeps secrets: inherit and no
+  # block, like a project without application secrets.
+  # service-pipeline-chart and service-deploy-oci deploy a public chart without
+  # an image; service-chart-refused checks, without a cluster, that charts the
+  # pipelines must stop are refused.
 
   service-pipeline:
     needs: changes
@@ -259,7 +274,38 @@ jobs:
       release: ci-service-trunk-${{ github.run_id }}
       namespace: ci-workflows
       chart: deploy/fixtures/service/helm
-    secrets: inherit
+    secrets:
+      KUBECONFIG: ${{ secrets.KUBECONFIG }}
+      # The same FAKE values as service-deploy, never real secrets: on main,
+      # service-pipeline-check compares the Secret this pipeline deploys.
+      values: |
+        secret:
+          special: ${{ toJSON('it''s, a=b: {x} #h "q" \ $HOME 50%') }}
+          literal: "it's, a=b: {x} #h \"q\" \\ $HOME 50%"
+          multiline: "line one\nline two"
+          octal: "0123"
+          flag: "true"
+
+  service-pipeline-chart:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-pipeline-chart')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/pipeline-service-trunk.yml
+    with:
+      build-image: false
+      release: ci-service-trunk-chart-${{ github.run_id }}
+      namespace: ci-workflows
+      chart: podinfo
+      chart-repository: https://stefanprodan.github.io/podinfo
+      chart-version: 6.7.1
+    secrets:
+      KUBECONFIG: ${{ secrets.KUBECONFIG }}
+      # ui.message is a value of podinfo. Fake text, not a secret.
+      values: |
+        ui:
+          message: ${{ toJSON('pipeline "chart", it''s fine') }}
 
   service-pipeline-python:
     needs: changes
@@ -301,6 +347,32 @@ jobs:
       timeout: 3m
       environment: ci-workflows
       show-pod-logs: ${{ github.event.repository.private }}
+    secrets:
+      KUBECONFIG: ${{ secrets.KUBECONFIG }}
+      # Fake values, literals of this file, never real secrets. special goes
+      # through toJSON; the other keys are JSON strings written by hand, a
+      # value on two lines with \n inside the quotes.
+      values: |
+        secret:
+          special: ${{ toJSON('it''s, a=b: {x} #h "q" \ $HOME 50%') }}
+          literal: "it's, a=b: {x} #h \"q\" \\ $HOME 50%"
+          multiline: "line one\nline two"
+          octal: "0123"
+          flag: "true"
+
+  service-deploy-oci:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'service-deploy-oci')
+    uses: ./.github/workflows/deploy-helm.yml
+    with:
+      release: ci-deploy-helm-oci-${{ github.run_id }}
+      namespace: ci-workflows
+      chart: oci://ghcr.io/stefanprodan/charts/podinfo
+      chart-version: 6.7.1
+      with-image: false
+      timeout: 3m
+      environment: ci-workflows
+      show-pod-logs: ${{ github.event.repository.private }}
     secrets: inherit
 
   service-check:
@@ -325,6 +397,54 @@ jobs:
           echo "expected: $EXPECTED"
           echo "actual:   $actual"
           [ "$actual" = "$EXPECTED" ]
+      - name: Check the deployed Secret
+        # Fake values of deploy/fixtures/service/expected-secret.json, compared
+        # byte for byte; only key names are printed.
+        run: deploy/fixtures/service/check-secret.sh "$RELEASE"
+
+  service-pipeline-check:
+    # The pipeline only deploys on a push or a manual run of main: the check
+    # runs there too. It proves that the secrets go through a pipeline.
+    needs: [changes, service-pipeline, service-pipeline-chart]
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+      && contains(fromJSON(needs.changes.outputs.run), 'service-pipeline-check')
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    container:
+      image: ubuntu:24.04
+    env:
+      RELEASE: ci-service-trunk-${{ github.run_id }}
+      CHART_RELEASE: ci-service-trunk-chart-${{ github.run_id }}
+      EXPECTED: ghcr.io/catie-aq/workflows:sha-${{ github.sha }}-fixture
+      # Fake text passed by service-pipeline-chart in ui.message.
+      EXPECTED_MESSAGE: pipeline "chart", it's fine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./deploy/helm-setup
+        with:
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+      - name: Check the deployed image tag
+        run: |
+          actual=$(kubectl -n ci-workflows get deployment "$RELEASE" \
+            -o jsonpath='{.spec.template.metadata.annotations.workflows\.catie-aq/image}')
+          echo "expected: $EXPECTED"
+          echo "actual:   $actual"
+          [ "$actual" = "$EXPECTED" ]
+      - name: Check the deployed Secret
+        run: deploy/fixtures/service/check-secret.sh "$RELEASE"
+      - name: Check that the values of the chart pipeline reached podinfo
+        # ui.message of the podinfo chart is rendered as the PODINFO_UI_MESSAGE
+        # variable of the deployment <release>-podinfo.
+        run: |
+          set -euo pipefail
+          kubectl -n ci-workflows get deployment "$CHART_RELEASE-podinfo" -o json \
+            | jq -j '.spec.template.spec.containers[0].env[] | select(.name == "PODINFO_UI_MESSAGE") | .value' \
+            > "$RUNNER_TEMP/message"
+          printf '%s' "$EXPECTED_MESSAGE" > "$RUNNER_TEMP/expected-message"
+          echo "message: $(cat "$RUNNER_TEMP/message")"
+          cmp "$RUNNER_TEMP/message" "$RUNNER_TEMP/expected-message"
 
   service-chart-refused:
     needs: changes
@@ -384,7 +504,7 @@ jobs:
           [ "$NO_TAG" = failure ] && [ "$NULL_SECRET" = failure ]
 
   service-cleanup:
-    needs: [changes, service-pipeline, service-pipeline-python, service-deploy, service-check]
+    needs: [changes, service-pipeline, service-pipeline-chart, service-pipeline-python, service-deploy, service-deploy-oci, service-check, service-pipeline-check]
     if: always() && contains(fromJSON(needs.changes.outputs.run), 'service-cleanup')
     runs-on: sonu-github-arc
     timeout-minutes: 15
@@ -399,7 +519,7 @@ jobs:
           kubeconfig: ${{ secrets.KUBECONFIG }}
       - name: Uninstall the releases of this run
         run: |
-          for release in ci-service-trunk-$RUN_ID ci-python-service-trunk-$RUN_ID ci-deploy-helm-$RUN_ID; do
+          for release in ci-service-trunk-$RUN_ID ci-service-trunk-chart-$RUN_ID ci-python-service-trunk-$RUN_ID ci-deploy-helm-$RUN_ID ci-deploy-helm-oci-$RUN_ID; do
             if helm status "$release" --namespace ci-workflows >/dev/null 2>&1; then
               helm uninstall "$release" --namespace ci-workflows --wait
             fi
@@ -413,7 +533,7 @@ jobs:
           old=$(kubectl -n ci-workflows get secrets -l owner=helm -o json | jq -r --argjson cutoff "$cutoff" '
             [.items[] | {name: .metadata.labels.name, t: (.metadata.creationTimestamp | fromdateiso8601)}]
             | group_by(.name)[] | max_by(.t) | select(.t < $cutoff) | .name' \
-            | grep -E '^ci-(service-trunk|python-service-trunk|deploy-helm)-[0-9]+$' || true)
+            | grep -E '^ci-(service-trunk|service-trunk-chart|python-service-trunk|deploy-helm|deploy-helm-oci)-[0-9]+$' || true)
           for release in $old; do
             echo "Uninstalling $release, left by an earlier run."
             helm uninstall "$release" --namespace ci-workflows --wait
@@ -444,10 +564,13 @@ jobs:
       - zephyr-driver
       - zephyr-token
       - service-pipeline
+      - service-pipeline-chart
       - service-pipeline-python
       - service-delivery
       - service-deploy
+      - service-deploy-oci
       - service-check
+      - service-pipeline-check
       - service-chart-refused
       - service-cleanup
     runs-on: sonu-github-arc

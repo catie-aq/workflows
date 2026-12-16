@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.10
+revision: 0.11
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -26,6 +26,7 @@ date: Décembre 2026
 | 0.8 | 16/12/2026 | Workflow `delivery-python`, action `python/build`, entrée `locked` de `python-ci` ; test d'échec de `python/build` | Sébastien Delpeuch |
 | 0.9 | 16/12/2026 | Pipeline `pipeline-python-artifact-release`, workflows `version-python` et `version-publish`, actions `version/tagpr` et `version/prerelease`, App SONU PR Bot | Sébastien Delpeuch |
 | 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
+| 0.11 | 16/12/2026 | `service-trunk` : livraison facultative, charts distants, secrets applicatifs ; workflow `ci-helm-chart`, tests de la section service | Sébastien Delpeuch |
 
 ## Objet
 
@@ -48,8 +49,8 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 | -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
 | [`pipeline-ci`](REF-003_pipeline-ci.md) | `ci` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci) |
 | [`pipeline-python-ci`](REF-004_pipeline-python-ci.md) | `ci` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` |
-| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
-| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) |
+| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
+| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) |
 | [`pipeline-zephyr-ci`](REF-011_pipeline-zephyr-ci.md) | `ci` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 | [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) | `artifact-release` | Python | `python-ci`, `version-python`, `delivery-python`, `version-publish` | Pilote | aucun ; essais sur un dépôt séparé |
 
@@ -64,6 +65,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | [`delivery-python`](REF-015_delivery-python.md) | `delivery` | Python | `sonu-github-arc` | `python-image` | `python/build` | Pilote |
 | [`version-python`](REF-016_version-python.md) | `version` | Python | `sonu-github-arc` | `python:3.12` | `version/prerelease`, `version/tagpr` | Pilote |
 | [`version-publish`](REF-017_version-publish.md) | `version` | Python | `sonu-github-arc` | `python:3.12` | `version/tagpr`, `version/prerelease` | Pilote |
+| [`ci-helm-chart`](REF-019_ci-helm-chart.md) | `ci` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-setup`, `deploy/helm-template` | Pilote |
 | [`delivery-docker`](REF-009_delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build` | Pilote |
 | [`deploy-helm`](REF-010_deploy-helm.md) | `deploy` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-*` | Pilote |
 | [`ci-reject`](REF-014_ci-reject.md) | `ci` | aucune | `sonu-github-arc` | aucun | aucune | Pilote |
@@ -81,8 +83,8 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | [`version/tagpr`](../version/tagpr/README.md) | tient la PR de release à jour avec tagpr, puis pose le tag et crée la release GitHub | `version-python`, `version-publish` | Pilote |
 | [`version/prerelease`](../version/prerelease/README.md) | pose le label `patch` sur une PR sans niveau, calcule sa pré-version, crée les labels manquants, supprime les pré-versions remplacées | `version-python`, `version-publish` | Pilote |
 | [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` | Pilote |
-| [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et yq, et kubectl avec le kubeconfig quand l'accès au cluster est demandé ; sert aussi sans cluster ; compose les options de chart et de values | `deploy-helm` | Pilote |
-| [`deploy/helm-template`](../deploy/helm-template/README.md) | rend le chart avec `helm template`, sans cluster ; affiche le nombre d'objets par type, jamais le rendu | `internal.yml` (`service-chart-refused`) ; workflow à venir | Pilote |
+| [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et yq, et kubectl avec le kubeconfig quand l'accès au cluster est demandé ; sert aussi sans cluster ; compose les options de chart et de values | `deploy-helm`, `ci-helm-chart` | Pilote |
+| [`deploy/helm-template`](../deploy/helm-template/README.md) | rend le chart avec `helm template`, sans cluster ; affiche le nombre d'objets par type, jamais le rendu | `ci-helm-chart` | Pilote |
 | [`deploy/helm-revision`](../deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` | Pilote |
 | [`deploy/helm-upgrade`](../deploy/helm-upgrade/README.md) | `helm upgrade --install --wait` d'un chart du dépôt ou d'un chart distant, avec les secrets applicatifs du bloc `values` et, si le projet a une image, `image.repository` et `image.tag` | `deploy-helm` | Pilote |
 | [`deploy/helm-diagnose`](../deploy/helm-diagnose/README.md) | relève l'état de la release après un échec | `deploy-helm` | Pilote |
@@ -104,7 +106,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, job `changes` | liste les jobs filtrés à lancer (`scripts/internal_changes.py`) |
 | `internal.yml`, section ci | lance `pipeline-ci` sur ce dépôt |
 | `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`, `python-ci` avec `locked` sur `python/fixtures/package-uv`, `delivery-python` sur `package-uv` sans version (construction seule) puis en version `0.1.0` et `package-poetry` (version `0.2.0.dev1` posée dans le runner) ; vérifie que `python/build` échoue quand la version demandée n'est pas celle des fichiers (`python-build-mismatch`, action en chemin local) |
-| `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement et vérifie le tag déployé ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h ; `service-chart-refused` vérifie que `helm-template`, après `helm-setup` sans cluster, échoue sur le chart de test sans `image-tag`, puis sur un bloc qui contient un secret inexistant |
+| `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet (`service-pipeline`, avec la liste explicite `KUBECONFIG` et `values` et le bloc de fausses valeurs ; `service-pipeline-python`, en `secrets: inherit` sans bloc) ; sur `main`, où le pipeline déploie, `service-pipeline-check` compare le tag, le `Secret` de la release du pipeline et le message `ui.message` de `podinfo` (`service-pipeline-chart`) avec ce qui a été passé ; `service-pipeline-chart` lance `pipeline-service-trunk` sans image sur le chart public `podinfo`, avec un bloc `values` ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement (`service-delivery`, `service-deploy`, avec un bloc `values` de fausses valeurs à caractères spéciaux) et vérifie le tag et le contenu du `Secret` déployés (`service-check`) ; la comparaison du `Secret` est le script `deploy/fixtures/service/check-secret.sh`, avec les valeurs attendues dans `expected-secret.json`, et ses tests tournent dans le lint ; `service-deploy-oci` déploie `podinfo` depuis un registre OCI sans image ; `service-chart-refused` vérifie que `helm-template`, après `helm-setup` sans cluster, échoue sur le chart de test sans `image-tag`, puis sur un bloc qui contient un secret inexistant ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
@@ -115,7 +117,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | Élément | Usage | Constaté |
 | -------------------- | ---------------------------------------- | -------------------- |
 | Runner `sonu-github-arc` | tous les jobs (runners auto-hébergés de l'organisation, Docker disponible hors conteneur) | 09/12/2026 |
-| Secret d'organisation `KUBECONFIG` | lu par `deploy-helm` via `secrets: inherit` ; accessible à ce dépôt | 09/12/2026 |
+| Secret d'organisation `KUBECONFIG` | lu par `deploy-helm`, par `secrets: inherit` ou par la liste explicite d'un projet qui a des secrets applicatifs ; accessible à ce dépôt | 09/12/2026 |
 | `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
 | Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par `zephyr-application-ci` et `zephyr-driver-ci` via `secrets: inherit` (dépôts privés du manifeste west) | à vérifier au premier run |
 | App SONU PR Bot, variable d'organisation `SONU_PR_BOT_CLIENT_ID` et secret d'organisation `SONU_PR_BOT_PRIVATE_KEY` | jeton de `version-python` et `version-publish` ; App installée sur chaque dépôt appelant, `contents` et `pull-requests` en écriture, `issues` en lecture | 16/12/2026, sur le dépôt d'essai |
@@ -124,7 +126,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 # Points d'attention
 
 - Pilote : les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
-- `service-trunk` ne prend pas encore en charge les secrets applicatifs, les sous-modules privés ni les arguments de construction Docker.
+- `service-trunk` prend en charge les secrets applicatifs (bloc `values`, GU-001), mais pas les sous-modules privés ni les arguments de construction Docker. Un secret défini dans un environment GitHub n'est pas lisible dans le bloc `values`, et une liste de values est remplacée en entier, pas fusionnée.
 - Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml` ; à passer en variable avant le passage du dépôt en public.
 - Avant le passage en public : les jobs de la section service de `internal.yml` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
 - Le diagnostic de `deploy-helm` affiche les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.

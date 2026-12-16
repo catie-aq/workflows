@@ -12,6 +12,7 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | un paquet Python (uv ou poetry) dont d'autres projets utilisent les versions | [`pipeline-python-artifact-release`](docs/REF-018_pipeline-python-artifact-release.md) |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | [`pipeline-python-service-trunk`](docs/REF-006_pipeline-python-service-trunk.md) |
 | un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
+| un logiciel tiers installé par un chart Helm, sans image à construire | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) avec `build-image: false` |
 | une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
 | autre chose (doc, scripts, configuration, recherche) | [`pipeline-ci`](docs/REF-003_pipeline-ci.md) |
 
@@ -35,18 +36,18 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.5 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.6 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.9 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.10 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.6 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.11 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.7 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.3 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
-| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.2 | En vigueur |
-| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.2 | En vigueur |
+| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.3 | En vigueur |
+| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.3 | En vigueur |
 | [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.2 | En vigueur |
 | [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.3 | En vigueur |
 | [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.1 | En vigueur |
-| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.1 | En vigueur |
+| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.2 | En vigueur |
 | [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.3 | En vigueur |
 | [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.2 | En vigueur |
 | [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.2 | Brouillon (points « À vérifier » restants) |
@@ -55,6 +56,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-016](docs/REF-016_version-python.md) | Workflow `version-python` | 0.1 | En vigueur |
 | [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.1 | En vigueur |
 | [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.1 | Brouillon (points « À vérifier » restants) |
+| [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.1 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 
