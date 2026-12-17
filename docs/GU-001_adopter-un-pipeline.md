@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.5
+revision: 0.7
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -21,6 +21,8 @@ date: Décembre 2026
 | 0.3 | 09/12/2026 | Pipeline Zephyr ci-only | Sébastien Delpeuch |
 | 0.4 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.5 | 16/12/2026 | Pipeline `pipeline-python-artifact-release` : mise en place, usage au quotidien, dépannage | Sébastien Delpeuch |
+| 0.6 | 16/12/2026 | `service-trunk` : chart tiers sans image, vérification du chart, secrets applicatifs, dépannage du job `chart` | Sébastien Delpeuch |
+| 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
 
 ## Objet
 
@@ -38,6 +40,7 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un paquet Python (uv ou poetry) dont d'autres projets utilisent les versions | `pipeline-python-artifact-release` (REF-018) |
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | `pipeline-python-service-trunk` |
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
+| un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
 | une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
 | autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
@@ -61,7 +64,7 @@ jobs:
     secrets: inherit
 ```
 
-Service Python déployé avec Helm :
+Service Python déployé avec Helm, sans secret applicatif :
 
 ```yaml
 name: pipeline
@@ -84,6 +87,46 @@ jobs:
     secrets: inherit
 ```
 
+Logiciel tiers installé par un chart Helm distant, sans image :
+
+```yaml
+name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@main
+    with:
+      build-image: false
+      release: mon-service
+      namespace: mon-namespace
+      chart: mon-chart
+      chart-repository: https://charts.example.org
+      chart-version: 1.2.3
+      values-file: values.yaml
+    secrets: inherit
+```
+
+Dépôt qui ne contient que son propre chart, à la racine : même fichier, avec ces entrées.
+
+```yaml
+    with:
+      build-image: false
+      release: mon-service
+      namespace: mon-namespace
+      chart: .
+```
+
+Les values du chart (`values.yaml`) sont lues sans `values-file`. Un tel dépôt n'a souvent pas de configuration pre-commit, que le pipeline exige : voir « Prérequis ».
+
+`packages: write` reste demandé sans image, car GitHub contrôle les permissions de la livraison même quand elle est sautée. `chart` peut aussi être une adresse `oci://` : `chart-repository` est alors vide. Un chart distant exige toujours `chart-version`. Un projet qui a des secrets applicatifs ne peut pas écrire `secrets: inherit` : voir « Passer des secrets à l'application ».
+
 Paquet Python versionné : voir « Publier des versions d'un paquet Python ».
 
 Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a ni condition `if:` ni bloc `concurrency` à écrire. Les anciens fichiers de CI du projet (pre-commit, tests, livraison) sont supprimés dans la même pull request.
@@ -95,21 +138,127 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | Tous les pipelines | un `.pre-commit-config.yaml` à la racine, qui passe sur tout le dépôt |
 | Pipelines Python | un `pyproject.toml` géré par uv (`uv.lock`) ou poetry (`poetry.lock`), avec pytest dans les dépendances de développement ; `pytest-cov` si l'entrée `coverage` est activée |
 | `pipeline-python-artifact-release` | en plus, un projet qui se construit en wheel et en sdist, et les réglages de « Publier des versions d'un paquet Python » |
-| `service-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; un chart Helm (`helm/` par défaut) qui lit l'image dans `image.repository` et `image.tag` ; l'accès au secret d'organisation `KUBECONFIG` |
+| `service-trunk` avec image | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; un chart Helm (`helm/` par défaut) qui lit l'image dans `image.repository` et `image.tag` ; l'accès au secret d'organisation `KUBECONFIG` |
+| `service-trunk` sans image (`build-image: false`) | un chart du dépôt, ou un chart distant (`chart-repository` et `chart-version`, ou `oci://` et `chart-version`) ; l'accès au secret d'organisation `KUBECONFIG` ; `packages: write` dans les permissions |
+| `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
+
+Configuration pre-commit de départ pour un dépôt qui ne contient qu'un chart, à poser dans `.pre-commit-config.yaml` :
+
+```yaml
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-yaml
+        exclude: ^templates/
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+```
+
+Les templates Helm sont exclus de `check-yaml`, car ils ne sont du YAML qu'une fois rendus ; si le chart est dans `helm/`, écrire `^helm/templates/`. Lancer `pre-commit run --all-files` avant d'ouvrir la pull request : le premier passage corrige souvent des fins de ligne.
 
 # Ce qui se passe
 
 | Événement | Pipeline `ci` | Pipeline `service-trunk` |
 | -------------------- | -------------------- | ---------------------------------------- |
-| Pull request | CI | CI, puis construction de l'image sans poussée |
+| Pull request | CI | CI et vérification du chart en parallèle, puis construction de l'image sans poussée (sautée avec `build-image: false`) |
 | Nouveau commit sur la pull request | le run précédent est annulé | le run précédent est annulé |
-| Push sur `main` | (non déclenché par l'exemple) | CI, image poussée avec le tag `sha-<commit>`, déploiement de ce tag |
+| Push sur `main` | (non déclenché par l'exemple) | CI et vérification du chart, image poussée avec le tag `sha-<commit>`, déploiement de ce tag. Avec `build-image: false` : pas d'image, déploiement du chart tel que ses values le décrivent |
 | Lancement manuel sur `main` | | comme un push : redéploie le commit courant |
 | Plusieurs push rapprochés sur `main` | | les commits passent dans l'ordre ; un commit encore en attente quand un plus récent arrive est sauté, et c'est le plus récent qui est déployé |
 
-Une CI rouge sur `main` bloque la livraison et le déploiement.
+La vérification du chart est le job `chart` : il rend le chart avec `helm template`, sans accès au cluster, avec les mêmes options et les mêmes values que le déploiement. Il attrape un chart cassé, un fichier de values absent ou une version introuvable avant la fusion. Il ne voit pas ce que seul le cluster connaît : un type d'objet inconnu de lui, un champ qu'il refuse, une application qui ne démarre pas. Pour un projet avec image, il utilise le tag `sha-<commit>` et le nom d'image du chart.
+
+Une CI ou un chart rouge sur `main` bloque la livraison et le déploiement.
+
+# Passer des secrets à l'application
+
+Un service a souvent besoin de mots de passe ou de clés, qu'il lit dans son environnement. Les valeurs vivent dans les secrets GitHub du dépôt, la CI les passe à Helm, et le chart les écrit dans un `Secret` Kubernetes que l'application lit. Rien n'est écrit en clair dans le dépôt.
+
+## Créer les secrets GitHub
+
+Dans le dépôt, Settings, Secrets and variables, Actions : un secret par valeur (`DB_PASSWORD`, `OAUTH_CLIENT_SECRET`). Un secret défini dans un environment GitHub n'est pas lisible ici : le bloc de values est composé par le job du projet, qui n'a pas d'environment. Les secrets du dépôt ou de l'organisation suffisent.
+
+## Côté chart
+
+Le chart reçoit les valeurs dans une table `secret` de ses values et en fait un `Secret`.
+
+`helm/values.yaml` :
+
+```yaml
+secret: {}
+```
+
+`helm/templates/secret.yaml` :
+
+```yaml
+{{- if .Values.secret }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Release.Name }}
+type: Opaque
+stringData:
+  {{- range $key, $value := .Values.secret }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+{{- end }}
+```
+
+La boucle écrit une entrée par clé de `secret`. `stringData` évite d'encoder en base64 à la main. `quote` met chaque valeur entre guillemets, ce qui garde un `0123` ou un `true` comme texte.
+
+Dans le `Deployment`, `envFrom` expose chaque clé comme variable d'environnement du conteneur, et l'annotation `checksum/secret` redémarre les pods quand une valeur change. Sans elle, Kubernetes ne relance pas un pod pour un `Secret` modifié.
+
+```yaml
+spec:
+  template:
+    metadata:
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: app
+          envFrom:
+            - secretRef:
+                name: {{ .Release.Name }}
+```
+
+Cet exemple suppose que le bloc `values` est toujours passé : sans lui, le `Secret` n'est pas créé et les pods qui le citent dans `envFrom` ne démarrent pas.
+
+## Côté fichier du projet
+
+Le bloc `values` est du YAML de values, composé avec les secrets GitHub. Chaque valeur passe par `toJSON`.
+
+```yaml
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@main
+    with:
+      release: mon-service
+      namespace: mon-namespace
+    secrets:
+      KUBECONFIG: ${{ secrets.KUBECONFIG }}
+      values: |
+        secret:
+          DB_PASSWORD: ${{ toJSON(secrets.DB_PASSWORD) }}
+          API_KEY: ${{ toJSON(secrets.API_KEY || '') }}
+```
+
+Ce qu'il faut savoir sur ce bloc :
+
+- `toJSON` met la valeur entre guillemets et échappe ce qui pourrait casser le YAML : apostrophe, deux-points, dièse, guillemet, retour à la ligne. Sans lui, un mot de passe qui contient `: ` ou `#` donne un bloc invalide ou une valeur tronquée.
+- `KUBECONFIG` est listé explicitement : GitHub refuse `secrets: inherit` combiné avec une liste de secrets. Le secret d'organisation `KUBECONFIG` n'est plus transmis tout seul, il faut le nommer.
+- `|| ''` rend un secret facultatif. Un secret qui n'existe pas donne `null`, et le pipeline s'arrête en nommant la clé. Avec `|| ''`, la valeur devient une chaîne vide et le déploiement continue.
+- Un nombre sans guillemets est refusé : un mot de passe fait de chiffres passe par `toJSON` comme les autres, et un nombre qui n'est pas secret (un port, par exemple) va dans `values-file`.
+- Les valeurs du bloc passent après `values-file` et avant l'image. Helm fusionne les tables, mais remplace une liste en entier : un bloc ne peut pas modifier un seul élément d'une liste du chart. Pour un secret, garder une table.
+- Le pipeline masque dans les logs chaque texte de 4 caractères ou plus ; les textes plus courts et les booléens ne sont pas masqués.
+- Le job `chart` reçoit aussi le bloc, sur les pull requests. Une pull request de fork ou de Dependabot n'a pas accès aux secrets : le job `chart` y échoue.
+
+Après le premier déploiement, `kubectl get secret mon-service -n mon-namespace` montre que le `Secret` existe, et les pods démarrent avec les variables. Un secret modifié sur GitHub est pris au déploiement suivant, qui relance les pods grâce à `checksum/secret`.
 
 # Publier des versions d'un paquet Python
 
@@ -231,12 +380,18 @@ Si le tag est posé mais que les fichiers manquent dans la release GitHub, relan
 # Quand ça échoue
 
 | Job en échec | Où regarder | Cause fréquente |
-| -------------------- | ---------------------------------------- | ---------------------------------------- |
+| ---------------------------------- | ---------------------------------- | -------------------------------------------- |
 | `ci / lint` ou `ci / pre-commit` | diff affiché par pre-commit | fichier non formaté, fin de ligne, hook mis à jour ; lancer `pre-commit run --all-files` en local |
 | `ci / test` | sortie de pytest | test rouge, pytest absent des dépendances de développement, `tool` ne correspond pas au lockfile |
 | `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » |
+| `chart / render` | message de Helm dans le log du job | chart cassé, `values-file` ou dossier du chart absent, `chart-repository` ou `chart-version` incorrect |
+| `chart / render`, chart qui exige une CRD | message du chart (`fail`) dans le log du job | le chart teste `.Capabilities.APIVersions` pour une API de CRD, que le rendu sans cluster ne connaît pas ; le job `chart` ne peut pas être désactivé, il faut retirer ce test du chart ou le rendre facultatif |
+| `chart / render`, « The value of … is null » | clé citée dans le message | le secret GitHub de cette clé n'existe pas, son nom est faux ou il n'est pas partagé avec le dépôt ; s'il est facultatif, lui donner un repli vide (voir « Passer des secrets à l'application ») |
+| `chart / render`, message sur `chart-version` ou `chart-repository` | message du job | chart distant sans `chart-version`, `chart-version` avec un chart du dépôt, `chart-repository` avec une adresse `oci://`, ou fichier ou dossier du dépôt qui porte le nom du chart distant |
+| `chart / render`, bloc `values` refusé | message du job, qui ne cite pas le bloc | le bloc n'est pas une table YAML, ou contient un nombre ou une valeur vide : valeur posée sans `toJSON`, ou ligne mal indentée |
+| `chart / render` sur une pull request de fork ou de Dependabot | valeur `null` dans le message | ces pull requests n'ont pas les secrets du dépôt |
 | `delivery / docker` | sortie de la construction | Dockerfile cassé ; `denied` à la poussée : `packages: write` manque dans le fichier du projet |
-| `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé |
+| `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |
 
 En cas d'échec du déploiement, le workflow relève l'état de la release (pods non prêts, événements, logs si le projet est privé) puis revient tout seul à la dernière révision réussie. Le service reste sur l'ancienne version.
 

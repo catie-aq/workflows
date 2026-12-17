@@ -1,7 +1,9 @@
 name: helm-upgrade
-description: Install or upgrade a Helm release from a chart of the repository and wait for it to be ready, with the image tag set in image.tag.
+description: Install or upgrade a Helm release from a chart of the repository or a remote chart and wait for it to be ready, with application secrets and, optionally, the image tag set in image.tag.
 
-# Expects deploy/helm-setup to have run in the same job. No --atomic: its own
+# Expects deploy/helm-setup to have run in the same job (it also holds the
+# chart-args.sh script that composes the chart and values options, shared with
+# helm-template). No --atomic: its own
 # rollback would delete the failing pods before helm-diagnose can read them;
 # helm-rollback does it afterwards. Never reads the triggering event.
 
@@ -13,10 +15,22 @@ inputs:
     description: Kubernetes namespace, created if missing
     required: true
   chart:
-    description: Path of the chart, relative to the repository root
+    description: Path of the chart relative to the repository root, the name of a chart of a repository, or an oci:// reference
     required: true
+  chart-repository:
+    description: URL of the chart repository for a remote chart; empty for a chart of the repository or an oci:// chart
+    required: false
+    default: ""
+  chart-version:
+    description: Version of a remote chart; required for one, refused for a chart of the repository
+    required: false
+    default: ""
   values-file:
     description: Values file passed to --values; empty for the chart defaults only
+    required: false
+    default: ""
+  values:
+    description: YAML block of secret values, a mapping whose values are composed with toJSON; applied after values-file. Never printed, each text of 4 characters or more is masked
     required: false
     default: ""
   image-repository:
@@ -24,8 +38,13 @@ inputs:
     required: false
     default: ""
   image-tag:
-    description: Image tag, set with --set-string image.tag
-    required: true
+    description: Image tag, set with --set-string image.tag; required while with-image is "true"
+    required: false
+    default: ""
+  with-image:
+    description: '"true" for a project with an image (image-tag is then required); "false" ignores image-repository and image-tag'
+    required: false
+    default: "true"
   timeout:
     description: Helm --timeout for the upgrade
     required: false
@@ -40,18 +59,34 @@ runs:
         RELEASE: ${{ inputs.release }}
         NAMESPACE: ${{ inputs.namespace }}
         CHART: ${{ inputs.chart }}
-        VALUES: ${{ inputs.values-file }}
+        CHART_REPOSITORY: ${{ inputs.chart-repository }}
+        CHART_VERSION: ${{ inputs.chart-version }}
+        VALUES_FILE: ${{ inputs.values-file }}
+        VALUES: ${{ inputs.values }}
         IMAGE_REPOSITORY: ${{ inputs.image-repository }}
         IMAGE_TAG: ${{ inputs.image-tag }}
         TIMEOUT: ${{ inputs.timeout }}
+        WITH_IMAGE: ${{ inputs.with-image }}
       run: |
         set -euo pipefail
-        args=(upgrade "$RELEASE" "$CHART" --install --wait --timeout "$TIMEOUT"
-          --namespace "$NAMESPACE" --create-namespace --set-string "image.tag=$IMAGE_TAG")
-        if [ -n "$IMAGE_REPOSITORY" ]; then
-          args+=(--set-string "image.repository=$IMAGE_REPOSITORY")
-        fi
-        if [ -n "$VALUES" ]; then
-          args+=(--values "$VALUES")
-        fi
-        helm "${args[@]}"
+        case "$WITH_IMAGE" in
+          true)
+            if [ -z "$IMAGE_TAG" ]; then
+              echo "::error title=helm-upgrade::image-tag is empty while with-image is true: the release would deploy without its image tag."
+              exit 1
+            fi
+            ;;
+          false)
+            IMAGE_REPOSITORY=""
+            IMAGE_TAG=""
+            ;;
+          *)
+            echo "::error title=helm-upgrade::with-image must be exactly true or false, not '$WITH_IMAGE': any other value could deploy a project with an image without its tag."
+            exit 1
+            ;;
+        esac
+        # shellcheck source=../helm-setup/chart-args.sh
+        source "$GITHUB_ACTION_PATH/../helm-setup/chart-args.sh"
+        chart_args
+        helm upgrade "$RELEASE" "${CHART_ARGS[@]}" --install --wait --timeout "$TIMEOUT" \
+          --namespace "$NAMESPACE" --create-namespace

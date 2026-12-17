@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.6
+revision: 0.7
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -22,6 +22,7 @@ date: Décembre 2026
 | 0.4 | 09/12/2026 | CI interne : un seul fichier, internal.yml | Sébastien Delpeuch |
 | 0.5 | 14/12/2026 | Types décrits par les quatre phases : `ci-only` renommé `ci`, type `artifact-trunk`, livraison facultative des types `service` | Sébastien Delpeuch |
 | 0.6 | 16/12/2026 | Phase version construite (PR de release tenue par tagpr), concurrence de `artifact-release`, jeton de l'App SONU PR Bot | Sébastien Delpeuch |
+| 0.7 | 16/12/2026 | `service-trunk` : livraison facultative construite, job `chart`, secrets applicatifs | Sébastien Delpeuch |
 
 ## Objet
 
@@ -37,9 +38,11 @@ Un projet appelle un pipeline. Le pipeline enchaîne des workflows, un par phase
 flowchart LR
   P["Projet<br/>.github/workflows/pipeline.yml"] --> PL["Pipeline<br/>pipeline-python-service-trunk"]
   PL --> W1["Workflow ci<br/>python-ci"]
+  PL --> WC["Workflow chart<br/>ci-helm-chart"]
   PL --> W2["Workflow delivery<br/>delivery-docker"]
   PL --> W3["Workflow deploy<br/>deploy-helm"]
   W1 --> A1["Actions<br/>ci/pre-commit, python/setup, python/test"]
+  WC --> AC["Actions<br/>deploy/helm-setup, deploy/helm-template"]
   W2 --> A2["Action<br/>delivery/docker-build"]
   W3 --> A3["Actions<br/>deploy/helm-*"]
 ```
@@ -69,7 +72,7 @@ Un pipeline enchaîne au plus quatre phases : CI, version, livraison, déploieme
 
 La livraison d'un type `service` est vide quand le projet ne construit pas l'image qu'il déploie : un chart qui installe un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle dans un fichier versionné (tag d'image dans une configuration, version dans un manifeste) est un `artifact-release` : un sha ne dit pas à celui qui met à jour ce qui a changé. Les combinaisons sans CI, et la version sans rien livrer, ne sont pas des types.
 
-Aujourd'hui, `pipeline-service-trunk` livre toujours une image : la livraison facultative et le type `artifact-trunk` ne sont pas encore construits (REF-001).
+`pipeline-service-trunk` sait sauter la livraison : l'entrée `build-image` à `false` déploie un chart sans image construite, local ou distant, et le déploiement part sans elle. `pipeline-python-service-trunk` livre toujours une image. Le type `artifact-trunk` n'est pas encore construit (REF-001).
 
 La phase version encadre la livraison : `version-python` donne le numéro avant, `version-publish` pose le tag après. Un tag n'existe donc que si le paquet a été construit. Le numéro vient des labels des PR (`patch` par défaut), et une version sort à la fusion d'une PR de release tenue à jour par tagpr, un outil tiers figé par SHA. `pipeline-python-artifact-release` est le premier pipeline qui a cette phase (REF-018).
 
@@ -123,8 +126,8 @@ Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus 
 
 | Niveau | Groupe | Comportement |
 | ------------ | -------------------- | ---------------------------------------- |
-| Pipeline `ci` ou `service-trunk`, sur une pull request | par workflow appelant, release et PR | un nouveau commit annule le run précédent |
-| Pipeline `service-trunk`, sur une branche | par workflow appelant, release et branche | `ci` et `delivery` traitent un commit à la fois ; un commit encore en attente quand un plus récent arrive est sauté |
+| Pipeline `ci` ou `service-trunk`, sur une pull request | par workflow appelant, release et PR | un nouveau commit annule le run précédent, job `chart` compris |
+| Pipeline `service-trunk`, sur une branche | par workflow appelant, release et branche | `ci`, `chart` et `delivery` traitent un commit à la fois, chacun dans son groupe ; un commit encore en attente quand un plus récent arrive est sauté |
 | Pipeline `artifact-release`, sur une pull request | par workflow appelant et PR, pour le seul job `ci` | un nouveau run annule la CI du précédent |
 | Pipeline `artifact-release`, sur une branche | par dépôt et branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) |
 | `deploy-helm` | par namespace et release | un déploiement attend la fin du précédent ; jamais d'annulation d'un déploiement en cours |
@@ -135,7 +138,8 @@ Sans `queue: max`, GitHub ne garde qu'un run en attente par groupe et l'annule q
 
 # Secrets et permissions
 
-- Les secrets passent par `secrets: inherit` à chaque niveau (même organisation seulement). Un secret d'infrastructure, comme le kubeconfig, est un secret d'organisation lu par le workflow qui en a besoin ; le projet ne le déclare pas.
+- Les secrets passent par `secrets: inherit` (même organisation seulement). Un secret d'infrastructure, comme le kubeconfig, est un secret d'organisation lu par le workflow qui en a besoin ; le projet ne le déclare pas.
+- Un projet qui a des secrets applicatifs remplace `secrets: inherit` par une liste explicite : `KUBECONFIG` et `values`, le bloc de values que le chart transforme en `Secret` Kubernetes (GU-001, « Passer des secrets à l'application »). GitHub n'accepte pas `inherit` avec une liste. Entre un pipeline et ses workflows, la règle reste `secrets: inherit`, et seuls `ci-helm-chart` et `deploy-helm` lisent `values`.
 - Les permissions du jeton GitHub sont accordées par le fichier du projet et ne peuvent que se réduire en descendant. Un pipeline `service-trunk` demande `contents: read` et `packages: write` ; les workflows de CI se limitent à `contents: read`, si bien que le code d'une pull request ne reçoit jamais le droit d'écrire dans le registre.
 - La phase version écrit avec le jeton de l'App SONU PR Bot, créé dans le job à partir de la variable `SONU_PR_BOT_CLIENT_ID` et du secret `SONU_PR_BOT_PRIVATE_KEY`, et limité au dépôt appelant. Un pipeline `artifact-release` demande `contents: read`, et `pull-requests: write` pour les labels : il les écrit avec le jeton du workflow, car un label posé par l'App lancerait un second run. Une PR ouverte avec ce jeton déclenche la CI, ce que le `GITHUB_TOKEN` ne permet pas.
 - Avec l'entrée `environment` de `deploy-helm`, un secret défini dans cet environment GitHub remplace celui de l'organisation, et ses règles de protection s'appliquent au déploiement.

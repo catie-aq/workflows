@@ -1,16 +1,18 @@
 name: pipeline-python-service-trunk
 
-# Pipeline service-trunk, theme python: python CI (lint and tests), Docker
-# image, Helm deployment on a single environment, image identified by the sha.
+# Pipeline service-trunk, theme python: python CI (lint and tests), chart
+# check, Docker image, Helm deployment on a single environment, image
+# identified by the sha.
 # A pipeline only chains workflows of this repository, called by local path.
 # It is the only level that reads the event:
-# - pull request: CI, then the image is built without being pushed;
-# - push or manual run on the default branch: CI, image pushed with the tag
-#   sha-<commit>, then deployed.
+# - pull request: CI and chart check in parallel, then the image is built
+#   without being pushed;
+# - push or manual run on the default branch: CI and chart check, image pushed
+#   with the tag sha-<commit>, then deployed.
 # Concurrency: on a pull request, a new commit cancels the previous run. On a
-# branch, ci and delivery run one commit at a time, so commits reach deploy-helm
-# (serialized per release) in push order; a commit still waiting when a newer
-# one arrives is skipped, and the newer one is deployed.
+# branch, ci, chart and delivery run one commit at a time, so commits reach
+# deploy-helm (serialized per release) in push order; a commit still waiting
+# when a newer one arrives is skipped, and the newer one is deployed.
 
 on:
   workflow_call:
@@ -82,6 +84,13 @@ on:
         type: string
         required: false
         default: latest
+    secrets:
+      KUBECONFIG:
+        description: Kubeconfig of the cluster; optional, only to be listed explicitly instead of secrets inherit
+        required: false
+      values:
+        description: YAML block of application values, passed to --values after values-file; every text of 4 characters or more is masked in the logs
+        required: false
 
 permissions:
   contents: read
@@ -101,8 +110,21 @@ jobs:
       pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
     secrets: inherit
 
+  chart:
+    concurrency:
+      group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-chart
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ci-helm-chart.yml
+    with:
+      release: ${{ inputs.release }}
+      namespace: ${{ inputs.namespace }}
+      chart: ${{ inputs.chart }}
+      values-file: ${{ inputs.values-file }}
+      image-tag: sha-${{ github.sha }}
+    secrets: inherit
+
   delivery:
-    needs: ci
+    needs: [ci, chart]
     concurrency:
       group: ${{ github.workflow }}-${{ inputs.release }}-${{ github.event.pull_request.number || github.ref }}-delivery
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}

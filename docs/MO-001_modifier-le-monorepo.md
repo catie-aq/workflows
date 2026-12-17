@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.8
+revision: 0.9
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -24,6 +24,7 @@ date: Décembre 2026
 | 0.6 | 11/12/2026 | Changements visibles des appelants : option désactivée par défaut, choix écrits revus avec les CODEOWNERS, test obligatoire | Sébastien Delpeuch |
 | 0.7 | 16/12/2026 | Tests de version/ dans la série de vérifications locales et dans internal.yml | Sébastien Delpeuch |
 | 0.8 | 16/12/2026 | Phase version : essais sur un dépôt séparé, montée de version de tagpr | Sébastien Delpeuch |
+| 0.9 | 16/12/2026 | Tests de deploy/ dans la série de vérifications locales | Sébastien Delpeuch |
 
 ## Objet
 
@@ -81,7 +82,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 6. Vérifier en local :
 
    ```bash
-   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ -q
+   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ -q
    uv run scripts/lint_structure.py
    uvx --from actionlint-py actionlint
    uvx pre-commit run --all-files

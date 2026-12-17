@@ -1,8 +1,10 @@
 name: deploy-helm
 
 # Workflow, phase deploy, no theme: installs or upgrades a Helm release from a
-# chart of the caller, then diagnoses and rolls back on failure.
-# Never reads the triggering event: everything comes from inputs.
+# chart of the caller or a remote chart (Helm repository or oci:// address),
+# with or without an image built by the pipeline, then diagnoses and rolls back
+# on failure.
+# Never reads the triggering event: everything comes from inputs and secrets.
 #
 # The concurrency group protects the Helm lock of the release, whatever the
 # pipeline: a second deployment waits, and a running one is never cancelled
@@ -20,10 +22,20 @@ on:
         type: string
         required: true
       chart:
-        description: Path of the chart, relative to the repository root
+        description: Path of the chart relative to the repository root, name of the chart in chart-repository, or oci:// address
         type: string
         required: false
         default: helm
+      chart-repository:
+        description: URL of the Helm repository that holds the chart; empty for a chart of the repository or an oci:// address
+        type: string
+        required: false
+        default: ""
+      chart-version:
+        description: Version of a remote chart; required for a remote chart, refused for a chart of the repository
+        type: string
+        required: false
+        default: ""
       values-file:
         description: Values file passed to --values; empty for the chart defaults only
         type: string
@@ -35,9 +47,15 @@ on:
         required: false
         default: ""
       image-tag:
-        description: Image tag, set with --set-string image.tag (output image-tag of delivery-docker)
+        description: Image tag, set with --set-string image.tag (output image-tag of delivery-docker); required when with-image is true
         type: string
-        required: true
+        required: false
+        default: ""
+      with-image:
+        description: The deployment carries an image built by the pipeline; true refuses an empty image-tag, false leaves the image to the chart and its values
+        type: boolean
+        required: false
+        default: true
       timeout:
         description: Helm --timeout for the upgrade and the rollback, at most 25m (the job is limited to 60 minutes)
         type: string
@@ -57,6 +75,9 @@ on:
       KUBECONFIG:
         description: Kubeconfig of the cluster (organization secret, passed with secrets inherit)
         required: true
+      values:
+        description: YAML block of values, passed to --values after values-file; every text of 4 characters or more is masked in the logs
+        required: false
 
 permissions:
   contents: read
@@ -95,9 +116,13 @@ jobs:
           release: ${{ inputs.release }}
           namespace: ${{ inputs.namespace }}
           chart: ${{ inputs.chart }}
+          chart-repository: ${{ inputs.chart-repository }}
+          chart-version: ${{ inputs.chart-version }}
           values-file: ${{ inputs.values-file }}
+          values: ${{ secrets.values }}
           image-repository: ${{ inputs.image-repository }}
           image-tag: ${{ inputs.image-tag }}
+          with-image: ${{ inputs.with-image }}
           timeout: ${{ inputs.timeout }}
 
       - name: Diagnose
