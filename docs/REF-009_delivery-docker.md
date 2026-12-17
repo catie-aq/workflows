@@ -17,7 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 17/12/2026 | Entrée `test-file` : image démarrée avant d'être poussée ; appelé aussi par `pipeline-docker-artifact-trunk` | Sébastien Delpeuch |
+| 0.2 | 17/12/2026 | Entrée `test-file` : image démarrée avant d'être poussée ; appelé aussi par `pipeline-docker-artifact-trunk` ; jeton du job absent de `.git/config` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -55,7 +55,7 @@ Job `docker` (runner `sonu-github-arc`, sans conteneur, permissions `contents: r
 
 | Étape | Sans `test-file` | Avec `test-file` |
 | -------------------- | ------------------------------ | ---------------------------------------- |
-| 1. `actions/checkout@v4` | dépôt appelant | dépôt appelant, sans laisser le jeton dans `.git/config` |
+| 1. `actions/checkout@v4` | dépôt appelant, sans laisser le jeton dans `.git/config` | de même |
 | 2. [`delivery/docker-build`](../delivery/docker-build/README.md) | connexion à GHCR si `push`, construction, poussée si `push` | construction, image chargée dans le Docker du runner, sans connexion ni poussée |
 | 3. [`delivery/docker-test`](../delivery/docker-test/README.md) | sautée | démarre l'image avec le fichier Compose et attend que son `healthcheck` passe |
 | 4. `docker/login-action@v3` | sautée | connexion à GHCR, si `push` |
@@ -63,7 +63,7 @@ Job `docker` (runner `sonu-github-arc`, sans conteneur, permissions `contents: r
 
 Une étape en échec arrête le job : une image qui ne démarre pas n'est jamais poussée.
 
-Avec `test-file`, la connexion au registre vient après le test et le checkout ne garde pas son jeton. Le jeton du job peut écrire des images : le fichier Compose du projet ne tourne ainsi ni avec un Docker connecté, ni avec ce jeton dans le dossier du dépôt.
+Le jeton du job peut écrire des images, et le checkout ne le garde pas : un Dockerfile qui copie tout le dépôt (`COPY . .` sans `.dockerignore`) le mettrait sinon dans l'image. Avec `test-file`, la connexion au registre vient en plus après le test : le fichier Compose du projet ne tourne ni avec un Docker connecté, ni avec ce jeton dans le dossier du dépôt.
 
 # Dépendances
 
