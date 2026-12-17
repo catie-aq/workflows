@@ -26,6 +26,7 @@ steps:
 | `file` | string | Chemin du Dockerfile ; vide pour `<context>/Dockerfile` | non | `""` |
 | `target` | string | Étape d'un Dockerfile multi-étapes ; ajoutée en suffixe `-<target>` au tag | non | `""` |
 | `push` | string | `true` pour pousser l'image, `false` pour construire seulement | non | `false` |
+| `load` | string | `true` pour charger l'image dans le Docker du runner, où une étape suivante peut la démarrer (`delivery/docker-test`) | non | `false` |
 
 ## Sorties
 
@@ -39,7 +40,7 @@ steps:
 1. Calcul du nom (`ghcr.io/<dépôt>` en minuscules) et du tag (`sha-<commit>`, suffixe `-<target>`).
 2. Si `push` : connexion à `ghcr.io` avec `docker/login-action@v3` et le `GITHUB_TOKEN` du job.
 3. `docker/setup-buildx-action@v4`.
-4. `docker/build-push-action@v6` avec les labels OCI `source` et `revision`.
+4. `docker/build-push-action@v6` avec les labels OCI `source` et `revision` ; `load` est transmis tel quel, `push` ne change pas.
 
 ## Points d'attention
 

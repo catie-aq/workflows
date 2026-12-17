@@ -18,6 +18,9 @@ name: internal
 #   after deploy-helm and, on main, after a pipeline), a public chart from a
 #   repository (pipeline, no image) and from an OCI registry (deploy-helm, no
 #   image), and charts that must be refused, which need no cluster
+# - docker: delivery/docker-test starts an image built with load: a healthy
+#   image is accepted; an image that stops, a failing healthcheck, a missing
+#   healthcheck and a Compose file for another image are refused
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -539,6 +542,72 @@ jobs:
             helm uninstall "$release" --namespace ci-workflows --wait
           done
 
+  # --- docker ----------------------------------------------------------------
+  # No container: the steps use the Docker of the runner, where docker-build
+  # loads the images and docker-test starts them. The actions are called by
+  # local path, so the version of the pull request is the one tested.
+
+  docker-test:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'docker-test')
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the healthy image
+        id: healthy
+        uses: ./delivery/docker-build
+        with:
+          context: delivery/fixtures/image
+          target: healthy
+          load: "true"
+      - name: Build the image that stops after a second
+        id: broken
+        uses: ./delivery/docker-build
+        with:
+          context: delivery/fixtures/image
+          target: broken
+          load: "true"
+      - name: Test the healthy image
+        uses: ./delivery/docker-test
+        with:
+          image: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
+          test-file: delivery/fixtures/image/compose.test.yml
+      # The three refusals below must fail, each for its own cause.
+      - name: Test the image that stops
+        id: refused-broken
+        continue-on-error: true
+        uses: ./delivery/docker-test
+        with:
+          image: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
+          test-file: delivery/fixtures/image/compose.test.yml
+      - name: Test with a Compose file without a healthcheck
+        id: refused-no-healthcheck
+        continue-on-error: true
+        uses: ./delivery/docker-test
+        with:
+          image: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
+          test-file: delivery/fixtures/image/compose.no-healthcheck.yml
+      - name: Test with a Compose file for another image
+        id: refused-other-image
+        continue-on-error: true
+        uses: ./delivery/docker-test
+        with:
+          image: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
+          test-file: delivery/fixtures/image/compose.other-image.yml
+      - name: Check that the three tests were refused
+        env:
+          BROKEN: ${{ steps.refused-broken.outcome }}
+          NO_HEALTHCHECK: ${{ steps.refused-no-healthcheck.outcome }}
+          OTHER_IMAGE: ${{ steps.refused-other-image.outcome }}
+        run: |
+          echo "image that stops: $BROKEN"
+          echo "no healthcheck: $NO_HEALTHCHECK"
+          echo "other image: $OTHER_IMAGE"
+          [ "$BROKEN" = failure ] && [ "$NO_HEALTHCHECK" = failure ] && [ "$OTHER_IMAGE" = failure ]
+      - name: Check that no test container is left
+        run: '[ -z "$(docker ps --all --quiet --filter label=com.docker.compose.project)" ]'
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -572,6 +641,7 @@ jobs:
       - service-check
       - service-pipeline-check
       - service-chart-refused
+      - docker-test
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5
