@@ -2,7 +2,7 @@
 
 Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt : CI, et selon le type, version, livraison et déploiement.
 
-> Pilote : tout est en statut Pilote et s'appelle en `@main`, sans version. Ne l'adopter qu'en accord avec les mainteneurs. Présentation du pilote et décisions à valider : [PILOTE.md](PILOTE.md).
+> Pilote : tout est en cours d'essai (statuts dans [REF-001](docs/REF-001_catalogue.md)) et s'appelle en `@main`, sans version. Ne l'adopter qu'en accord avec les mainteneurs. Présentation du pilote et décisions à valider : [PILOTE.md](PILOTE.md).
 
 ## Choisir son pipeline
 

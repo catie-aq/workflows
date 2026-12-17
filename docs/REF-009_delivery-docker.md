@@ -21,7 +21,7 @@ date: Décembre 2026
 
 ## Objet
 
-Workflow de la phase `delivery`, sans thématique : construit l'image Docker du dépôt appelant et, si on le lui demande, la pousse sur GHCR avec le tag immuable `sha-<commit>`. Avec un fichier de test, l'image est démarrée avant d'être poussée. Il n'est pas appelé directement par les projets, mais par les pipelines `service-trunk` et par `pipeline-docker-artifact-trunk`, le seul qui propose le test.
+Workflow de la phase `delivery`, sans thématique : construit l'image Docker du dépôt appelant et, si on le lui demande, la pousse sur GHCR avec le tag `sha-<commit>`. Avec un fichier de test, l'image est démarrée avant d'être poussée. Il n'est pas appelé directement par les projets, mais par les pipelines `service-trunk` et par `pipeline-docker-artifact-trunk`, le seul qui propose le test.
 
 Fichier : `.github/workflows/delivery-docker.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
@@ -73,7 +73,8 @@ Avec `test-file`, la connexion au registre vient après le test et le checkout n
 
 # Points d'attention
 
-- Un seul tag, `sha-<commit>` : pas de tag de branche, de PR ni `latest`, contrairement à `docker-ghcr.yml` de `generic_workflows`. Le déploiement désigne toujours un build précis.
+- Un seul tag, `sha-<commit>` : pas de tag de branche, de PR ni `latest`, contrairement à `docker-ghcr.yml` de `generic_workflows`. Le déploiement désigne toujours un commit précis.
+- Le tag ne passe jamais à un autre commit, mais son image peut être remplacée. Un run relancé, ou un lancement manuel sur le même commit, reconstruit l'image et la pousse sous le même tag, parfois avec une image de base plus récente.
 - Pas de sous-modules privés ni d'arguments de construction pour l'instant (`PAT`, `build_args`, `build_secrets` de `docker-ghcr.yml`).
 - Se connecter après le test évite les accidents, mais n'arrête pas un fichier Compose malveillant. Un conteneur qui monte le dossier de travail du runner peut modifier ce qui s'exécute ensuite, poussée comprise. Un fichier de test se relit comme le reste du code.
 - Une image poussée après un test n'a pas d'attestation de provenance (la description de sa construction, que buildx joint à l'image) : elle passe par le Docker du runner, puis par `docker push`. La poussée directe, sans `test-file`, en joint une. Les labels `source` et `revision` sont présents dans les deux cas.

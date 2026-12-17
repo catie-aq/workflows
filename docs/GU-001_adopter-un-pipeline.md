@@ -31,7 +31,7 @@ Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le 
 
 Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020). Pour comprendre comment un pipeline est construit, lire REF-002.
 
-> Pilote : les pipelines sont en statut Pilote (REF-001). Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
+> Pilote : les pipelines sont en cours d'essai, et REF-001 donne le statut de chacun. Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 
 # Choisir son pipeline
 
@@ -435,18 +435,20 @@ Le `healthcheck` est obligatoire, dans ce fichier ou dans le Dockerfile (`HEALTH
 
 Le `healthcheck` doit interroger votre produit. Le pipeline ne sait pas ce que fait l'image : il constate seulement que la commande réussit. Une commande qui réussit toujours, comme `true`, ne vérifie rien et serait acceptée. La commande tourne dans le conteneur, donc l'outil qu'elle appelle (`wget` ici) doit être installé dans l'image.
 
-Pour un outil en ligne de commande, qui n'a pas de serveur à interroger, garder le conteneur en vie et lancer l'outil :
+Pour un outil en ligne de commande, qui n'a pas de serveur à interroger, garder le conteneur en vie avec `sleep` et lancer l'outil dans le `healthcheck` :
 
 ```yaml
 services:
   app:
     image: ${IMAGE}
-    command: sleep infinity
+    entrypoint: sleep infinity
     healthcheck:
       test: ["CMD", "mon-outil", "--version"]
       interval: 1s
       retries: 10
 ```
+
+`entrypoint` remplace ce que l'image lance d'habitude, que son Dockerfile utilise `ENTRYPOINT` ou `CMD`. La commande `sleep` doit exister dans l'image ; une image minimale, sans shell ni outils système, ne l'a souvent pas.
 
 Si l'image a besoin de variables pour démarrer, leur donner des valeurs fictives sous `environment:`. Le test ne reçoit aucun secret. Une image qui ne démarre pas sans vrai mot de passe se publie sans test.
 
@@ -486,17 +488,22 @@ Le projet qui utilise l'image écrit le tag d'un commit précis :
 image: ghcr.io/catie-aq/mon-image:sha-0123456789abcdef0123456789abcdef01234567
 ```
 
-Ce tag désigne toujours le même commit. Pour passer à une image plus récente, remplacer le tag à la main : Renovate ne propose pas de mise à jour pour un tag `sha-<commit>`.
+Ce tag correspond toujours au code du même commit. L'image, elle, peut changer : si quelqu'un relance le run de ce commit, elle est reconstruite et remplacée sous le même tag, parfois avec une image de base plus récente.
+
+Pour passer à une image plus récente, remplacer le tag à la main : Renovate ne propose pas de mise à jour pour un tag `sha-<commit>`.
 
 Le tag doit être celui d'un commit publié. Quand un push contient plusieurs commits, comme une fusion par rebase, seul le dernier a son image.
+
+Si le paquet de l'image est privé, un workflow d'un autre dépôt ne peut pas la télécharger tant que ce dépôt n'y a pas accès. Dans les réglages du paquet sur GitHub, section « Manage Actions access », ajouter le dépôt qui utilise l'image, avec le rôle « Read ».
 
 ## Remplacer un ancien workflow
 
 Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à chaque commit. Le pipeline ne touche pas à ce tag. Il reste dans le registre et désigne pour toujours la dernière image de l'ancien workflow. Un projet qui l'utilise encore continue de fonctionner, sans erreur, avec une image qui vieillit.
 
 1. Avant la migration, chercher dans l'organisation les projets qui utilisent le nom de l'image.
-2. Poser le pipeline et supprimer l'ancien workflow dans la même pull request.
-3. Après la fusion, remplacer le tag `main` par un tag `sha-<commit>` dans chacun de ces projets. La migration est finie quand tous l'ont fait.
+2. Vérifier que le dépôt a le droit d'écrire dans le paquet, surtout si l'image a d'abord été publiée avec un jeton personnel. GitHub refuse la poussée d'un workflow dont le dépôt n'a pas ce droit. Il se donne dans les réglages du paquet, section « Manage Actions access » : ajouter le dépôt avec le rôle « Write ».
+3. Poser le pipeline et supprimer l'ancien workflow dans la même pull request.
+4. Après la fusion, remplacer le tag `main` par un tag `sha-<commit>` dans chacun de ces projets. La migration est finie quand tous l'ont fait.
 
 # Quand ça échoue
 
@@ -512,6 +519,7 @@ Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à cha
 | `chart / render`, bloc `values` refusé | message du job, qui ne cite pas le bloc | le bloc n'est pas une table YAML, ou contient un nombre ou une valeur vide : valeur posée sans `toJSON`, ou ligne mal indentée |
 | `chart / render` sur une pull request de fork ou de Dependabot | valeur `null` dans le message | ces pull requests n'ont pas les secrets du dépôt |
 | `delivery / docker` | sortie de la construction | Dockerfile cassé ; `denied` à la poussée : `packages: write` manque dans le fichier du projet |
+| `delivery / docker`, « No file … in the repository (test-file) » | chemin cité dans le message | le fichier de test n'est pas dans le dépôt, ou `test-file` n'est pas écrit depuis la racine du dépôt |
 | `delivery / docker`, « did not become healthy » | logs du conteneur, au-dessus du message | l'image plante au démarrage, une variable d'environnement manque, la commande du `healthcheck` n'existe pas dans l'image ou vise le mauvais port |
 | `delivery / docker`, « nothing was tested » | fichier de test | le service n'utilise pas `${IMAGE}`, ou n'a pas de `healthcheck` |
 | `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |

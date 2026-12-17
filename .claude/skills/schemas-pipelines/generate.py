@@ -533,7 +533,7 @@ specs.append(
         "title": "Pipeline docker-artifact-trunk",
         "h1": 'Pipeline <span style="white-space:nowrap">docker-artifact-trunk</span>',
         "H": d_h + 50,
-        "sub": "Pour une image Docker utilisée par d'autres projets, que son dépôt ne déploie pas. Chaque pull request construit l'image sans la publier&nbsp;; chaque commit de main publie la sienne, après un test de démarrage si le projet en fournit un.",
+        "sub": "Pour une image Docker utilisée par d'autres projets, que son dépôt ne déploie pas. Chaque pull request construit l'image sans la publier&nbsp;; chaque push sur main publie la sienne, après un test de démarrage si le projet en fournit un.",
         "pour": "image Docker utilisée par d'autres projets",
         "declenche": "pull request, push sur main, lancement manuel",
         "workflows": [
@@ -548,7 +548,7 @@ specs.append(
             450,
             d_h,
             "Push sur main ou lancement manuel",
-            "Publier une image par commit. Aucun commit n'est sauté.",
+            "Publier une image par push. Aucun run n'est sauté.",
         ),
         "edges": d_pr_e + d_mn_e,
         "nodes": d_pr_n + d_mn_n,
