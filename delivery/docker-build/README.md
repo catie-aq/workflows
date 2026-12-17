@@ -46,3 +46,4 @@ steps:
 
 - Le runner doit disposer de Docker ; le job n'a pas de conteneur.
 - Pousser demande la permission `packages: write`, accordée par le dépôt appelant.
+- `load` et `push` ensemble publient l'image avant tout test : pour tester avant de pousser, construire avec `load` seul, tester avec `delivery/docker-test`, puis pousser.

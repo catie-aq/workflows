@@ -59,4 +59,5 @@ Job `pre-commit` (runner `sonu-github-arc`, conteneur `ghcr.io/catie-aq/pre-comm
 
 # Points d'attention
 
-La version de l'image est fixée à `3.14.1` pour qu'une mauvaise image publiée sous `latest` ne casse pas la CI de tous les projets à la fois.
+- La version de l'image est fixée à `3.14.1` pour qu'une mauvaise image publiée sous `latest` ne casse pas la CI de tous les projets à la fois.
+- Une nouvelle version se pose à la main dans les workflows, tant que Renovate ne suit pas ce dépôt.

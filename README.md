@@ -37,7 +37,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
 | [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.7 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.9 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.10 | En vigueur |
 | [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.13 | En vigueur |
 | [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.7 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
@@ -62,7 +62,7 @@ REF-001 est la source de vérité de l'état du dépôt ; les autres documents y
 
 ## Workflows internes
 
-CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci`, Python, Zephyr, service). Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi. Son dernier job, `internal`, échoue si une section a échoué, et explique chaque échec (étape, messages d'erreur, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run.
+CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci`, Python, Zephyr, service, docker). Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi. Son dernier job, `internal`, échoue si une section a échoué, et explique chaque échec (étape, messages d'erreur, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run.
 
 ## Convention des documents
 
