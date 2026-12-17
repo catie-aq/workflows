@@ -47,7 +47,7 @@ on:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
         required: false
-        default: latest
+        default: "3.14.1"
 
 concurrency:
   group: ${{ github.repository }}-artifact-release-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}

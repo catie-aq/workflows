@@ -81,7 +81,7 @@ on:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
         required: false
-        default: latest
+        default: "3.14.1"
     secrets:
       KUBECONFIG:
         description: Kubeconfig of the cluster; optional, only to be listed explicitly instead of secrets inherit

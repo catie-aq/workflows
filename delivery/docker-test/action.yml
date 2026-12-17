@@ -1,0 +1,31 @@
+name: docker-test
+description: Start an image that docker-build loaded, with a Compose file of the repository, and wait until its healthcheck passes.
+
+# Expects the repository to be checked out and the image to be in the Docker of
+# the runner (docker-build with load: "true"). The Compose file reads the image
+# from ${IMAGE}. Nothing is pushed and the event is never read.
+
+inputs:
+  image:
+    description: Full reference of the image to test, <name>:<tag>
+    required: true
+  test-file:
+    description: Compose file that starts the image with a healthcheck, relative to the repository root
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Docker Compose
+      uses: docker/setup-compose-action@v2
+      with:
+        version: v5.8.1
+
+    - name: Start the image and wait until it is healthy
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        IMAGE: ${{ inputs.image }}
+        TEST_FILE: ${{ inputs.test-file }}
+        PROJECT: docker-test-${{ github.run_id }}
+      run: bash "$ACTION_PATH/start.sh"

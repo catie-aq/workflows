@@ -18,6 +18,10 @@ name: internal
 #   after deploy-helm and, on main, after a pipeline), a public chart from a
 #   repository (pipeline, no image) and from an OCI registry (deploy-helm, no
 #   image), and charts that must be refused, which need no cluster
+# - docker: delivery/docker-test starts an image built with load: a healthy
+#   image is accepted; five cases are refused, each with its own message: an
+#   image that stops, a failing healthcheck, a missing healthcheck, a Compose
+#   file for another image and an image absent from the runner
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -539,6 +543,78 @@ jobs:
             helm uninstall "$release" --namespace ci-workflows --wait
           done
 
+  # --- docker ----------------------------------------------------------------
+  # No container: the steps use the Docker of the runner, where docker-build
+  # loads the images and docker-test starts them. The actions are called by
+  # local path, so the version of the pull request is the one tested.
+
+  docker-test:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'docker-test')
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the healthy image
+        id: healthy
+        uses: ./delivery/docker-build
+        with:
+          context: delivery/fixtures/image
+          target: healthy
+          load: "true"
+      - name: Build the image that stops after a second
+        id: broken
+        uses: ./delivery/docker-build
+        with:
+          context: delivery/fixtures/image
+          target: broken
+          load: "true"
+      - name: Test the healthy image
+        uses: ./delivery/docker-test
+        with:
+          image: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
+          test-file: delivery/fixtures/image/compose.test.yml
+      # The refusals call start.sh directly: each one must exit with 1 and give
+      # its own message, so that an unrelated failure (wrong path, Compose
+      # missing, image absent) is not taken for the expected refusal.
+      - name: Check that the five refusals happen, each for its cause
+        env:
+          PROJECT: docker-test-${{ github.run_id }}
+          HEALTHY: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
+          BROKEN: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
+        run: |
+          failed=0
+          expect_refusal() {
+            local name=$1 image=$2 file=$3 message=$4 code=0 output
+            output=$(IMAGE="$image" TEST_FILE="$file" bash delivery/docker-test/start.sh 2>&1) || code=$?
+            echo "::group::$name (exit $code)"
+            # The refusals are expected: neutralise the "::error " prefix so the runner does not annotate them.
+            sed 's/::error /error /' <<<"$output"
+            echo "::endgroup::"
+            if [ "$code" -ne 1 ]; then
+              echo "::error title=docker-test::Case '$name': exit code $code, expected 1."
+              failed=1
+            elif ! grep -qF "$message" <<<"$output"; then
+              echo "::error title=docker-test::Case '$name': refused, but without the message '$message'."
+              failed=1
+            fi
+          }
+          expect_refusal "image that stops" "$BROKEN" \
+            delivery/fixtures/image/compose.test.yml "did not become healthy"
+          expect_refusal "failing healthcheck" "$HEALTHY" \
+            delivery/fixtures/image/compose.unhealthy.yml "did not become healthy"
+          expect_refusal "no healthcheck" "$HEALTHY" \
+            delivery/fixtures/image/compose.no-healthcheck.yml "with a healthcheck: nothing was tested"
+          expect_refusal "other image" "$HEALTHY" \
+            delivery/fixtures/image/compose.other-image.yml "with a healthcheck: nothing was tested"
+          expect_refusal "absent image" "$HEALTHY-absent" \
+            delivery/fixtures/image/compose.test.yml "is not in the Docker of the runner"
+          exit "$failed"
+      - name: Check that no test container is left
+        env:
+          PROJECT: docker-test-${{ github.run_id }}
+        run: '[ -z "$(docker ps --all --quiet --filter "label=com.docker.compose.project=$PROJECT")" ]'
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -572,6 +648,7 @@ jobs:
       - service-check
       - service-pipeline-check
       - service-chart-refused
+      - docker-test
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5

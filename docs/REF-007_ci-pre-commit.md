@@ -3,7 +3,7 @@ titre: CI pre-commit
 projet_id: REF-007
 projet_name: CI pre-commit
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 
 ## Objet
 
@@ -29,7 +30,7 @@ Fichier : `.github/workflows/ci-pre-commit.yml` · Déclencheur : `workflow_call
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
-| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 
 # Secrets
 
@@ -55,3 +56,8 @@ Job `pre-commit` (runner `sonu-github-arc`, conteneur `ghcr.io/catie-aq/pre-comm
 # Dépendances
 
 - `catie-aq/workflows/ci/pre-commit@main`.
+
+# Points d'attention
+
+- La version de l'image est fixée à `3.14.1` pour qu'une mauvaise image publiée sous `latest` ne casse pas la CI de tous les projets à la fois.
+- Une nouvelle version se pose à la main dans les workflows, tant que Renovate ne suit pas ce dépôt.
