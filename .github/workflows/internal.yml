@@ -21,7 +21,9 @@ name: internal
 # - docker: delivery/docker-test starts an image built with load: a healthy
 #   image is accepted; five cases are refused, each with its own message: an
 #   image that stops, a failing healthcheck, a missing healthcheck, a Compose
-#   file for another image and an image absent from the runner
+#   file for another image and an image absent from the runner; then
+#   pipeline-docker-artifact-trunk on the healthy image, delivery-docker with a
+#   start test and a push, and a pull of the published image
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -544,9 +546,14 @@ jobs:
           done
 
   # --- docker ----------------------------------------------------------------
-  # No container: the steps use the Docker of the runner, where docker-build
-  # loads the images and docker-test starts them. The actions are called by
-  # local path, so the version of the pull request is the one tested.
+  # docker-test has no container: its steps use the Docker of the runner, where
+  # docker-build loads the images and docker-test starts them. It calls the
+  # actions by local path, so the version of the pull request is the one tested.
+  # docker-pipeline calls the pipeline as a project does: it tests the image,
+  # and publishes it on a push or a manual run of main. Outside main,
+  # docker-delivery publishes it, so that every pull request tests the push that
+  # follows the start test. Never both in one run, and the target healthy keeps
+  # the tag apart from those of the service section.
 
   docker-test:
     needs: changes
@@ -615,6 +622,68 @@ jobs:
           PROJECT: docker-test-${{ github.run_id }}
         run: '[ -z "$(docker ps --all --quiet --filter "label=com.docker.compose.project=$PROJECT")" ]'
 
+  docker-pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'docker-pipeline')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/pipeline-docker-artifact-trunk.yml
+    with:
+      context: delivery/fixtures/image
+      target: healthy
+      test-file: delivery/fixtures/image/compose.test.yml
+
+  docker-delivery:
+    needs: changes
+    if: github.ref != 'refs/heads/main' && contains(fromJSON(needs.changes.outputs.run), 'docker-delivery')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: delivery/fixtures/image
+      target: healthy
+      test-file: delivery/fixtures/image/compose.test.yml
+      push: true
+
+  docker-delivery-check:
+    # Runs once a job of this run has published the image: docker-delivery
+    # outside main, docker-pipeline on a push or a manual run of main (where
+    # docker-delivery is skipped, hence the explicit condition). The weekly run
+    # publishes nothing, so there is nothing to check. If one of the two jobs
+    # fails, this check is skipped and that job makes internal fail.
+    needs: [changes, docker-pipeline, docker-delivery]
+    if: >-
+      !cancelled()
+      && contains(fromJSON(needs.changes.outputs.run), 'docker-delivery-check')
+      && needs.docker-pipeline.result == 'success'
+      && (needs.docker-delivery.result == 'success'
+      || (needs.docker-delivery.result == 'skipped' && github.event_name != 'schedule'))
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    env:
+      IMAGE: ghcr.io/catie-aq/workflows:sha-${{ github.sha }}-healthy
+      EXPECTED: ${{ github.sha }}
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Pull the published image
+        run: docker pull "$IMAGE"
+      - name: Check that the image carries this commit
+        run: |
+          actual=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")
+          echo "expected: $EXPECTED"
+          echo "actual:   $actual"
+          [ "$actual" = "$EXPECTED" ]
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -649,6 +718,9 @@ jobs:
       - service-pipeline-check
       - service-chart-refused
       - docker-test
+      - docker-pipeline
+      - docker-delivery
+      - docker-delivery-check
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5

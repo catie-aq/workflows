@@ -1,0 +1,74 @@
+name: pipeline-docker-artifact-trunk
+
+# Pipeline artifact-trunk for a Docker image that other projects use and that
+# its repository does not deploy: pre-commit, then one image per commit,
+# identified by the commit sha, with an optional start test.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request or another branch: CI, then the image is built, and started if
+#   test-file is set, without being pushed;
+# - push or manual run on the default branch: the same, then the image is pushed
+#   with the tag sha-<commit>.
+# Concurrency: on a pull request, a new commit cancels the previous run. The
+# group carries the target, so a project can call the pipeline twice in one run,
+# once per target. Elsewhere the group carries the run id: runs are independent
+# and no commit is skipped. The service-trunk pipelines skip a waiting commit,
+# because only the last one matters for a deployment; here a project may have
+# pinned the image of the skipped one.
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Docker build context, relative to the repository root
+        type: string
+        required: false
+        default: .
+      file:
+        description: Path of the Dockerfile; empty for <context>/Dockerfile
+        type: string
+        required: false
+        default: ""
+      target:
+        description: Target stage of a multi-stage Dockerfile; added as a -<target> suffix to the tag
+        type: string
+        required: false
+        default: ""
+      test-file:
+        description: Compose file that starts the image (${IMAGE}) with a healthcheck, tested before the push; empty for no test
+        type: string
+        required: false
+        default: ""
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+
+permissions:
+  contents: read
+  packages: write
+
+# No secrets: inherit: neither workflow reads a secret, and the project's image
+# is started here.
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-docker-${{ inputs.target }}-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ci-pre-commit.yml
+    with:
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+
+  delivery:
+    needs: ci
+    concurrency:
+      group: ${{ github.workflow }}-docker-${{ inputs.target }}-${{ github.event.pull_request.number || github.run_id }}-delivery
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: ${{ inputs.context }}
+      file: ${{ inputs.file }}
+      target: ${{ inputs.target }}
+      test-file: ${{ inputs.test-file }}
+      push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}

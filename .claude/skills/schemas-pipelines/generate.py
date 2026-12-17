@@ -499,6 +499,63 @@ specs.append(
 )
 
 
+# Docker artifact-trunk: the same steps on both lanes, only main publishes.
+D_PR, D_MN = 240, 705
+d_steps = [
+    PRECOMMIT,
+    ("docker", "Docker", "build de l'image"),
+    ("docker", "Docker Compose", "si test-file"),
+]
+d_labels = [None, "lint OK", "build OK", "image saine"]
+d_pr_n, d_pr_e = column(
+    D_PR,
+    [
+        ("github", "Pull request", "nouveau commit"),
+        *d_steps,
+        ("done", "Prête à fusionner", "rien n'est publié"),
+    ],
+    d_labels,
+)
+d_mn_n, d_mn_e = column(
+    D_MN,
+    [
+        ("github", "Push sur main", "ou lancement manuel"),
+        *d_steps,
+        ("github", "GHCR", "push sha-&lt;commit&gt;"),
+    ],
+    d_labels,
+)
+d_h = T[4] + 130 - 20
+specs.append(
+    {
+        "slug": "pipeline-docker-artifact-trunk",
+        "ref": "REF-020",
+        "title": "Pipeline docker-artifact-trunk",
+        "h1": 'Pipeline <span style="white-space:nowrap">docker-artifact-trunk</span>',
+        "H": d_h + 50,
+        "sub": "Pour une image Docker utilisée par d'autres projets, que son dépôt ne déploie pas. Chaque pull request construit l'image sans la publier&nbsp;; chaque push sur main publie la sienne, après un test de démarrage si le projet en fournit un.",
+        "pour": "image Docker utilisée par d'autres projets",
+        "declenche": "pull request, push sur main, lancement manuel",
+        "workflows": [
+            ("precommit", "ci-pre-commit", "ci"),
+            ("docker", "delivery-docker", "delivery"),
+        ],
+        "lanes": lane("gb", 30, 20, 420, d_h, "Pull request", PR_TEXT)
+        + lane(
+            "ga",
+            480,
+            20,
+            450,
+            d_h,
+            "Push sur main ou lancement manuel",
+            "Publier une image par push. Aucun run n'est sauté.",
+        ),
+        "edges": d_pr_e + d_mn_e,
+        "nodes": d_pr_n + d_mn_n,
+    }
+)
+
+
 def main() -> None:
     wanted = set(sys.argv[1:])
     unknown = wanted - {s["slug"] for s in specs}

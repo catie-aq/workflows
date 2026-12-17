@@ -3,7 +3,7 @@ titre: CI pre-commit
 projet_id: REF-007
 projet_name: CI pre-commit
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,10 +19,11 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
+| 0.4 | 17/12/2026 | Pipelines appelants à jour | Sébastien Delpeuch |
 
 ## Objet
 
-Workflow de la phase `ci`, sans thématique : lance les hooks pre-commit du dépôt appelant. Il n'est pas appelé directement par les projets, mais par le pipeline `pipeline-ci`.
+Workflow de la phase `ci`, sans thématique : lance les hooks pre-commit du dépôt appelant. Il n'est pas appelé directement par les projets, mais par les pipelines `pipeline-ci`, `pipeline-service-trunk` et `pipeline-docker-artifact-trunk`.
 
 Fichier : `.github/workflows/ci-pre-commit.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 

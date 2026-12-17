@@ -4,7 +4,7 @@ titre: Action delivery/docker-test
 
 # Action delivery/docker-test
 
-Démarre une image chargée dans le Docker du runner par `delivery/docker-build` (entrée `load`), avec un fichier Compose du dépôt, et attend que son `healthcheck` passe. L'image n'est pas poussée : l'action sert à la tester avant sa poussée. Les services et conteneurs sont supprimés en fin d'étape, qu'elle réussisse ou non.
+Démarre une image chargée dans le Docker du runner par `delivery/docker-build` (entrée `load`), avec un fichier Compose du dépôt, et attend que son `healthcheck` passe. L'image n'est pas poussée : l'action sert à la tester avant sa poussée. Utilisée par le workflow `delivery-docker`. Les services et conteneurs sont supprimés en fin d'étape, qu'elle réussisse ou non.
 
 Fichier : `delivery/docker-test/action.yml` · Type : action composite
 
@@ -41,12 +41,14 @@ Pour un outil sans serveur, le service reste en vie et le `healthcheck` lance l'
 services:
   app:
     image: ${IMAGE}
-    command: sleep infinity
+    entrypoint: sleep infinity
     healthcheck:
       test: ["CMD", "mon-outil", "--version"]
       interval: 1s
       retries: 10
 ```
+
+`entrypoint` remplace l'`ENTRYPOINT` et le `CMD` de l'image. Avec `command: sleep infinity`, une image qui a un `ENTRYPOINT` recevrait `sleep infinity` en arguments et s'arrêterait. La commande `sleep` doit exister dans l'image.
 
 ## Entrées
 

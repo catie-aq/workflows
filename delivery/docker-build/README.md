@@ -4,7 +4,7 @@ titre: Action delivery/docker-build
 
 # Action delivery/docker-build
 
-Construit l'image Docker du dépôt extrait et, si `push` vaut `true`, la pousse sur GHCR avec le tag immuable `sha-<commit>`. Utilisée par le workflow `delivery-docker`.
+Construit l'image Docker du dépôt extrait et, si `push` vaut `true`, la pousse sur GHCR avec le tag `sha-<commit>`. Utilisée par le workflow `delivery-docker`.
 
 Fichier : `delivery/docker-build/action.yml` · Type : action composite
 
