@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.6
+revision: 0.7
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -22,6 +22,7 @@ date: Décembre 2026
 | 0.4 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.5 | 16/12/2026 | Pipeline `pipeline-python-artifact-release` : mise en place, usage au quotidien, dépannage | Sébastien Delpeuch |
 | 0.6 | 16/12/2026 | `service-trunk` : chart tiers sans image, vérification du chart, secrets applicatifs, dépannage du job `chart` | Sébastien Delpeuch |
+| 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
 
 ## Objet
 
@@ -112,6 +113,18 @@ jobs:
     secrets: inherit
 ```
 
+Dépôt qui ne contient que son propre chart, à la racine : même fichier, avec ces entrées.
+
+```yaml
+    with:
+      build-image: false
+      release: mon-service
+      namespace: mon-namespace
+      chart: .
+```
+
+Les values du chart (`values.yaml`) sont lues sans `values-file`. Un tel dépôt n'a souvent pas de configuration pre-commit, que le pipeline exige : voir « Prérequis ».
+
 `packages: write` reste demandé sans image, car GitHub contrôle les permissions de la livraison même quand elle est sautée. `chart` peut aussi être une adresse `oci://` : `chart-repository` est alors vide. Un chart distant exige toujours `chart-version`. Un projet qui a des secrets applicatifs ne peut pas écrire `secrets: inherit` : voir « Passer des secrets à l'application ».
 
 Paquet Python versionné : voir « Publier des versions d'un paquet Python ».
@@ -130,6 +143,23 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
+
+Configuration pre-commit de départ pour un dépôt qui ne contient qu'un chart, à poser dans `.pre-commit-config.yaml` :
+
+```yaml
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-case-conflict
+      - id: check-merge-conflict
+      - id: check-yaml
+        exclude: ^templates/
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+```
+
+Les templates Helm sont exclus de `check-yaml`, car ils ne sont du YAML qu'une fois rendus ; si le chart est dans `helm/`, écrire `^helm/templates/`. Lancer `pre-commit run --all-files` avant d'ouvrir la pull request : le premier passage corrige souvent des fins de ligne.
 
 # Ce qui se passe
 

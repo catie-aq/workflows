@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.11
+revision: 0.12
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -27,6 +27,7 @@ date: Décembre 2026
 | 0.9 | 16/12/2026 | Pipeline `pipeline-python-artifact-release`, workflows `version-python` et `version-publish`, actions `version/tagpr` et `version/prerelease`, App SONU PR Bot | Sébastien Delpeuch |
 | 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
 | 0.11 | 16/12/2026 | `service-trunk` : livraison facultative, charts distants, secrets applicatifs ; workflow `ci-helm-chart`, tests de la section service | Sébastien Delpeuch |
+| 0.12 | 17/12/2026 | Nouveaux appelants : helm_speedtest, sonu_top-contributors, sonu_documentation-pdf | Sébastien Delpeuch |
 
 ## Objet
 
@@ -48,9 +49,9 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 | Pipeline | Type | Thématique | Enchaîne | Statut | Appelants |
 | -------------------- | ------------ | ------------ | ---------------------------- | ------------ | -------------------- |
 | [`pipeline-ci`](REF-003_pipeline-ci.md) | `ci` | aucune | `ci-pre-commit` | Pilote | `internal.yml` (section ci) |
-| [`pipeline-python-ci`](REF-004_pipeline-python-ci.md) | `ci` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` |
-| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) |
-| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) |
+| [`pipeline-python-ci`](REF-004_pipeline-python-ci.md) | `ci` | Python | `python-ci` | Pilote | `internal.yml` (section python) ; banc `python_package-ci` ; `sonu_documentation-pdf` (depuis le 17/12/2026) |
+| [`pipeline-service-trunk`](REF-005_pipeline-service-trunk.md) | `service-trunk` | aucune | `ci-pre-commit`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `helm_speedtest`, sans image (en production depuis le 16/12/2026) |
+| [`pipeline-python-service-trunk`](REF-006_pipeline-python-service-trunk.md) | `service-trunk` | Python | `python-ci`, `ci-helm-chart`, `delivery-docker`, `deploy-helm` | Pilote | `internal.yml` (section service) ; `sonu_kiosk` (en production depuis le 11/12/2026) ; `sonu_top-contributors`, avec secrets applicatifs (en production depuis le 17/12/2026) |
 | [`pipeline-zephyr-ci`](REF-011_pipeline-zephyr-ci.md) | `ci` | Zephyr | `zephyr-application-ci` ou `zephyr-driver-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 | [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) | `artifact-release` | Python | `python-ci`, `version-python`, `delivery-python`, `version-publish` | Pilote | aucun ; essais sur un dépôt séparé |
 
