@@ -58,9 +58,10 @@ jobs:
       - name: Checkout the caller repository
         uses: actions/checkout@v4
         with:
-          # The Compose file of the project may mount the repository: do not
-          # leave a token that can write packages in .git/config.
-          persist-credentials: ${{ inputs.test-file == '' }}
+          # Do not leave a token that can write packages in .git/config: the
+          # Dockerfile could copy it into the image, and the Compose file of
+          # the project may mount the repository.
+          persist-credentials: false
 
       - name: Build the image
         id: build
