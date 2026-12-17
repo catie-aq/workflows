@@ -55,7 +55,16 @@ EVENT_CONTEXT = re.compile(
     r"github\.(event_name|event\b|event\.|ref_type|ref_name|ref\b|head_ref|base_ref)"
 )
 LOCAL_WORKFLOW = re.compile(r"^\./\.github/workflows/([\w.-]+\.ya?ml)$")
-ACTION_DOMAINS = ("ci", "version", "delivery", "deploy", "python", "ros", "zephyr")
+ACTION_DOMAINS = (
+    "ci",
+    "version",
+    "delivery",
+    "deploy",
+    "doc",
+    "python",
+    "ros",
+    "zephyr",
+)
 SELF_PREFIX = "catie-aq/workflows/"
 # Temporary: while the repository is private, callers cannot check it out, so its
 # actions are referenced remotely on main (see REF-002).

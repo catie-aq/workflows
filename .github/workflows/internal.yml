@@ -4,7 +4,7 @@ name: internal
 # part of the repository as a project would use it; sections are independent
 # jobs, so one failure does not hide the others.
 # - lint: structure rules (scripts/lint_structure.py and its tests, deploy/
-#   tests), actionlint
+#   and doc/ tests), actionlint
 # - ci: pipeline-ci on this repository
 # - python: pipeline-python-ci on the uv and poetry fixtures, python-ci with a
 #   locked uv.lock, delivery-python (wheel and sdist) on a uv and a poetry package, a build
@@ -24,6 +24,10 @@ name: internal
 #   file for another image and an image absent from the runner; then
 #   pipeline-docker-artifact-trunk on the healthy image, delivery-docker with a
 #   start test and a push, and a pull of the published image
+# - doc: doc/build in the document engine image: a document with a Mermaid
+#   diagram is accepted (PDF and diagram cache present); three documents are
+#   refused with the real engine, each with its own message: an unknown LaTeX
+#   command, a Mermaid diagram that cannot be drawn, an image that is absent
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -66,7 +70,7 @@ jobs:
         # Needed by the tests of deploy/helm-setup/chart-args.sh.
         run: apt-get update -qq && apt-get install -y -qq jq
       - name: Test the structure lint
-        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ -q
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
       - name: Check the gates of internal.yml
@@ -684,6 +688,67 @@ jobs:
           echo "actual:   $actual"
           [ "$actual" = "$EXPECTED" ]
 
+  # --- doc -------------------------------------------------------------------
+  # doc-build runs in the document engine image, as a project does. It calls the
+  # action by local path, so the version of the pull request is the one tested.
+
+  doc-build:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'doc-build')
+    runs-on: sonu-github-arc
+    timeout-minutes: 20
+    container:
+      image: ghcr.io/catie-aq/doc_latex-template_config:sha-6d56c414fff4d8801cd7eea2d5d89753d4c1e29b
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile a document with a Mermaid diagram
+        id: build
+        uses: ./doc/build
+        with:
+          source-directory: doc/fixtures/accepted
+      - name: Check the PDF and the diagram cache
+        env:
+          PDF_DIRECTORY: ${{ steps.build.outputs.pdf-directory }}
+          ARTIFACT_NAME: ${{ steps.build.outputs.artifact-name }}
+          EXPECTED_NAME: documents-doc-fixtures-accepted-${{ github.sha }}
+        run: |
+          echo "artifact: $ARTIFACT_NAME"
+          [ "$ARTIFACT_NAME" = "$EXPECTED_NAME" ]
+          [ -s "$PDF_DIRECTORY/document.pdf" ]
+          ls .mermaid-cache/*.pdf
+      # The refusals call build.sh directly: each one must exit with 1 and give
+      # its own message, so that an unrelated failure (wrong path, engine
+      # missing) is not taken for the expected refusal.
+      - name: Check that the three refusals happen, each for its cause
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          failed=0
+          # The fixture header, so that only the body differs from the accepted case.
+          header=$(awk '/^---$/{n++} n<2{print} n==2{print; exit}' doc/fixtures/accepted/document.md)
+          expect_refusal() {
+            local name=$1 body=$2 message=$3 dir code=0 output
+            dir=$(mktemp -d refused.XXXXXX)
+            printf '%s\n\n# Contexte\n\n%s\n' "$header" "$body" > "$dir/document.md"
+            output=$(SOURCE_DIRECTORY="$dir" bash doc/build/build.sh 2>&1) || code=$?
+            echo "::group::$name (exit $code)"
+            # The refusals are expected: neutralise the "::error " prefix so the runner does not annotate them.
+            sed 's/::error /error /' <<<"$output"
+            echo "::endgroup::"
+            rm -rf "$dir"
+            if [ "$code" -ne 1 ]; then
+              echo "::error title=doc-build::Case '$name': exit code $code, expected 1."
+              failed=1
+            elif ! grep -qF "$message" <<<"$output"; then
+              echo "::error title=doc-build::Case '$name': refused, but without the message '$message'."
+              failed=1
+            fi
+          }
+          expect_refusal "unknown LaTeX command" '\unknowncommand{x}' "No PDF for:"
+          expect_refusal "invalid Mermaid diagram" $'```mermaid\nflowchart LR\n  A --> --> [[\n```' "A Mermaid diagram could not be drawn"
+          expect_refusal "absent image" '![x](img/absent.png)' "Image not found: img/absent.png"
+          exit "$failed"
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -721,6 +786,7 @@ jobs:
       - docker-pipeline
       - docker-delivery
       - docker-delivery-check
+      - doc-build
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5
