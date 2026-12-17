@@ -1,0 +1,7 @@
+services:
+  app:
+    image: ${IMAGE}
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 1s
+      retries: 2

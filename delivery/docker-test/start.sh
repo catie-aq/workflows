@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Environment: IMAGE (image to test), TEST_FILE (Compose file), PROJECT
-# (Compose project name, unique to the job).
+# (Compose project name, unique to the run: two jobs of a run share it, which
+# is safe because each runner has its own Docker).
 set -euo pipefail
 
 if [ ! -f "$TEST_FILE" ]; then
@@ -20,7 +21,7 @@ trap 'compose down --volumes --remove-orphans --timeout 5 >/dev/null 2>&1 || tru
 if ! compose up --detach --no-build --pull missing --wait --wait-timeout 120; then
   compose ps --all || true
   compose logs --no-color || true
-  echo "::error title=docker-test::The image did not become healthy (stopped, unhealthy, or no healthy status within 2 minutes): see the container logs above."
+  echo "::error title=docker-test::Compose could not start the image, or it did not become healthy (stopped, unhealthy, or no healthy status within 2 minutes): see the output above."
   exit 1
 fi
 

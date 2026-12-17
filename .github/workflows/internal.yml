@@ -19,8 +19,9 @@ name: internal
 #   repository (pipeline, no image) and from an OCI registry (deploy-helm, no
 #   image), and charts that must be refused, which need no cluster
 # - docker: delivery/docker-test starts an image built with load: a healthy
-#   image is accepted; an image that stops, a failing healthcheck, a missing
-#   healthcheck and a Compose file for another image are refused
+#   image is accepted; five cases are refused, each with its own message: an
+#   image that stops, a failing healthcheck, a missing healthcheck, a Compose
+#   file for another image and an image absent from the runner
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -576,7 +577,7 @@ jobs:
       # The refusals call start.sh directly: each one must exit with 1 and give
       # its own message, so that an unrelated failure (wrong path, Compose
       # missing, image absent) is not taken for the expected refusal.
-      - name: Check that the three tests are refused, each for its cause
+      - name: Check that the five refusals happen, each for its cause
         env:
           PROJECT: docker-test-${{ github.run_id }}
           HEALTHY: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
@@ -600,10 +601,14 @@ jobs:
           }
           expect_refusal "image that stops" "$BROKEN" \
             delivery/fixtures/image/compose.test.yml "did not become healthy"
+          expect_refusal "failing healthcheck" "$HEALTHY" \
+            delivery/fixtures/image/compose.unhealthy.yml "did not become healthy"
           expect_refusal "no healthcheck" "$HEALTHY" \
             delivery/fixtures/image/compose.no-healthcheck.yml "with a healthcheck: nothing was tested"
           expect_refusal "other image" "$HEALTHY" \
             delivery/fixtures/image/compose.other-image.yml "with a healthcheck: nothing was tested"
+          expect_refusal "absent image" "$HEALTHY-absent" \
+            delivery/fixtures/image/compose.test.yml "is not in the Docker of the runner"
           exit "$failed"
       - name: Check that no test container is left
         env:
