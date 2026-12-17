@@ -573,40 +573,41 @@ jobs:
         with:
           image: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
           test-file: delivery/fixtures/image/compose.test.yml
-      # The three refusals below must fail, each for its own cause.
-      - name: Test the image that stops
-        id: refused-broken
-        continue-on-error: true
-        uses: ./delivery/docker-test
-        with:
-          image: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
-          test-file: delivery/fixtures/image/compose.test.yml
-      - name: Test with a Compose file without a healthcheck
-        id: refused-no-healthcheck
-        continue-on-error: true
-        uses: ./delivery/docker-test
-        with:
-          image: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
-          test-file: delivery/fixtures/image/compose.no-healthcheck.yml
-      - name: Test with a Compose file for another image
-        id: refused-other-image
-        continue-on-error: true
-        uses: ./delivery/docker-test
-        with:
-          image: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
-          test-file: delivery/fixtures/image/compose.other-image.yml
-      - name: Check that the three tests were refused
+      # The refusals call start.sh directly: each one must exit with 1 and give
+      # its own message, so that an unrelated failure (wrong path, Compose
+      # missing, image absent) is not taken for the expected refusal.
+      - name: Check that the three tests are refused, each for its cause
         env:
-          BROKEN: ${{ steps.refused-broken.outcome }}
-          NO_HEALTHCHECK: ${{ steps.refused-no-healthcheck.outcome }}
-          OTHER_IMAGE: ${{ steps.refused-other-image.outcome }}
+          PROJECT: docker-test-${{ github.run_id }}
+          HEALTHY: ${{ steps.healthy.outputs.image }}:${{ steps.healthy.outputs.image-tag }}
+          BROKEN: ${{ steps.broken.outputs.image }}:${{ steps.broken.outputs.image-tag }}
         run: |
-          echo "image that stops: $BROKEN"
-          echo "no healthcheck: $NO_HEALTHCHECK"
-          echo "other image: $OTHER_IMAGE"
-          [ "$BROKEN" = failure ] && [ "$NO_HEALTHCHECK" = failure ] && [ "$OTHER_IMAGE" = failure ]
+          failed=0
+          expect_refusal() {
+            local name=$1 image=$2 file=$3 message=$4 code=0 output
+            output=$(IMAGE="$image" TEST_FILE="$file" bash delivery/docker-test/start.sh 2>&1) || code=$?
+            echo "::group::$name (exit $code)"
+            echo "$output"
+            echo "::endgroup::"
+            if [ "$code" -ne 1 ]; then
+              echo "::error title=docker-test::Case '$name': exit code $code, expected 1."
+              failed=1
+            elif ! grep -qF "$message" <<<"$output"; then
+              echo "::error title=docker-test::Case '$name': refused, but without the message '$message'."
+              failed=1
+            fi
+          }
+          expect_refusal "image that stops" "$BROKEN" \
+            delivery/fixtures/image/compose.test.yml "did not become healthy"
+          expect_refusal "no healthcheck" "$HEALTHY" \
+            delivery/fixtures/image/compose.no-healthcheck.yml "with a healthcheck: nothing was tested"
+          expect_refusal "other image" "$HEALTHY" \
+            delivery/fixtures/image/compose.other-image.yml "with a healthcheck: nothing was tested"
+          exit "$failed"
       - name: Check that no test container is left
-        run: '[ -z "$(docker ps --all --quiet --filter label=com.docker.compose.project)" ]'
+        env:
+          PROJECT: docker-test-${{ github.run_id }}
+        run: '[ -z "$(docker ps --all --quiet --filter "label=com.docker.compose.project=$PROJECT")" ]'
 
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
