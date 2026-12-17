@@ -4,7 +4,7 @@ titre: Action delivery/docker-test
 
 # Action delivery/docker-test
 
-Démarre une image chargée dans le Docker du runner par `delivery/docker-build` (entrée `load`), avec un fichier Compose du dépôt, et attend que son `healthcheck` passe. L'image n'est pas poussée : l'action sert à la tester avant sa poussée. Les services et conteneurs sont supprimés en fin d'étape, qu'elle réussisse ou non.
+Démarre une image chargée dans le Docker du runner par `delivery/docker-build` (entrée `load`), avec un fichier Compose du dépôt, et attend que son `healthcheck` passe. L'image n'est pas poussée : l'action sert à la tester avant sa poussée. Utilisée par le workflow `delivery-docker`. Les services et conteneurs sont supprimés en fin d'étape, qu'elle réussisse ou non.
 
 Fichier : `delivery/docker-test/action.yml` · Type : action composite
 

@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.7
+revision: 0.8
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -23,12 +23,13 @@ date: Décembre 2026
 | 0.5 | 16/12/2026 | Pipeline `pipeline-python-artifact-release` : mise en place, usage au quotidien, dépannage | Sébastien Delpeuch |
 | 0.6 | 16/12/2026 | `service-trunk` : chart tiers sans image, vérification du chart, secrets applicatifs, dépannage du job `chart` | Sébastien Delpeuch |
 | 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
+| 0.8 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk` : publier une image sans la déployer, test de démarrage, dépannage | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Pilote : les pipelines sont en statut Pilote (REF-001). Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 
@@ -41,6 +42,7 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | `pipeline-python-service-trunk` |
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
 | un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
+| une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
 | une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
 | autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
@@ -48,7 +50,7 @@ Les shields et cartes Zephyr, ROS, les paquets publiés sur un index et les serv
 
 # Poser le fichier du projet
 
-Un seul fichier, `.github/workflows/pipeline.yml`. Il déclare les événements, les permissions, et appelle le pipeline avec `secrets: inherit`.
+Un seul fichier, `.github/workflows/pipeline.yml`. Il déclare les événements, les permissions, et appelle le pipeline avec `secrets: inherit` (inutile pour `pipeline-docker-artifact-trunk`, qui ne lit aucun secret).
 
 Projet Python sans livraison :
 
@@ -127,7 +129,7 @@ Les values du chart (`values.yaml`) sont lues sans `values-file`. Un tel dépôt
 
 `packages: write` reste demandé sans image, car GitHub contrôle les permissions de la livraison même quand elle est sautée. `chart` peut aussi être une adresse `oci://` : `chart-repository` est alors vide. Un chart distant exige toujours `chart-version`. Un projet qui a des secrets applicatifs ne peut pas écrire `secrets: inherit` : voir « Passer des secrets à l'application ».
 
-Paquet Python versionné : voir « Publier des versions d'un paquet Python ».
+Paquet Python versionné : voir « Publier des versions d'un paquet Python ». Image Docker utilisée par d'autres projets : voir « Publier une image sans la déployer ».
 
 Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a ni condition `if:` ni bloc `concurrency` à écrire. Les anciens fichiers de CI du projet (pre-commit, tests, livraison) sont supprimés dans la même pull request.
 
@@ -141,6 +143,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `service-trunk` avec image | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; un chart Helm (`helm/` par défaut) qui lit l'image dans `image.repository` et `image.tag` ; l'accès au secret d'organisation `KUBECONFIG` |
 | `service-trunk` sans image (`build-image: false`) | un chart du dépôt, ou un chart distant (`chart-repository` et `chart-version`, ou `oci://` et `chart-version`) ; l'accès au secret d'organisation `KUBECONFIG` ; `packages: write` dans les permissions |
 | `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
+| `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 
@@ -174,6 +177,8 @@ Les templates Helm sont exclus de `check-yaml`, car ils ne sont du YAML qu'une f
 La vérification du chart est le job `chart` : il rend le chart avec `helm template`, sans accès au cluster, avec les mêmes options et les mêmes values que le déploiement. Il attrape un chart cassé, un fichier de values absent ou une version introuvable avant la fusion. Il ne voit pas ce que seul le cluster connaît : un type d'objet inconnu de lui, un champ qu'il refuse, une application qui ne démarre pas. Pour un projet avec image, il utilise le tag `sha-<commit>` et le nom d'image du chart.
 
 Une CI ou un chart rouge sur `main` bloque la livraison et le déploiement.
+
+`pipeline-docker-artifact-trunk` lance la CI, construit l'image et la démarre si le projet a un fichier de test. Sur `main`, il la publie ensuite. Un nouveau commit sur une pull request annule le run précédent. Sur `main`, aucun run n'est annulé ni sauté : chaque push donne son image.
 
 # Passer des secrets à l'application
 
@@ -377,6 +382,122 @@ Si le tag est posé mais que les fichiers manquent dans la release GitHub, relan
 | `ci / test` échoue sur `uv sync --locked` | lancer `uv lock` et commiter `uv.lock` |
 | `delivery / build` échoue sur une PR | lancer `uv build` ou `poetry build` en local, corriger avant la fusion |
 
+# Publier une image sans la déployer
+
+Certains dépôts produisent une image Docker que d'autres projets utilisent : une image de base, un outil, un composant déployé par un autre dépôt. `pipeline-docker-artifact-trunk` publie cette image à chaque push sur `main`. Il sait aussi vérifier qu'elle démarre avant de la publier.
+
+## Poser le pipeline
+
+Il faut un Dockerfile et un `.pre-commit-config.yaml` à la racine du dépôt.
+
+Fichier `.github/workflows/pipeline.yml` :
+
+```yaml
+name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    with:
+      test-file: compose.test.yml
+```
+
+Le pipeline n'a besoin d'aucun secret : il n'y a pas de ligne `secrets:`. Un Dockerfile rangé ailleurs se déclare avec `context` et `file` (REF-020).
+
+Après la fusion, l'image s'appelle `ghcr.io/catie-aq/<dépôt>:sha-<commit>`, où `<commit>` est le numéro complet du commit, sur 40 caractères.
+
+## Vérifier que l'image démarre
+
+Le test est facultatif. Pour publier sans tester, retirer `with:` et `test-file` du fichier précédent.
+
+Pour tester, poser un fichier `compose.test.yml` à la racine. Exemple pour une image qui sert une page sur le port 8080 :
+
+```yaml
+services:
+  app:
+    image: ${IMAGE}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080"]
+      interval: 1s
+      retries: 10
+```
+
+Écrire `${IMAGE}` tel quel : le pipeline le remplace par l'image qu'il vient de construire. Il démarre ensuite le conteneur et attend que le `healthcheck` réussisse, pendant 2 minutes au plus. En cas d'échec, les logs du conteneur sont affichés et l'image n'est pas publiée.
+
+Le `healthcheck` est obligatoire, dans ce fichier ou dans le Dockerfile (`HEALTHCHECK`). Sans lui, une image qui plante au bout d'une seconde passerait pour bonne, et le pipeline refuse donc le fichier.
+
+Le `healthcheck` doit interroger votre produit. Le pipeline ne sait pas ce que fait l'image : il constate seulement que la commande réussit. Une commande qui réussit toujours, comme `true`, ne vérifie rien et serait acceptée. La commande tourne dans le conteneur, donc l'outil qu'elle appelle (`wget` ici) doit être installé dans l'image.
+
+Pour un outil en ligne de commande, qui n'a pas de serveur à interroger, garder le conteneur en vie et lancer l'outil :
+
+```yaml
+services:
+  app:
+    image: ${IMAGE}
+    command: sleep infinity
+    healthcheck:
+      test: ["CMD", "mon-outil", "--version"]
+      interval: 1s
+      retries: 10
+```
+
+Si l'image a besoin de variables pour démarrer, leur donner des valeurs fictives sous `environment:`. Le test ne reçoit aucun secret. Une image qui ne démarre pas sans vrai mot de passe se publie sans test.
+
+Pour essayer sur son poste, avec Docker Compose :
+
+```bash
+docker build -t mon-image:test .
+export IMAGE=mon-image:test
+docker compose -f compose.test.yml up --wait
+docker compose -f compose.test.yml down
+```
+
+## Publier deux images
+
+Un Dockerfile à plusieurs étapes peut donner deux images, par exemple `dev` et `prod`. Dans le fichier du projet, le bloc `jobs` appelle alors le pipeline deux fois, avec deux `target` :
+
+```yaml
+jobs:
+  dev:
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    with:
+      target: dev
+  prod:
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    with:
+      target: prod
+      test-file: compose.test.yml
+```
+
+Les images ont pour tags `sha-<commit>-dev` et `sha-<commit>-prod`. Les deux `target` doivent être différents.
+
+## Utiliser l'image dans un autre projet
+
+Le projet qui utilise l'image écrit le tag d'un commit précis :
+
+```yaml
+image: ghcr.io/catie-aq/mon-image:sha-0123456789abcdef0123456789abcdef01234567
+```
+
+Ce tag désigne toujours le même commit. Pour passer à une image plus récente, remplacer le tag à la main : Renovate ne propose pas de mise à jour pour un tag `sha-<commit>`.
+
+Le tag doit être celui d'un commit publié. Quand un push contient plusieurs commits, comme une fusion par rebase, seul le dernier a son image.
+
+## Remplacer un ancien workflow
+
+Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à chaque commit. Le pipeline ne touche pas à ce tag. Il reste dans le registre et désigne pour toujours la dernière image de l'ancien workflow. Un projet qui l'utilise encore continue de fonctionner, sans erreur, avec une image qui vieillit.
+
+1. Avant la migration, chercher dans l'organisation les projets qui utilisent le nom de l'image.
+2. Poser le pipeline et supprimer l'ancien workflow dans la même pull request.
+3. Après la fusion, remplacer le tag `main` par un tag `sha-<commit>` dans chacun de ces projets. La migration est finie quand tous l'ont fait.
+
 # Quand ça échoue
 
 | Job en échec | Où regarder | Cause fréquente |
@@ -391,6 +512,8 @@ Si le tag est posé mais que les fichiers manquent dans la release GitHub, relan
 | `chart / render`, bloc `values` refusé | message du job, qui ne cite pas le bloc | le bloc n'est pas une table YAML, ou contient un nombre ou une valeur vide : valeur posée sans `toJSON`, ou ligne mal indentée |
 | `chart / render` sur une pull request de fork ou de Dependabot | valeur `null` dans le message | ces pull requests n'ont pas les secrets du dépôt |
 | `delivery / docker` | sortie de la construction | Dockerfile cassé ; `denied` à la poussée : `packages: write` manque dans le fichier du projet |
+| `delivery / docker`, « did not become healthy » | logs du conteneur, au-dessus du message | l'image plante au démarrage, une variable d'environnement manque, la commande du `healthcheck` n'existe pas dans l'image ou vise le mauvais port |
+| `delivery / docker`, « nothing was tested » | fichier de test | le service n'utilise pas `${IMAGE}`, ou n'a pas de `healthcheck` |
 | `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |
 
 En cas d'échec du déploiement, le workflow relève l'état de la release (pods non prêts, événements, logs si le projet est privé) puis revient tout seul à la dernière révision réussie. Le service reste sur l'ancienne version.
