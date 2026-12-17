@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.12
+revision: 0.13
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -28,6 +28,7 @@ date: Décembre 2026
 | 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
 | 0.11 | 16/12/2026 | `service-trunk` : livraison facultative, charts distants, secrets applicatifs ; workflow `ci-helm-chart`, tests de la section service | Sébastien Delpeuch |
 | 0.12 | 17/12/2026 | Nouveaux appelants : helm_speedtest, sonu_top-contributors, sonu_documentation-pdf | Sébastien Delpeuch |
+| 0.13 | 17/12/2026 | Action `delivery/docker-test`, entrée `load` de `delivery/docker-build`, essais de la section docker | Sébastien Delpeuch |
 
 ## Objet
 
@@ -83,7 +84,8 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | [`python/build`](../python/build/README.md) | construit la wheel et le sdist, vérifie la version si elle est donnée | `delivery-python` | Pilote |
 | [`version/tagpr`](../version/tagpr/README.md) | tient la PR de release à jour avec tagpr, puis pose le tag et crée la release GitHub | `version-python`, `version-publish` | Pilote |
 | [`version/prerelease`](../version/prerelease/README.md) | pose le label `patch` sur une PR sans niveau, calcule sa pré-version, crée les labels manquants, supprime les pré-versions remplacées | `version-python`, `version-publish` | Pilote |
-| [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>` | `delivery-docker` | Pilote |
+| [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>`, ou la charge dans le Docker du runner (`load`) | `delivery-docker` | Pilote |
+| [`delivery/docker-test`](../delivery/docker-test/README.md) | démarre une image chargée avec un fichier Compose du dépôt et attend son `healthcheck` ; refuse une image qui s'arrête, un `healthcheck` en échec ou absent, un fichier pour une autre image | aucun (testée par `internal.yml`) | Pilote |
 | [`deploy/helm-setup`](../deploy/helm-setup/README.md) | installe Helm et yq, et kubectl avec le kubeconfig quand l'accès au cluster est demandé ; sert aussi sans cluster ; compose les options de chart et de values | `deploy-helm`, `ci-helm-chart` | Pilote |
 | [`deploy/helm-template`](../deploy/helm-template/README.md) | rend le chart avec `helm template`, sans cluster ; affiche le nombre d'objets par type, jamais le rendu | `ci-helm-chart` | Pilote |
 | [`deploy/helm-revision`](../deploy/helm-revision/README.md) | lit la dernière révision d'une release | `deploy-helm` | Pilote |
@@ -108,6 +110,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, section ci | lance `pipeline-ci` sur ce dépôt |
 | `internal.yml`, section python | lance `pipeline-python-ci` sur `python/fixtures/fixture-uv` et `python/fixtures/fixture-poetry`, `python-ci` avec `locked` sur `python/fixtures/package-uv`, `delivery-python` sur `package-uv` sans version (construction seule) puis en version `0.1.0` et `package-poetry` (version `0.2.0.dev1` posée dans le runner) ; vérifie que `python/build` échoue quand la version demandée n'est pas celle des fichiers (`python-build-mismatch`, action en chemin local) |
 | `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet (`service-pipeline`, avec la liste explicite `KUBECONFIG` et `values` et le bloc de fausses valeurs ; `service-pipeline-python`, en `secrets: inherit` sans bloc) ; sur `main`, où le pipeline déploie, `service-pipeline-check` compare le tag, le `Secret` de la release du pipeline et le message `ui.message` de `podinfo` (`service-pipeline-chart`) avec ce qui a été passé ; `service-pipeline-chart` lance `pipeline-service-trunk` sans image sur le chart public `podinfo`, avec un bloc `values` ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement (`service-delivery`, `service-deploy`, avec un bloc `values` de fausses valeurs à caractères spéciaux) et vérifie le tag et le contenu du `Secret` déployés (`service-check`) ; la comparaison du `Secret` est le script `deploy/fixtures/service/check-secret.sh`, avec les valeurs attendues dans `expected-secret.json`, et ses tests tournent dans le lint ; `service-deploy-oci` déploie `podinfo` depuis un registre OCI sans image ; `service-chart-refused` vérifie que `helm-template`, après `helm-setup` sans cluster, échoue sur le chart de test sans `image-tag`, puis sur un bloc qui contient un secret inexistant ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
+| `internal.yml`, section docker | construit deux images d'essai (`delivery/fixtures/image`, cibles `healthy` et `broken`) avec `load`, démarre la saine avec `delivery/docker-test` (réussite), puis vérifie que l'image qui s'arrête, un fichier Compose sans `healthcheck` et un fichier pour une autre image sont refusés (`docker-test`, actions en chemin local) et qu'aucun conteneur d'essai ne reste |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
