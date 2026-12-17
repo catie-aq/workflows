@@ -5,6 +5,8 @@ description: Install Helm, yq and, with cluster access, kubectl (pinned versions
 # triggering event. The kubeconfig file lives in RUNNER_TEMP and is exported
 # through KUBECONFIG for the rest of the job. Also holds chart-args.sh, which
 # helm-template and helm-upgrade source.
+# Downloads: curl does not count a refused connection as a transient error, so
+# --retry needs --retry-all-errors to try again (test_downloads.py).
 
 inputs:
   cluster-access:
@@ -78,8 +80,8 @@ runs:
         trap 'rm -rf "$work"' EXIT
 
         helm_archive="helm-$HELM_VERSION-linux-$arch.tar.gz"
-        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/$helm_archive" "https://get.helm.sh/$helm_archive"
-        echo "$(curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 "https://get.helm.sh/$helm_archive.sha256sum" | cut -d ' ' -f 1)  $work/$helm_archive" | sha256sum --check --quiet
+        curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$work/$helm_archive" "https://get.helm.sh/$helm_archive"
+        echo "$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "https://get.helm.sh/$helm_archive.sha256sum" | cut -d ' ' -f 1)  $work/$helm_archive" | sha256sum --check --quiet
         tar -xzf "$work/$helm_archive" -C "$work"
         install -m 0755 "$work/linux-$arch/helm" /usr/local/bin/helm
 
@@ -106,9 +108,9 @@ runs:
         trap 'rm -rf "$work"' EXIT
 
         base="https://github.com/mikefarah/yq/releases/download/$YQ_VERSION"
-        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/yq" "$base/yq_linux_$arch"
-        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/checksums" "$base/checksums"
-        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/order" "$base/checksums_hashes_order"
+        curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$work/yq" "$base/yq_linux_$arch"
+        curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$work/checksums" "$base/checksums"
+        curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$work/order" "$base/checksums_hashes_order"
         # The checksums file has one column per hash, in the order of the second file.
         column=$(( $(grep -n -x 'SHA-256' "$work/order" | cut -d: -f1) + 1 ))
         published=$(awk -v name="yq_linux_$arch" -v col="$column" '$1 == name { print $col }' "$work/checksums")
@@ -133,8 +135,8 @@ runs:
         trap 'rm -rf "$work"' EXIT
 
         url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/$arch/kubectl"
-        curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 -o "$work/kubectl" "$url"
-        echo "$(curl -fsSL --retry 3 --connect-timeout 20 --max-time 180 "$url.sha256")  $work/kubectl" | sha256sum --check --quiet
+        curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 -o "$work/kubectl" "$url"
+        echo "$(curl -fsSL --retry 3 --retry-all-errors --connect-timeout 20 --max-time 180 "$url.sha256")  $work/kubectl" | sha256sum --check --quiet
         install -m 0755 "$work/kubectl" /usr/local/bin/kubectl
 
         kubectl version --client

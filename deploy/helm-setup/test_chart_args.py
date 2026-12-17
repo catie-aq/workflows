@@ -835,6 +835,9 @@ def test_setup_bounds_every_network_command():
     for step in load_action("helm-setup")["runs"]["steps"]:
         for line in step["run"].splitlines():
             if "curl -" in line:
-                assert "--retry 3 --connect-timeout 20 --max-time 180" in line, line
+                options = (
+                    "--retry 3 --retry-all-errors --connect-timeout 20 --max-time 180"
+                )
+                assert options in line, line
             if "apt-get update" in line or "--download-only" in line:
                 assert "timeout" in line, line

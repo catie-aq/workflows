@@ -46,7 +46,7 @@ Aucune.
 ## Fonctionnement
 
 1. Contrôle de `cluster-access`, avant toute installation : exactement `true` ou `false`, sinon l'étape échoue.
-2. Installation de `curl`, `jq` et `ca-certificates` avec `apt-get` s'ils manquent. Chaque téléchargement de l'action est limité en temps et retenté : un miroir qui ne répond plus fait échouer l'étape en quelques minutes, au lieu de bloquer le déploiement jusqu'à la limite du job. Constaté le 16/12/2026 : `apt-get` resté bloqué une heure.
+2. Installation de `curl`, `jq` et `ca-certificates` avec `apt-get` s'ils manquent. Chaque téléchargement de l'action est limité en temps et retenté : un miroir qui ne répond plus fait échouer l'étape en quelques minutes, au lieu de bloquer le déploiement jusqu'à la limite du job. Constaté le 16/12/2026 : `apt-get` resté bloqué une heure. Les téléchargements de `curl` (Helm, yq, kubectl) sont retentés trois fois après toute erreur, connexion refusée comprise, grâce à `--retry-all-errors`. Constaté le 17/12/2026 : avec `--retry` seul, une connexion refusée par le serveur de Helm a fait échouer le job au premier essai.
 3. Téléchargement de Helm, vérification de sa somme SHA-256, installation dans `/usr/local/bin`.
 4. Installation de yq : la somme SHA-256 de `amd64` et de `arm64` est écrite dans l'action, comparée à celle du fichier `checksums` publié avec la release, puis au binaire téléchargé. yq lit le bloc de values secrètes de `chart-args.sh`.
 5. Avec `cluster-access: "true"` seulement : téléchargement de kubectl et vérification de sa somme, puis écriture du kubeconfig dans `$RUNNER_TEMP/kubeconfig` (droits 600) et export de `KUBECONFIG` pour la suite du job. Échec explicite si le kubeconfig est vide.
