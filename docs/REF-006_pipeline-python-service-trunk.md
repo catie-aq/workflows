@@ -3,7 +3,7 @@ titre: Pipeline Python service-trunk
 projet_id: REF-006
 projet_name: Pipeline Python service-trunk
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 | 0.3 | 16/12/2026 | Job `chart`, secrets `KUBECONFIG` et `values` | Sébastien Delpeuch |
+| 0.4 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 
 ## Objet
 
@@ -80,7 +81,7 @@ Un projet qui a des secrets applicatifs remplace `secrets: inherit` par la liste
 | `values-file` | string | Fichier passé à `--values` ; vide pour les valeurs par défaut du chart | non | `""` |
 | `timeout` | string | `--timeout` de Helm pour l'upgrade et le retour arrière | non | `5m0s` |
 | `environment` | string | Environment GitHub du job de déploiement (historique des déploiements, secrets et règles de protection de l'environment) ; vide pour aucun | non | `""` |
-| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 
 # Secrets
 

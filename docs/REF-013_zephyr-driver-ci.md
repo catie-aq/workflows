@@ -3,7 +3,7 @@ titre: Workflow zephyr-driver-ci
 projet_id: REF-013
 projet_name: Workflow zephyr-driver-ci
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 
 ## Objet
 
@@ -31,7 +32,7 @@ Fichier : `.github/workflows/zephyr-driver-ci.yml` · Déclencheur : `workflow_c
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
 | `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et du manifeste 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
-| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 | `boards` | string | Cartes, séparées par des virgules | non | `zest_core_stm32l4a6rg` |
 | `zephyr-modules` | string | Modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules | non | `hal_stm32` |
 | `samples-path` | string | Dossier des samples, relatif à `working-directory` | non | `samples` |
