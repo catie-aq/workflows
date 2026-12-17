@@ -8,20 +8,26 @@ if [ ! -f "$TEST_FILE" ]; then
   exit 1
 fi
 
+if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+  echo "::error title=docker-test::The image $IMAGE is not in the Docker of the runner: build it with load: \"true\" in docker-build before this step."
+  exit 1
+fi
+
 compose() { docker compose --project-name "$PROJECT" --file "$TEST_FILE" "$@"; }
 
 trap 'compose down --volumes --remove-orphans --timeout 5 >/dev/null 2>&1 || true' EXIT
 
-if ! compose up --detach --no-build --wait --wait-timeout 120; then
+if ! compose up --detach --no-build --pull missing --wait --wait-timeout 120; then
   compose ps --all || true
   compose logs --no-color || true
-  echo "::error title=docker-test::The image did not become healthy within 2 minutes: see the container logs above."
+  echo "::error title=docker-test::The image did not become healthy (stopped, unhealthy, or no healthy status within 2 minutes): see the container logs above."
   exit 1
 fi
 
 # Without a healthcheck, --wait accepts a container that stops a second later.
 checked=false
-for id in $(compose ps --quiet); do
+ids=$(compose ps --quiet)
+for id in $ids; do
   seen=$(docker inspect --format '{{.Config.Image}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id")
   if [ "$seen" = "$IMAGE healthy" ]; then checked=true; fi
 done
