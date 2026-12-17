@@ -3,6 +3,8 @@ name: delivery-docker
 # Workflow, phase delivery, no theme: builds the Docker image of the caller and,
 # when asked, pushes it to GHCR with the immutable tag sha-<commit>.
 # Never reads the triggering event: the pipeline decides whether to push.
+# With test-file, the image is loaded on the runner and started before it is
+# pushed: a failed test stops the job, and the image stays unpublished.
 
 on:
   workflow_call:
@@ -27,6 +29,11 @@ on:
         type: boolean
         required: false
         default: false
+      test-file:
+        description: Compose file that starts the image (${IMAGE}) with a healthcheck, tested before the push; empty for no test
+        type: string
+        required: false
+        default: ""
     outputs:
       image:
         description: Image name, ghcr.io/<owner>/<repository> in lower case
@@ -50,6 +57,10 @@ jobs:
     steps:
       - name: Checkout the caller repository
         uses: actions/checkout@v4
+        with:
+          # The Compose file of the project may mount the repository: do not
+          # leave a token that can write packages in .git/config.
+          persist-credentials: ${{ inputs.test-file == '' }}
 
       - name: Build the image
         id: build
@@ -58,4 +69,28 @@ jobs:
           context: ${{ inputs.context }}
           file: ${{ inputs.file }}
           target: ${{ inputs.target }}
-          push: ${{ inputs.push }}
+          push: ${{ inputs.push && inputs.test-file == '' }}
+          load: ${{ inputs.test-file != '' }}
+
+      - name: Start the image and wait until it is healthy
+        if: inputs.test-file != ''
+        uses: catie-aq/workflows/delivery/docker-test@main
+        with:
+          image: ${{ steps.build.outputs.image }}:${{ steps.build.outputs.image-tag }}
+          test-file: ${{ inputs.test-file }}
+
+      # After the test on purpose: the Compose file of the project never runs
+      # with a Docker logged in to the registry.
+      - name: Log in to GHCR
+        if: inputs.push && inputs.test-file != ''
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Push the tested image
+        if: inputs.push && inputs.test-file != ''
+        env:
+          IMAGE: ${{ steps.build.outputs.image }}:${{ steps.build.outputs.image-tag }}
+        run: docker push "$IMAGE"

@@ -41,7 +41,7 @@ The specs are at the end of `generate.py`:
 
 - `ci_pipeline(...)`: pipelines that only verify (one lane);
 - `trunk(...)`: CI, image, Helm deployment (two lanes, rollback on failure);
-- a free spec (see the Zephyr and Python artifact-release ones) for a pipeline that routes on an input or runs jobs in parallel: `node`, `down`, `elbow` and `side` place the nodes and edges on a 150 px grid.
+- a free spec (see the Zephyr, Python artifact-release and Docker artifact-trunk ones) for a pipeline that routes on an input, runs jobs in parallel or publishes without deploying: `node`, `down`, `elbow` and `side` place the nodes and edges on a 150 px grid.
 
 A new tool needs its logo in `assets/icons/<name>.svg` (or `.png`): the official mark from the project's repository or site, never recoloured. A concept without a brand (decision, failure, rollback) uses a Lucide line icon. Then regenerate, embed the PNG in the documentation, and commit the PNG, the HTML and the change of `generate.py` with the code of the pipeline.
 
