@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.14
+revision: 0.13
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -28,8 +28,7 @@ date: Décembre 2026
 | 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
 | 0.11 | 16/12/2026 | `service-trunk` : livraison facultative, charts distants, secrets applicatifs ; workflow `ci-helm-chart`, tests de la section service | Sébastien Delpeuch |
 | 0.12 | 17/12/2026 | Nouveaux appelants : helm_speedtest, sonu_top-contributors, sonu_documentation-pdf | Sébastien Delpeuch |
-| 0.13 | 17/12/2026 | Action `delivery/docker-test`, entrée `load` de `delivery/docker-build`, essais de la section docker | Sébastien Delpeuch |
-| 0.14 | 17/12/2026 | Essais docker-test : code et message de chaque refus, image absente, `--pull missing` | Sébastien Delpeuch |
+| 0.13 | 17/12/2026 | Action `delivery/docker-test`, entrée `load` de `delivery/docker-build`, essais de la section docker (code et message de chaque refus, image absente, `--pull missing`), image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 
 ## Objet
 

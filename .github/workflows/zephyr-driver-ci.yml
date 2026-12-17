@@ -26,7 +26,7 @@ on:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
         required: false
-        default: latest
+        default: "3.14.1"
       boards:
         description: Boards, comma separated
         type: string

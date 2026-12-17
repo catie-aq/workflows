@@ -3,7 +3,7 @@ titre: Pipeline Python artifact-release
 projet_id: REF-018
 projet_name: Pipeline Python artifact-release
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 
 ## Objet
 
@@ -57,7 +58,7 @@ jobs:
 | `python-image` | string | Image du conteneur des tests et de la construction | non | `python:3.12` |
 | `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
 | `coverage` | boolean | Échoue sous 80 % de couverture (`pytest-cov` requis dans le projet) | non | `false` |
-| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `latest` |
+| `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 
 # Secrets
 
