@@ -41,12 +41,14 @@ Pour un outil sans serveur, le service reste en vie et le `healthcheck` lance l'
 services:
   app:
     image: ${IMAGE}
-    command: sleep infinity
+    entrypoint: sleep infinity
     healthcheck:
       test: ["CMD", "mon-outil", "--version"]
       interval: 1s
       retries: 10
 ```
+
+`entrypoint` remplace l'`ENTRYPOINT` et le `CMD` de l'image. Avec `command: sleep infinity`, une image qui a un `ENTRYPOINT` recevrait `sleep infinity` en arguments et s'arrêterait. La commande `sleep` doit exister dans l'image.
 
 ## Entrées
 

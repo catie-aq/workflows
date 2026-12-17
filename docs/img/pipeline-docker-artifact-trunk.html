@@ -191,7 +191,7 @@ body { background: transparent; padding: 0; }
     <div class="titlebox">
       <div class="kicker">catie-aq/workflows · REF-020</div>
       <h1>Pipeline <span style="white-space:nowrap">docker-artifact-trunk</span></h1>
-      <p class="sub">Pour une image Docker utilisée par d'autres projets, que son dépôt ne déploie pas. Chaque pull request construit l'image sans la publier&nbsp;; chaque commit de main publie la sienne, après un test de démarrage si le projet en fournit un.</p>
+      <p class="sub">Pour une image Docker utilisée par d'autres projets, que son dépôt ne déploie pas. Chaque pull request construit l'image sans la publier&nbsp;; chaque push sur main publie la sienne, après un test de démarrage si le projet en fournit un.</p>
     </div>
     <dl class="card">
       <dt>fichier</dt><dd><code>pipeline-docker-artifact-trunk.yml</code></dd>
@@ -211,7 +211,7 @@ body { background: transparent; padding: 0; }
       <div class="lane-h"><b>Pull request</b><span>Vérifier avant la fusion. Un nouveau commit annule le run en cours.</span></div>
     </div>
     <div class="group ga" style="left:480px; top:20px; width:450px; height:730px;">
-      <div class="lane-h"><b>Push sur main ou lancement manuel</b><span>Publier une image par commit. Aucun commit n'est sauté.</span></div>
+      <div class="lane-h"><b>Push sur main ou lancement manuel</b><span>Publier une image par push. Aucun run n'est sauté.</span></div>
     </div>
 
     <svg class="edges" viewBox="0 0 960 780" aria-hidden="true">
