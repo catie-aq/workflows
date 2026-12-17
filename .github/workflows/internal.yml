@@ -587,7 +587,8 @@ jobs:
             local name=$1 image=$2 file=$3 message=$4 code=0 output
             output=$(IMAGE="$image" TEST_FILE="$file" bash delivery/docker-test/start.sh 2>&1) || code=$?
             echo "::group::$name (exit $code)"
-            echo "$output"
+            # The refusals are expected: neutralise the "::error " prefix so the runner does not annotate them.
+            sed 's/::error /error /' <<<"$output"
             echo "::endgroup::"
             if [ "$code" -ne 1 ]; then
               echo "::error title=docker-test::Case '$name': exit code $code, expected 1."
