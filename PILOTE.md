@@ -31,6 +31,7 @@ Cette page donne l'ordre de lecture et les décisions à valider avant d'aller p
 | `pipeline-service-trunk` et `pipeline-python-service-trunk` | CI, image poussée sur `main`, déploiement Helm dans un namespace de test, tag déployé contrôlé ; chemin d'échec testé (diagnostic et retour à la révision précédente) |
 | `pipeline-python-artifact-release` | label `patch` par défaut, création des labels et calcul des pré-versions par des tests unitaires ; construction de la wheel et du sdist avec uv et avec poetry ; pipeline entier essayé sur un dépôt séparé le 16/12, pas encore sur un projet réel ([REF-018](docs/REF-018_pipeline-python-artifact-release.md)) |
 | `pipeline-docker-artifact-trunk` | image construite, démarrée avec un fichier Compose, poussée, puis téléchargée pour contrôler son commit ; pas encore sur un projet réel ([REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md)) |
+| `pipeline-doc-artifact-trunk` | pre-commit, puis compilation en PDF des documents de `docs/` dans l'image du moteur, PDF gardés comme artefact du run ; pas encore sur un projet réel ([REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md)) |
 | `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
 
 Sur une pull request, le job `internal` résume le run dans un commentaire : section par section, et pour chaque échec, l'étape en cause, le message d'erreur et la fin du log.

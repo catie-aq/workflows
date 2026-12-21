@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.8
+revision: 0.9
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -24,12 +24,13 @@ date: Décembre 2026
 | 0.6 | 16/12/2026 | `service-trunk` : chart tiers sans image, vérification du chart, secrets applicatifs, dépannage du job `chart` | Sébastien Delpeuch |
 | 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
 | 0.8 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk` : publier une image sans la déployer, test de démarrage, dépannage | Sébastien Delpeuch |
+| 0.9 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : compiler des documents en PDF, dépannage | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Pilote : les pipelines sont en cours d'essai, et REF-001 donne le statut de chacun. Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 
@@ -44,7 +45,8 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
 | une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
 | une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
-| autre chose (doc, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
+| un dépôt de documents Markdown à compiler en PDF | `pipeline-doc-artifact-trunk` (REF-021) |
+| autre chose (doc sans PDF, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
 Les shields et cartes Zephyr, ROS, les paquets publiés sur un index et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
 
@@ -144,6 +146,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `service-trunk` sans image (`build-image: false`) | un chart du dépôt, ou un chart distant (`chart-repository` et `chart-version`, ou `oci://` et `chart-version`) ; l'accès au secret d'organisation `KUBECONFIG` ; `packages: write` dans les permissions |
 | `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
 | `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
+| `pipeline-doc-artifact-trunk` | des fichiers `.md` placés directement dans un dossier (`src` par défaut, entrée `source-directory` sinon), chacun avec le frontmatter du modèle de documents CATIE ; le `.pre-commit-config.yaml` commun à tous les pipelines |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 
@@ -505,6 +508,36 @@ Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à cha
 3. Poser le pipeline et supprimer l'ancien workflow dans la même pull request.
 4. Après la fusion, remplacer le tag `main` par un tag `sha-<commit>` dans chacun de ces projets. La migration est finie quand tous l'ont fait.
 
+# Compiler des documents
+
+Un dépôt de documents Markdown (guides, spécifications, notes) peut les compiler en PDF à chaque pull request et à chaque push, avec le moteur de documents CATIE. `pipeline-doc-artifact-trunk` lance pre-commit, compile les documents, et garde les PDF comme artefact du run. Rien n'est publié : les PDF se téléchargent depuis la page du run.
+
+Il faut un `.pre-commit-config.yaml` à la racine, et un dossier de fichiers `.md` qui commencent par le frontmatter du modèle de documents (`projet_id`, `projet_name`, `confidentiel`, `revision`, `authors`, `date`). Seuls les fichiers placés directement dans ce dossier sont compilés.
+
+Fichier `.github/workflows/pipeline.yml` :
+
+```yaml
+name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-doc-artifact-trunk.yml@main
+    with:
+      source-directory: src
+```
+
+Le pipeline n'a besoin d'aucun secret. Sans `source-directory`, le dossier est `src`.
+
+Pour récupérer les PDF, ouvrir le run dans l'onglet Actions, puis la section « Artifacts » en bas de la page : l'artefact s'appelle `documents-<dossier>-<commit>`. Il disparaît après la durée de conservation réglée dans le dépôt. Sur une pull request, le commit du nom est celui de la fusion d'essai que GitHub construit.
+
+Le moteur de la CI est celui de l'image du pipeline. Sur un poste, `./compile.sh` utilise le dernier moteur : un document peut donc compiler d'un côté et pas de l'autre.
+
 # Quand ça échoue
 
 | Job en échec | Où regarder | Cause fréquente |
@@ -522,6 +555,10 @@ Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à cha
 | `delivery / docker`, « No file … in the repository (test-file) » | chemin cité dans le message | le fichier de test n'est pas dans le dépôt, ou `test-file` n'est pas écrit depuis la racine du dépôt |
 | `delivery / docker`, « did not become healthy » | logs du conteneur, au-dessus du message | l'image plante au démarrage, une variable d'environnement manque, la commande du `healthcheck` n'existe pas dans l'image ou vise le mauvais port |
 | `delivery / docker`, « nothing was tested » | fichier de test | le service n'utilise pas `${IMAGE}`, ou n'a pas de `healthcheck` |
+| `delivery / documents`, « No PDF for: … » | document cité dans le message, et journal du moteur au-dessus | commande LaTeX inconnue : le moteur n'a pas produit de PDF |
+| `delivery / documents`, « A Mermaid diagram could not be drawn » | journal du moteur | schéma Mermaid invalide : le PDF aurait montré le code du schéma à la place |
+| `delivery / documents`, « Image not found: … » | chemin cité dans le message | image absente ou chemin faux, relatif au dossier du document |
+| `delivery / documents`, « No .md file directly in … » ou « No directory … » | message du job | `source-directory` faux, ou documents rangés dans un sous-dossier |
 | `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |
 
 En cas d'échec du déploiement, le workflow relève l'état de la release (pods non prêts, événements, logs si le projet est privé) puis revient tout seul à la dernière révision réussie. Le service reste sur l'ancienne version.

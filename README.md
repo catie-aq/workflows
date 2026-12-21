@@ -15,7 +15,8 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | un logiciel tiers installé par un chart Helm, sans image à construire | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) avec `build-image: false` |
 | une image Docker utilisée par d'autres projets | [`pipeline-docker-artifact-trunk`](docs/REF-020_pipeline-docker-artifact-trunk.md) |
 | une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
-| autre chose (doc, scripts, configuration, recherche) | [`pipeline-ci`](docs/REF-003_pipeline-ci.md) |
+| un dépôt de documents Markdown à compiler en PDF | [`pipeline-doc-artifact-trunk`](docs/REF-021_pipeline-doc-artifact-trunk.md) |
+| autre chose (doc sans PDF, scripts, configuration, recherche) | [`pipeline-ci`](docs/REF-003_pipeline-ci.md) |
 
 ```yaml
 name: pipeline
@@ -37,10 +38,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.8 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.10 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.14 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.8 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.9 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.11 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.16 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.10 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.4 | En vigueur |
@@ -59,12 +60,14 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
 | [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.1 | En vigueur |
 | [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.1 | En vigueur |
+| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.1 | En vigueur |
+| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.1 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 
 ## Workflows internes
 
-CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci`, Python, Zephyr, service, docker). Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi. Son dernier job, `internal`, échoue si une section a échoué, et explique chaque échec (étape, messages d'erreur, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run.
+CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, avec une section par partie du dépôt (lint, `ci`, Python, Zephyr, service, docker, doc). Sur une pull request, seuls les jobs concernés par la modification tournent ; tout tourne sur `main` et chaque lundi. Son dernier job, `internal`, échoue si une section a échoué, et explique chaque échec (étape, messages d'erreur, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run.
 
 ## Convention des documents
 

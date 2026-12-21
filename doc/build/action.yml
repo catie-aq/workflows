@@ -1,0 +1,33 @@
+name: doc-build
+description: Compile the Markdown documents of a directory to PDF with the CATIE document engine, and refuse the documents that come out broken.
+
+# Expects the repository to be checked out and to run in the document engine
+# image (engine in /opt/doc-engine). The engine of the image replaces the
+# .config of the project. The PDF stay in the out directory of the repository:
+# keeping them is the job of the caller. The event is never read.
+
+inputs:
+  source-directory:
+    description: Directory of the .md files to compile, relative to the repository root (the files directly in it, not its subdirectories)
+    required: false
+    default: src
+
+outputs:
+  pdf-directory:
+    description: Directory that holds the PDF, relative to the repository root
+    value: ${{ steps.build.outputs.pdf-directory }}
+  artifact-name:
+    description: Name to give to the artifact of the PDF, documents-<directory>-<commit>
+    value: ${{ steps.build.outputs.artifact-name }}
+
+runs:
+  using: composite
+  steps:
+    - name: Compile the documents
+      id: build
+      shell: bash
+      env:
+        SOURCE_DIRECTORY: ${{ inputs.source-directory }}
+        SHA: ${{ github.sha }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/build.sh"
