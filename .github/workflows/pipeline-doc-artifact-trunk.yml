@@ -1,0 +1,53 @@
+name: pipeline-doc-artifact-trunk
+
+# Pipeline artifact-trunk for the documents of a repository: pre-commit, then
+# the Markdown documents of a directory are compiled to PDF with the CATIE
+# document engine, and the PDF are kept as an artifact of the run.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event, and it does the same on all of
+# them: nothing is published, the PDF are downloaded from the page of the run.
+# Concurrency: on a pull request, a new commit cancels the previous run.
+# Elsewhere the group carries the run id: runs are independent and no commit is
+# skipped, so that every commit keeps its PDF.
+
+on:
+  workflow_call:
+    inputs:
+      source-directory:
+        description: Directory of the .md files to compile, relative to the repository root (the files directly in it, not its subdirectories)
+        type: string
+        required: false
+        default: src
+      doc-image:
+        description: Image of the document engine, ghcr.io/catie-aq/doc_latex-template_config
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/doc_latex-template_config:sha-6d56c414fff4d8801cd7eea2d5d89753d4c1e29b
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+
+permissions:
+  contents: read
+
+# No secrets: inherit: neither workflow reads a secret.
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-doc-${{ inputs.source-directory }}-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ci-pre-commit.yml
+    with:
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+
+  delivery:
+    needs: ci
+    concurrency:
+      group: ${{ github.workflow }}-doc-${{ inputs.source-directory }}-${{ github.event.pull_request.number || github.run_id }}-delivery
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/delivery-doc.yml
+    with:
+      source-directory: ${{ inputs.source-directory }}
+      doc-image: ${{ inputs.doc-image }}
