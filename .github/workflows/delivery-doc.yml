@@ -1,0 +1,60 @@
+name: delivery-doc
+
+# Workflow, phase delivery, no theme: compiles the Markdown documents of a
+# directory of the caller to PDF, and keeps the PDF as an artifact of the run.
+# Never reads the triggering event: everything comes from inputs.
+# The PDF are not published anywhere: they are downloaded from the page of the
+# run, and disappear after the retention set in the repository.
+
+on:
+  workflow_call:
+    inputs:
+      source-directory:
+        description: Directory of the .md files to compile, relative to the repository root (the files directly in it, not its subdirectories)
+        type: string
+        required: false
+        default: src
+      doc-image:
+        description: Image of the document engine, ghcr.io/catie-aq/doc_latex-template_config
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/doc_latex-template_config:sha-6d56c414fff4d8801cd7eea2d5d89753d4c1e29b
+    outputs:
+      artifact:
+        description: Name of the artifact of the PDF, documents-<directory>-<commit>
+        value: ${{ jobs.documents.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  documents:
+    name: documents
+    runs-on: sonu-github-arc
+    timeout-minutes: 30
+    container:
+      image: ${{ inputs.doc-image }}
+    outputs:
+      artifact: ${{ steps.build.outputs.artifact-name }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          # Nothing here needs the token, and the documents are compiled by an
+          # engine that runs LaTeX on them.
+          persist-credentials: false
+
+      - name: Compile the documents
+        id: build
+        uses: catie-aq/workflows/doc/build@main
+        with:
+          source-directory: ${{ inputs.source-directory }}
+
+      - name: Keep the PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.artifact-name }}
+          path: ${{ steps.build.outputs.pdf-directory }}/*.pdf
+          # A run that is run again replaces its artifact.
+          overwrite: true
+          if-no-files-found: error

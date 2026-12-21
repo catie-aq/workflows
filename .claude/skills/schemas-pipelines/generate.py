@@ -555,6 +555,47 @@ specs.append(
     }
 )
 
+# Doc artifact-trunk: one lane, the same steps on every event, nothing published.
+doc_n, doc_e = column(
+    480,
+    [
+        ("github", "Événement", "choisi par le projet"),
+        PRECOMMIT,
+        ("docker", "Moteur CATIE", "pandoc et xelatex"),
+        ("package", "Artefact du run", "upload-artifact"),
+        ("done", "PDF gardés", "rien n'est publié"),
+    ],
+    [None, "lint OK", "PDF compilés", "upload OK"],
+)
+doc_h = T[4] + 130 - 20
+specs.append(
+    {
+        "slug": "pipeline-doc-artifact-trunk",
+        "ref": "REF-021",
+        "title": "Pipeline doc-artifact-trunk",
+        "h1": 'Pipeline <span style="white-space:nowrap">doc-artifact-trunk</span>',
+        "H": doc_h + 50,
+        "sub": "Pour un dépôt dont les documents Markdown sortent en PDF. Chaque événement lance les hooks pre-commit, compile les documents avec le moteur CATIE, puis garde les PDF comme artefact du run.",
+        "pour": "dépôt de documents Markdown compilés en PDF",
+        "declenche": "les événements du <code>pipeline.yml</code> du projet (pull request, push sur main)",
+        "workflows": [
+            ("precommit", "ci-pre-commit", "ci"),
+            ("package", "delivery-doc", "documents"),
+        ],
+        "lanes": lane(
+            "gb",
+            30,
+            20,
+            900,
+            doc_h,
+            "Pull request, push sur main ou lancement manuel",
+            "Compiler les documents et garder les PDF, rien n'est publié. Un nouveau commit annule le run d'une pull request ; ailleurs, aucun run n'est sauté.",
+        ),
+        "edges": doc_e,
+        "nodes": doc_n,
+    }
+)
+
 
 def main() -> None:
     wanted = set(sys.argv[1:])

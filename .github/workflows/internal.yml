@@ -27,7 +27,9 @@ name: internal
 # - doc: doc/build in the document engine image: a document with a Mermaid
 #   diagram is accepted (PDF and diagram cache present); three documents are
 #   refused with the real engine, each with its own message: an unknown LaTeX
-#   command, a Mermaid diagram that cannot be drawn, an image that is absent
+#   command, a Mermaid diagram that cannot be drawn, an image that is absent;
+#   then pipeline-doc-artifact-trunk on the documents of docs/, which makes
+#   sure that they compile
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -749,6 +751,19 @@ jobs:
           expect_refusal "absent image" '![x](img/absent.png)' "Image not found: img/absent.png"
           exit "$failed"
 
+  # doc-pipeline calls the pipeline as a project does, on the documents of this
+  # repository: pre-commit, then the PDF of docs/ compiled and kept as an
+  # artifact of the run.
+
+  doc-pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'doc-pipeline')
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pipeline-doc-artifact-trunk.yml
+    with:
+      source-directory: docs
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -787,6 +802,7 @@ jobs:
       - docker-delivery
       - docker-delivery-check
       - doc-build
+      - doc-pipeline
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5
