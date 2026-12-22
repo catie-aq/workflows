@@ -24,6 +24,8 @@ Documentation rules (see docs/MO-001_modifier-le-monorepo.md):
 - docs/img/ only holds <name>.png diagrams, each with its <name>.html source
   and used by a document; the documentation of a pipeline embeds
   img/<pipeline>.png (diagrams: .claude/skills/schemas-pipelines);
+- docs/img/overview.html, the diagram of the whole catalogue, shows the same
+  pipelines, workflows, actions and calls as the code;
 - the Entrées, Secrets and Sorties tables of a workflow documentation, and the
   Entrées and Sorties tables of an action README, match the code (names, and
   the Type, Requis and Défaut columns when present);
@@ -34,6 +36,8 @@ Usage: uv run scripts/lint_structure.py [repository root]
 
 from __future__ import annotations
 
+import html
+import json
 import re
 import sys
 from pathlib import Path
@@ -82,6 +86,7 @@ WORKFLOW_SECTIONS = {"inputs": "Entrées", "secrets": "Secrets", "outputs": "Sor
 ACTION_SECTIONS = {"inputs": "Entrées", "outputs": "Sorties"}
 MD_LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 IMG_DIR = "img"
+OVERVIEW_LINKS = "catalogue-links"  # <meta> of overview.html that holds read_links()
 
 
 def doc_of(root: Path, stem: str) -> list[Path]:
@@ -349,6 +354,45 @@ def check_images(root: Path, docs: list[Path], shared: set[str]) -> list[str]:
     return errors
 
 
+def read_links(root: Path) -> dict[str, list[str]]:
+    """What each shared workflow calls: workflows for a pipeline, actions otherwise."""
+    links: dict[str, list[str]] = {}
+    for path in sorted((root / ".github" / "workflows").glob("*.y*ml")):
+        if is_internal(path.name):
+            continue
+        called: set[str] = set()
+        for job in (yaml.safe_load(path.read_text()).get("jobs") or {}).values():
+            for item in (job, *(job.get("steps") or [])):
+                uses = str(item.get("uses", ""))
+                if uses.startswith("./.github/workflows/"):
+                    called.add(Path(uses).stem)
+                elif uses.startswith("catie-aq/workflows/"):
+                    called.add(uses.removeprefix("catie-aq/workflows/").split("@")[0])
+        links[path.stem] = sorted(called)
+    return links
+
+
+def check_overview(root: Path) -> list[str]:
+    """Check that the diagram of the catalogue shows the calls of the code."""
+    path = root / "docs" / IMG_DIR / "overview.html"
+    if not path.is_file():
+        return []
+    meta = re.search(
+        rf'<meta name="{OVERVIEW_LINKS}" content="([^"]*)">', path.read_text()
+    )
+    shown = json.loads(html.unescape(meta.group(1))) if meta else {}
+    actual = read_links(root)
+    stale = sorted(
+        name for name in {*shown, *actual} if shown.get(name) != actual.get(name)
+    )
+    if not stale:
+        return []
+    return [
+        f"{path.relative_to(root)}: out of date for {', '.join(stale)}; run"
+        " uv run .claude/skills/schemas-pipelines/overview.py"
+    ]
+
+
 def check_docs(root: Path) -> list[str]:
     """Check the docs/ folder, the README index and relative links."""
     errors: list[str] = []
@@ -395,6 +439,7 @@ def check_docs(root: Path) -> list[str]:
         if slug.startswith(PREFIXES) and slug not in shared:
             errors.append(f"{rel}: documents {slug}.yml, which does not exist")
     errors.extend(check_images(root, docs, shared))
+    errors.extend(check_overview(root))
     pages = [readme, root / "CONTRIBUTING.md", *docs]
     pages += [
         p for p in sorted(root.glob("*/*/README.md")) if not p.parts[-3].startswith(".")

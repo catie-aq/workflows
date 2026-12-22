@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.12
+revision: 0.13
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -28,6 +28,7 @@ date: Décembre 2026
 | 0.10 | 17/12/2026 | Jobs de internal.yml qui appellent une action en chemin local : version de la branche testée | Sébastien Delpeuch |
 | 0.11 | 17/12/2026 | Tests de doc/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.12 | 22/12/2026 | Tests de ros/ dans la série de vérifications locales | Sébastien Delpeuch |
+| 0.13 | 22/12/2026 | Schéma d'ensemble du catalogue à régénérer | Sébastien Delpeuch |
 
 ## Objet
 
@@ -75,6 +76,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 5. Documenter, dans le même commit que le code :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
    - schéma d'un pipeline : `docs/img/<pipeline>.png` et sa source `docs/img/<pipeline>.html`, générés par le skill `.claude/skills/schemas-pipelines` (`uv run .claude/skills/schemas-pipelines/generate.py <pipeline>`, après avoir ajouté ou modifié la spec du pipeline dans `generate.py`), intégrés en tête de « Fonctionnement » de la fiche ;
+   - schéma d'ensemble du catalogue : `docs/img/overview.png` et sa source, à régénérer (`uv run .claude/skills/schemas-pipelines/overview.py`) quand un pipeline ou un workflow est ajouté ou retiré, ou quand ce qu'il appelle change ; un nouveau pipeline ou workflow s'ajoute d'abord aux listes en tête du script ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
    - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, révision et statut dans l'index ;

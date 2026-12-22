@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.18
+revision: 0.19
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -34,12 +34,19 @@ date: Décembre 2026
 | 0.16 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk`, workflow `delivery-doc`, essai `doc-pipeline` | Sébastien Delpeuch |
 | 0.17 | 22/12/2026 | Actions `ros/setup`, `ros/lint`, `ros/build` et `ros/test`, section ros de internal.yml, tests de `ros/` | Sébastien Delpeuch |
 | 0.18 | 22/12/2026 | Pipeline `pipeline-ros-ci`, workflow `ros-ci`, secret `CI_ROS_RO`, essais de la section ros | Sébastien Delpeuch |
+| 0.19 | 22/12/2026 | Schéma d'ensemble du catalogue | Sébastien Delpeuch |
 
 ## Objet
 
 Ce catalogue est la source de vérité de l'état du dépôt : chaque pipeline, workflow et action, avec son rôle, son statut et ses appelants. Les autres documents y renvoient au lieu de le recopier. Le détail de chaque élément (entrées, secrets, sorties, fonctionnement) est dans sa fiche : un document REF de `docs/` pour un pipeline ou un workflow (lien sur le nom dans les tableaux ci-dessous), `<domaine>/<action>/README.md` pour une action.
 
 Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans REF-002.
+
+## Vue d'ensemble
+
+Pour chaque pipeline, les workflows qu'il enchaîne, rangés par phase, et les actions qu'ils appellent. Le nom du pipeline est donné sans son préfixe `pipeline-`. L'image est générée à partir des `.yml`, et le lint échoue si elle ne suit plus le code.
+
+![Vue d'ensemble des pipelines, workflows et actions](img/overview.png)
 
 ## Statuts
 
