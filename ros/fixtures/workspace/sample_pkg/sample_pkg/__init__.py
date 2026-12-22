@@ -1,1 +1,1 @@
-"""Sample package of the ros_workflows self-test."""
+"""Sample package of the monorepo self-test."""

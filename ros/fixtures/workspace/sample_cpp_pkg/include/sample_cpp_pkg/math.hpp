@@ -7,7 +7,7 @@ namespace sample_cpp_pkg
 // Return value limited to [low, high]; low must not be greater than high.
 int clamp(int value, int low, int high);
 
-// Sum of the first n integers, computed in a loop (exercised by the sanitizer job).
+// Sum of the first n integers, computed in a loop.
 long sum_to(int n);
 
 }  // namespace sample_cpp_pkg

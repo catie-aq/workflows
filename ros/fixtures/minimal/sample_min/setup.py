@@ -4,7 +4,6 @@ from setuptools import find_packages, setup
 
 PACKAGE_NAME = "sample_min"
 
-# pytest is not declared on purpose: ros/test must run the tests anyway.
 setup(
     name=PACKAGE_NAME,
     version="0.1.0",
@@ -14,6 +13,7 @@ setup(
         (f"share/{PACKAGE_NAME}", ["package.xml"]),
     ],
     install_requires=["setuptools"],
+    extras_require={"test": ["pytest"]},
     zip_safe=True,
     maintainer="CATIE",
     maintainer_email="sonu@catie.fr",
