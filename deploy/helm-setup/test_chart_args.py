@@ -497,7 +497,7 @@ def template_env(**extra):
         "RELEASE": "r",
         "NAMESPACE": "n",
         "CHART": "helm",
-        "KUBE_VERSION": "1.29.15",
+        "KUBE_VERSION": "1.35.12",
         **extra,
     }
 
@@ -513,7 +513,7 @@ def test_template_never_prints_the_rendered_chart(sandbox):
     argv = helm_args(sandbox)
     assert argv[:3] == ["template", "r", "helm"]
     assert ("--namespace", "n") in options(argv)
-    assert ("--kube-version", "1.29.15") in options(argv)
+    assert ("--kube-version", "1.35.12") in options(argv)
     assert "--include-crds" in argv
 
 
