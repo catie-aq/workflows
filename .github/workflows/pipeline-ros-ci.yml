@@ -36,6 +36,9 @@ on:
         description: Read-only token for the private repositories of the .repos file
         required: false
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     # A new commit on a pull request cancels the previous run. The group carries

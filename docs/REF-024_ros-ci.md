@@ -56,7 +56,7 @@ Trois jobs, permission `contents: read`. Les jobs `lint` et `build-test` tournen
 3. Job `build-test`, après `lint` (60 minutes) :
    - même extraction dans `repo` ; le workspace `ws` et le dossier `.ccache` sont créés à côté, à la racine du dossier de travail ;
    - [`ros/setup`](../ros/setup/README.md) : copie de `repo/<working-directory>` dans `ws/src/project`, import de `repo/<repos-file>` avec `CI_ROS_RO`, puis rosdep ;
-   - [`ros/build`](../ros/build/README.md), avec un cache ccache par distribution et par dossier ;
+   - [`ros/build`](../ros/build/README.md), avec un cache ccache dont la clé contient la distribution et le dossier, restauré par préfixe ;
    - [`ros/test`](../ros/test/README.md), qui garde les rapports dans l'artefact `ros-test-reports-<distribution>-<dossier>` ;
    - si une étape échoue, `ws/log` est gardé dans l'artefact `ros-logs-<distribution>-<dossier>` (`actions/upload-artifact@v4`, 7 jours).
 
@@ -88,4 +88,5 @@ Messages d'erreur du workflow (les autres sont ceux des actions, décrits dans l
 - Les messages des actions citent les chemins avec leur préfixe `repo/`. Un `working-directory` absent échoue dans `lint` avec `LINT_PATH repo/... is not a directory: run ros/setup first`, alors que la cause est l'entrée.
 - L'échec de `pre-commit` n'arrête pas `lint` ni `build-test`, mais fait échouer le run.
 - Les noms tirés de `working-directory` peuvent se confondre : `a/b` et `a-b` donnent le même, comme `.` et un dossier nommé `root`. Deux appels d'un même run remplaceraient alors les rapports l'un de l'autre.
-- La distribution et le dossier séparent les caches ccache, pas l'image : deux images d'une même distribution partagent leur cache.
+- La clé du cache ccache contient la distribution et le dossier, pas l'image : deux images d'une même distribution partagent leur cache.
+- La restauration du cache compare un préfixe de la clé : le dossier `a` peut restaurer un cache enregistré pour `a-b`. ccache vérifie le contenu de ce qu'il réutilise, la compilation reste donc juste.
