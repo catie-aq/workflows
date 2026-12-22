@@ -36,7 +36,7 @@ Aucune.
 
 ## Fonctionnement
 
-1. `test.sh` lance `colcon test` avec la couverture Python, puis gcovr sur les paquets CMake, écrit le résumé et les annotations des tests en échec (`report.py`), et rassemble les fichiers dans `ws/test-reports`.
+1. `test.sh` lance `colcon test` avec pytest et la couverture Python, puis gcovr sur les paquets CMake, écrit le résumé et les annotations des tests en échec (`report.py`), et rassemble les fichiers dans `ws/test-reports`.
 2. `actions/upload-artifact@v4` envoie `ws/test-reports`, même après un échec, en remplaçant un artefact du même nom. GitHub le supprime après 7 jours.
 
 La couverture est affichée, sans seuil.
@@ -61,6 +61,7 @@ Messages d'erreur (annotation `::error title=ros-test::`, sauf les tests en éch
 
 ## Points d'attention
 
-- Un paquet Python ne passe par pytest que si son `setup.py` déclare `extras_require={"test": ["pytest"]}` (ou `tests_require`) ; sinon colcon lance unittest, qui ne trouve pas les tests écrits pour pytest et sort en erreur. Constaté le 22/12/2026 sur `ros:jazzy-ros-base`.
+- Les paquets Python sont toujours testés avec pytest, qui lance aussi les tests écrits pour unittest. Sans cela, colcon lance unittest sur un paquet dont le `setup.py` ne déclare pas pytest, et aucun test pytest ne tourne : le run est vert sur Humble, en erreur sur Jazzy (constaté le 22/12/2026).
+- Un paquet Python sans test ne fait pas échouer l'action. Il n'apparaît pas dans le tableau des tests, seulement dans celui de la couverture, à 0 %.
 - Un échec de gcovr sur un paquet donne un avertissement, sans faire échouer l'action.
 - Deux jobs d'un même run ne doivent pas donner le même `artifact-name` : le second remplacerait le premier.

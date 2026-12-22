@@ -94,6 +94,9 @@ def test_coverage_is_always_on_and_nothing_else_is_passed(sandbox: dict) -> None
     assert result.returncode == 0, result.stderr
     args = sandbox["args"].read_text().splitlines()
     assert "--pytest-with-coverage" in args
+    # Without it, colcon runs unittest on a package that does not declare pytest:
+    # its pytest tests are never run (green on Humble, exit code 5 on Jazzy).
+    assert args[args.index("--python-testing") + 1] == "pytest"
     assert "--pytest-args" not in args
     assert "--retest-until-pass" not in args
     assert "--packages-select" not in args

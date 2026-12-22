@@ -39,7 +39,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.11 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.12 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.13 | En vigueur |
 | [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.19 | En vigueur |
 | [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.13 | En vigueur |

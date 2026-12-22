@@ -38,7 +38,10 @@ cd "${workspace}"
 source_setup "$(ros_setup_file "${distro}")"
 source_setup install/setup.bash
 
-args=(test --event-handlers console_cohesion+ summary+ status- desktop_notification- --pytest-with-coverage)
+# pytest is forced: colcon runs unittest on a Python package whose setup.py does not
+# declare pytest, and unittest does not see pytest tests. It then succeeds without
+# running any (Python 3.11 and older) or exits with 5 (3.12 and newer).
+args=(test --python-testing pytest --event-handlers console_cohesion+ summary+ status- desktop_notification- --pytest-with-coverage)
 echo "+ colcon ${args[*]}"
 set +e
 colcon "${args[@]}"
