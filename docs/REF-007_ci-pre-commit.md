@@ -3,7 +3,7 @@ titre: CI pre-commit
 projet_id: REF-007
 projet_name: CI pre-commit
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 | 0.4 | 17/12/2026 | Pipelines appelants à jour | Sébastien Delpeuch |
+| 0.5 | 22/12/2026 | Version de l'image suivie par Renovate | Sébastien Delpeuch |
 
 ## Objet
 
@@ -61,4 +62,4 @@ Job `pre-commit` (runner `sonu-github-arc`, conteneur `ghcr.io/catie-aq/pre-comm
 # Points d'attention
 
 - La version de l'image est fixée à `3.14.1` pour qu'une mauvaise image publiée sous `latest` ne casse pas la CI de tous les projets à la fois.
-- Une nouvelle version se pose à la main dans les workflows, tant que Renovate ne suit pas ce dépôt.
+- Une nouvelle version est proposée par Renovate dans sa pull request mensuelle, à fusionner à la main (MO-001).
