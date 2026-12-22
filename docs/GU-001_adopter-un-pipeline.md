@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.9
+revision: 0.10
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -25,6 +25,7 @@ date: Décembre 2026
 | 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
 | 0.8 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk` : publier une image sans la déployer, test de démarrage, dépannage | Sébastien Delpeuch |
 | 0.9 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : compiler des documents en PDF, dépannage | Sébastien Delpeuch |
+| 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 
 ## Objet
 
@@ -534,7 +535,7 @@ jobs:
 
 Le pipeline n'a besoin d'aucun secret. Sans `source-directory`, le dossier est `src`.
 
-Pour récupérer les PDF, ouvrir le run dans l'onglet Actions, puis la section « Artifacts » en bas de la page : l'artefact s'appelle `documents-<dossier>-<commit>`. Il disparaît après la durée de conservation réglée dans le dépôt. Sur une pull request, le commit du nom est celui de la fusion d'essai que GitHub construit.
+Pour récupérer les PDF, ouvrir le run dans l'onglet Actions, puis la section « Artifacts » en bas de la page : l'artefact s'appelle `documents-<dossier>-<commit>`. Il disparaît après 7 jours. Sur une pull request, le commit du nom est celui de la fusion d'essai que GitHub construit.
 
 Le moteur de la CI est celui de l'image du pipeline. Sur un poste, `./compile.sh` utilise le dernier moteur : un document peut donc compiler d'un côté et pas de l'autre.
 

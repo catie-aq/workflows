@@ -3,7 +3,7 @@ titre: Pipeline doc-artifact-trunk
 projet_id: REF-021
 projet_name: Pipeline doc-artifact-trunk
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 21/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 
 ## Objet
 
@@ -93,7 +94,7 @@ Concurrence :
 
 # Points d'attention
 
-- Les PDF se téléchargent depuis la page du run, dans la section « Artifacts ». Ils disparaissent après la durée de conservation réglée dans le dépôt.
+- Les PDF se téléchargent depuis la page du run, dans la section « Artifacts ». Ils disparaissent après 7 jours.
 - Sur une pull request, le `sha` du nom de l'artefact est celui du commit de fusion d'essai que GitHub construit, pas celui du dernier commit de la branche.
 - Seuls les `.md` placés directement dans `source-directory` sont compilés, pas ceux de ses sous-dossiers.
 - Le nom d'artefact remplace chaque `/` du dossier par `-` : deux appels dans un même run sur `a/b` et `a-b` donnent le même nom, et le second remplace les PDF du premier.

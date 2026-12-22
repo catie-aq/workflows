@@ -37,7 +37,7 @@ Aucune.
 ## Fonctionnement
 
 1. `test.sh` lance `colcon test` avec la couverture Python, puis gcovr sur les paquets CMake, écrit le résumé et les annotations des tests en échec (`report.py`), et rassemble les fichiers dans `ws/test-reports`.
-2. `actions/upload-artifact@v4` envoie `ws/test-reports`, même après un échec, en remplaçant un artefact du même nom.
+2. `actions/upload-artifact@v4` envoie `ws/test-reports`, même après un échec, en remplaçant un artefact du même nom. GitHub le supprime après 7 jours.
 
 La couverture est affichée, sans seuil.
 
