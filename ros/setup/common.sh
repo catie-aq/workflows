@@ -73,17 +73,20 @@ apt_configure() {
   local conf=/etc/apt/apt.conf.d/80-ros-ci
   if [ -d /etc/apt/apt.conf.d ] && [ ! -f "${conf}" ]; then
     printf 'Acquire::Retries "3";\nAcquire::http::Timeout "60";\nAcquire::https::Timeout "60";\n' |
-      as_root tee "${conf}" >/dev/null
+      as_root tee "${conf}" >/dev/null || return 1
   fi
 }
 
 apt_update_once() {
   if [ ! -f "$(apt_marker)" ]; then
-    apt_configure
-    as_root apt-get update -qq
-    touch "$(apt_marker)"
+    apt_configure || return 1
+    as_root apt-get update -qq || return 1
+    touch "$(apt_marker)" || return 1
   fi
 }
+
+# Functions here are called on the left of `||` (and in `if`), where bash
+# ignores `set -e`: every intermediate command ends in `|| return 1`.
 
 # Install missing apt packages, updating the index once per job.
 apt_install() {
@@ -95,7 +98,7 @@ apt_install() {
   if [ "${#missing[@]}" -eq 0 ]; then
     return 0
   fi
-  apt_update_once
+  apt_update_once || return 1
   as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
 }
 
@@ -118,7 +121,7 @@ rosdep_update() {
 package_paths() {
   local base="$1"
   local listed
-  listed="$(colcon list --base-paths "${base}" --paths-only)"
+  listed="$(colcon list --base-paths "${base}" --paths-only)" || return 1
   PACKAGE_PATHS=()
   if [ -n "${listed}" ]; then
     mapfile -t PACKAGE_PATHS <<<"${listed}"
@@ -134,8 +137,8 @@ package_paths() {
 tree_packages() {
   local base="$1"
   local ignored_list dir ignored skip
-  ignored_list="$(mktemp)"
-  find "${base}" \( -name COLCON_IGNORE -o -name AMENT_IGNORE \) -printf '%h\n' >"${ignored_list}"
+  ignored_list="$(mktemp)" || return 1
+  find "${base}" \( -name COLCON_IGNORE -o -name AMENT_IGNORE \) -printf '%h\n' >"${ignored_list}" || return 1
   TREE_PACKAGES=()
   while read -r dir; do
     skip=false

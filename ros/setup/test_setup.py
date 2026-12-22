@@ -277,3 +277,13 @@ def test_malformed_repos_file_is_annotated(sandbox: dict, content: str) -> None:
     )
     assert "Traceback" not in result.stderr
     assert calls(sandbox, "vcs") == []
+
+
+def test_failed_apt_update_is_annotated_and_not_remembered(sandbox: dict) -> None:
+    apt = sandbox["root"] / "bin" / "apt-get"
+    apt.write_text('#!/usr/bin/env bash\n[ "$1" = update ] && exit 1\nexit 0\n')
+    result = run(sandbox)
+    assert result.returncode == 1
+    assert "::error title=ros-setup::apt-get update failed" in result.stdout
+    assert not (sandbox["root"] / ".ros-ci-apt-updated").exists()
+    assert calls(sandbox, "rosdep", "install") == []
