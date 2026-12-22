@@ -1,0 +1,37 @@
+name: ros-setup
+description: Prepare a colcon workspace for a ROS 2 project, with its sources, the repositories of a .repos file and the system dependencies resolved by rosdep.
+
+# Expects the repository to be checked out and to run in a ROS 2 image (ros:<distribution>-ros-base
+# is enough) as root: the dependencies are installed with apt. Builds the workspace ws in the
+# working directory, which is the repository root. The token reaches vcs import only, as an
+# HTTP header, and never rosdep. Never reads the triggering event.
+
+inputs:
+  source-directory:
+    description: Directory of the ROS packages, relative to the repository root; copied to ws/src/project
+    required: true
+  repos-file:
+    description: Path of a .repos file to import into ws/src with vcs, relative to the repository root; empty for none
+    required: false
+    default: ""
+  distribution:
+    description: ROS distribution; empty for the one of the image (ROS_DISTRO)
+    required: false
+    default: ""
+  token:
+    description: Token to import private https://github.com/ repositories; empty for public ones
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the workspace
+      shell: bash
+      env:
+        SOURCE_DIRECTORY: ${{ inputs.source-directory }}
+        REPOS_FILE: ${{ inputs.repos-file }}
+        DISTRIBUTION: ${{ inputs.distribution }}
+        GIT_TOKEN: ${{ inputs.token }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/setup.sh"

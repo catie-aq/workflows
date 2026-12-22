@@ -46,7 +46,7 @@ def inline(html: str) -> str:
     return html
 
 
-def render(html_path: Path, png_path: Path, height: int) -> None:
+def render(html_path: Path, png_path: Path, width: int, height: int) -> None:
     """Screenshot the page with a headless Chrome, transparent background."""
     chrome = os.environ.get("CHROME") or next(
         (
@@ -66,7 +66,7 @@ def render(html_path: Path, png_path: Path, height: int) -> None:
             "--hide-scrollbars",
             "--default-background-color=00000000",
             "--force-device-scale-factor=2",
-            f"--window-size=962,{height + 240}",  # header 214 + gap 24 + borders
+            f"--window-size={width},{height}",
             f"--screenshot={png_path}",
             html_path.as_uri(),
         ],
@@ -597,6 +597,63 @@ specs.append(
 )
 
 
+# ROS ci: one lane, two chains side by side. pre-commit does not gate the build.
+P, B = 240, 640
+ros_nodes = node(480, T[0], "github", "Événement", "choisi par le projet") + node(
+    P, T[1], *PRECOMMIT
+)
+ros_nodes += "".join(
+    node(B, T[i], *s)
+    for i, s in enumerate(
+        [
+            ("ros", "Lint ROS 2", "package.xml, CMake"),
+            ("ros", "rosdep", ".repos et système"),
+            ("ros", "colcon build", "ccache, couverture"),
+            ("ros", "colcon test", "tests et couverture"),
+        ],
+        start=1,
+    )
+)
+ros_nodes += node(480, T[5], "done", "Vérifié", "rien n'est publié")
+ros_edges = elbow(480, T[0], P, T[1], T[0] + 120) + elbow(
+    480, T[0], B, T[1], T[0] + 120
+)
+ros_edges += "".join(
+    down(B, T[i], T[i + 1], text)
+    for i, text in ((1, "lint OK"), (2, "workspace prêt"), (3, "build OK"))
+)
+ros_edges += (
+    f'      <path class="e" d="M{P} {T[1] + 106} V{T[5] + 30} H{480 - 40}" marker-end="url(#ar)"/>\n'
+    + label(P + 10, (T[1] + T[5]) // 2 + 60, "hooks OK")
+    + f'      <path class="e" d="M{B} {T[4] + 106} V{T[5] + 30} H{480 + 40}" marker-end="url(#ar)"/>\n'
+    + label(B + 10, T[4] + 126, "tests OK")
+)
+ros_h = T[5] + 130 - 20
+specs.append(
+    {
+        "slug": "pipeline-ros-ci",
+        "ref": "REF-023",
+        "title": "Pipeline ROS ci",
+        "H": ros_h + 50,
+        "sub": "Pour un projet ROS 2, sans livraison. Chaque événement lance les hooks pre-commit et le lint des paquets, puis compile et teste le workspace avec ses dépendances.",
+        "pour": "projet ROS 2 (une distribution), sans livraison",
+        "declenche": "les événements du <code>pipeline.yml</code> du projet (pull request, push sur main)",
+        "workflows": [("ros", "ros-ci", "ci")],
+        "lanes": lane(
+            "gb",
+            30,
+            20,
+            900,
+            ros_h,
+            "Pull request, ou tout autre événement choisi par le projet",
+            "Vérifier que les paquets se construisent et passent leurs tests. Un nouveau commit annule le run d'une pull request ; ailleurs, aucun run n'est sauté.",
+        ),
+        "edges": ros_edges,
+        "nodes": ros_nodes,
+    }
+)
+
+
 def main() -> None:
     wanted = set(sys.argv[1:])
     unknown = wanted - {s["slug"] for s in specs}
@@ -608,7 +665,8 @@ def main() -> None:
             continue
         html_path = OUT / f"{spec['slug']}.html"
         html_path.write_text(inline(build(spec)))
-        render(html_path, OUT / f"{spec['slug']}.png", spec["H"])
+        # 240: header 214 + gap 24 + borders
+        render(html_path, OUT / f"{spec['slug']}.png", 962, spec["H"] + 240)
         print(f"docs/img/{spec['slug']}.png")
 
 

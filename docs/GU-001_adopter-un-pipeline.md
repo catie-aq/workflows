@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.9
+revision: 0.12
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -25,12 +25,15 @@ date: Décembre 2026
 | 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
 | 0.8 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk` : publier une image sans la déployer, test de démarrage, dépannage | Sébastien Delpeuch |
 | 0.9 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : compiler des documents en PDF, dépannage | Sébastien Delpeuch |
+| 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
+| 0.11 | 22/12/2026 | Pipeline `pipeline-ros-ci` : projets ROS 2, dépannage | Sébastien Delpeuch |
+| 0.12 | 22/12/2026 | ROS : pytest toujours utilisé, paquet sans test accepté | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Pilote : les pipelines sont en cours d'essai, et REF-001 donne le statut de chacun. Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 
@@ -46,9 +49,10 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
 | une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
 | un dépôt de documents Markdown à compiler en PDF | `pipeline-doc-artifact-trunk` (REF-021) |
+| un projet ROS 2, sans livraison | `pipeline-ros-ci` (REF-023) |
 | autre chose (doc sans PDF, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
-Les shields et cartes Zephyr, ROS, les paquets publiés sur un index et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
+Les shields et cartes Zephyr, ROS 1, les paquets ROS versionnés, les paquets publiés sur un index et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
 
 # Poser le fichier du projet
 
@@ -148,6 +152,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
 | `pipeline-doc-artifact-trunk` | des fichiers `.md` placés directement dans un dossier (`src` par défaut, entrée `source-directory` sinon), chacun avec le frontmatter du modèle de documents CATIE ; le `.pre-commit-config.yaml` commun à tous les pipelines |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
+| `pipeline-ros-ci` | des paquets ROS 2 avec leur `package.xml` ; le `.pre-commit-config.yaml` commun à tous les pipelines ; pour des dépendances dans des dépôts privés, un fichier `.repos` et l'accès au secret d'organisation `CI_ROS_RO` |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 
 Configuration pre-commit de départ pour un dépôt qui ne contient qu'un chart, à poser dans `.pre-commit-config.yaml` :
@@ -534,15 +539,57 @@ jobs:
 
 Le pipeline n'a besoin d'aucun secret. Sans `source-directory`, le dossier est `src`.
 
-Pour récupérer les PDF, ouvrir le run dans l'onglet Actions, puis la section « Artifacts » en bas de la page : l'artefact s'appelle `documents-<dossier>-<commit>`. Il disparaît après la durée de conservation réglée dans le dépôt. Sur une pull request, le commit du nom est celui de la fusion d'essai que GitHub construit.
+Pour récupérer les PDF, ouvrir le run dans l'onglet Actions, puis la section « Artifacts » en bas de la page : l'artefact s'appelle `documents-<dossier>-<commit>`. Il disparaît après 7 jours. Sur une pull request, le commit du nom est celui de la fusion d'essai que GitHub construit.
 
 Le moteur de la CI est celui de l'image du pipeline. Sur un poste, `./compile.sh` utilise le dernier moteur : un document peut donc compiler d'un côté et pas de l'autre.
+
+# Projets ROS 2
+
+`pipeline-ros-ci` lance, à chaque pull request et à chaque push, les hooks pre-commit, le lint des `package.xml` et des `CMakeLists.txt`, puis installe les dépendances avec rosdep, compile le workspace et lance les tests avec leur couverture. Rien n'est publié.
+
+Fichier `.github/workflows/pipeline.yml` :
+
+```yaml
+name: pipeline
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    uses: catie-aq/workflows/.github/workflows/pipeline-ros-ci.yml@main
+    with:
+      repos-file: deps.repos
+    secrets: inherit
+```
+
+Par défaut, la distribution est `jazzy` et tous les paquets du dépôt sont pris. Les entrées `distribution` et `working-directory` changent cela (REF-023).
+
+Les paquets ROS qui viennent d'un autre dépôt se déclarent dans un fichier `.repos`, ici `deps.repos` à la racine :
+
+```yaml
+repositories:
+  mes_messages:
+    type: git
+    url: https://github.com/catie-aq/mes_messages.git
+    version: main
+```
+
+Il ne liste que les dépendances, jamais le projet lui-même. `version` est une branche ou un tag. Les dépendances système, elles, restent déclarées dans les `package.xml`, et rosdep les installe. Sans dépendance dans un autre dépôt, retirer le bloc `with:`.
+
+Un dépôt privé demande le secret d'organisation `CI_ROS_RO`, en lecture seule. Le projet ne le déclare pas : `secrets: inherit` le transmet, à condition qu'un administrateur de l'organisation l'ait partagé avec le dépôt.
+
+Il faut aussi un `.pre-commit-config.yaml` à la racine ; la configuration de départ de « Prérequis » convient, sans la ligne `exclude`.
+
+Après le run, le résumé donne les tests et la couverture par paquet. Les rapports sont dans l'artefact `ros-test-reports-<distribution>-<dossier>` et, après un échec du job `build-test`, les logs colcon dans `ros-logs-<distribution>-<dossier>`, pendant 7 jours. Les paquets Python sont toujours testés avec pytest ; un paquet sans test ne fait pas échouer le run.
 
 # Quand ça échoue
 
 | Job en échec | Où regarder | Cause fréquente |
 | ---------------------------------- | ---------------------------------- | -------------------------------------------- |
-| `ci / lint` ou `ci / pre-commit` | diff affiché par pre-commit | fichier non formaté, fin de ligne, hook mis à jour ; lancer `pre-commit run --all-files` en local |
+| `ci / lint` (hors ROS) ou `ci / pre-commit` | diff affiché par pre-commit | fichier non formaté, fin de ligne, hook mis à jour ; lancer `pre-commit run --all-files` en local |
 | `ci / test` | sortie de pytest | test rouge, pytest absent des dépendances de développement, `tool` ne correspond pas au lockfile |
 | `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » |
 | `chart / render` | message de Helm dans le log du job | chart cassé, `values-file` ou dossier du chart absent, `chart-repository` ou `chart-version` incorrect |
@@ -559,6 +606,16 @@ Le moteur de la CI est celui de l'image du pipeline. Sur un poste, `./compile.sh
 | `delivery / documents`, « A Mermaid diagram could not be drawn » | journal du moteur | schéma Mermaid invalide : le PDF aurait montré le code du schéma à la place |
 | `delivery / documents`, « Image not found: … » | chemin cité dans le message | image absente ou chemin faux, relatif au dossier du document |
 | `delivery / documents`, « No .md file directly in … » ou « No directory … » | message du job | `source-directory` faux, ou documents rangés dans un sous-dossier |
+| `ci / lint`, pipeline ROS, « must be a relative path inside the repository » | message du job | `working-directory` ou `repos-file` écrit en chemin absolu ou avec `..` |
+| `ci / lint`, pipeline ROS, « reported errors » | sortie de `ament_xmllint` ou `ament_lint_cmake` | `package.xml` mal formé ou hors schéma, style d'un `CMakeLists.txt` |
+| `ci / lint`, « LINT_PATH … is not a directory » | chemin cité dans le message | `working-directory` faux |
+| `ci / lint`, « setup.bash is missing: run in a ros:… image » | entrées `image` et `distribution` | l'image n'est pas de la distribution demandée |
+| `ci / build-test`, « REPOS_FILE … does not exist » | chemin cité, précédé de `repo/` | `repos-file` faux ou fichier absent du dépôt |
+| `ci / build-test`, « vcs import » | sortie de vcs | dépendance privée sans `CI_ROS_RO` partagé avec le dépôt ou sans `secrets: inherit`, adresse ou `version` fausse |
+| `ci / build-test`, « No ROS package in » | message du job | aucun `package.xml` sous `working-directory` |
+| `ci / build-test`, « rosdep install failed » | sortie de rosdep | dépendance sans clé rosdep, paquet d'un autre dépôt absent du fichier `.repos` |
+| `ci / build-test`, « colcon build failed » | sortie de colcon, artefact `ros-logs-…` | erreur de compilation |
+| `ci / build-test`, « colcon test-result reports failed tests » ou « colcon test exited with » | annotations des tests, résumé du run, artefacts | test en échec, ou erreur de pytest avant les tests (import, configuration) |
 | `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |
 
 En cas d'échec du déploiement, le workflow relève l'état de la release (pods non prêts, événements, logs si le projet est privé) puis revient tout seul à la dernière révision réussie. Le service reste sur l'ancienne version.

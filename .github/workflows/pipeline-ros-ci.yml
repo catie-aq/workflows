@@ -1,0 +1,57 @@
+name: pipeline-ros-ci
+
+# Pipeline ci, theme ros: the ROS 2 CI workflow, lint included.
+# A pipeline only chains workflows of this repository, called by local path.
+
+on:
+  workflow_call:
+    inputs:
+      distribution:
+        description: ROS 2 distribution, one per run
+        type: string
+        required: false
+        default: jazzy
+      image:
+        description: Container image of the lint and build-test jobs; empty for ros:<distribution>-ros-base
+        type: string
+        required: false
+        default: ""
+      working-directory:
+        description: Directory of the ROS packages, relative to the repository root
+        type: string
+        required: false
+        default: .
+      repos-file:
+        description: Path of a .repos file of dependencies imported with vcs, relative to the repository root; empty for none
+        type: string
+        required: false
+        default: ""
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+    secrets:
+      CI_ROS_RO:
+        description: Read-only token for the private repositories of the .repos file
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # A new commit on a pull request cancels the previous run. The group carries
+    # the directory, so that two calls of a same run do not cancel each other;
+    # outside a pull request, each run has its own group and none is skipped.
+    concurrency:
+      group: ${{ github.workflow }}-ros-${{ inputs.distribution }}-${{ inputs.working-directory }}-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ros-ci.yml
+    with:
+      distribution: ${{ inputs.distribution }}
+      image: ${{ inputs.image }}
+      working-directory: ${{ inputs.working-directory }}
+      repos-file: ${{ inputs.repos-file }}
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+    secrets: inherit
