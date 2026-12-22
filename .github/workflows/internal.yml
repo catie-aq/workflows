@@ -36,7 +36,9 @@ name: internal
 #   coverage are checked, a tree with COLCON_IGNORE is left alone; four cases
 #   are refused with the real tools, each with its own message: a package.xml
 #   without version, a dependency that rosdep cannot find, a failing test, a
-#   directory without package
+#   directory without package; then pipeline-ros-ci twice in the same run, on
+#   that workspace and on a minimal one, whose two report artifacts are
+#   checked; CI_ROS_RO opens a private repository
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -903,6 +905,87 @@ jobs:
           rm -rf "$dir" ws
           exit "$failed"
 
+  # ros-pipeline and ros-pipeline-minimal call the pipeline as a project does,
+  # twice in the same run: neither may cancel the other, and their caches and
+  # artifacts must stay apart. ros-pipeline-check reads the report artifact of
+  # each, which proves that both ran, each on its own directory.
+  ros-pipeline:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'ros-pipeline')
+    uses: ./.github/workflows/pipeline-ros-ci.yml
+    with:
+      working-directory: ros/fixtures/workspace
+      repos-file: ros/fixtures/workspace.repos
+    secrets: inherit
+
+  ros-pipeline-minimal:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'ros-pipeline-minimal')
+    uses: ./.github/workflows/pipeline-ros-ci.yml
+    with:
+      working-directory: ros/fixtures/minimal
+    secrets: inherit
+
+  ros-pipeline-check:
+    needs: [changes, ros-pipeline, ros-pipeline-minimal]
+    if: contains(fromJSON(needs.changes.outputs.run), 'ros-pipeline-check')
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    steps:
+      - name: Download the reports of the workspace
+        uses: actions/download-artifact@v4
+        with:
+          name: ros-test-reports-jazzy-ros-fixtures-workspace
+          path: reports-workspace
+      - name: Download the reports of the minimal workspace
+        uses: actions/download-artifact@v4
+        with:
+          name: ros-test-reports-jazzy-ros-fixtures-minimal
+          path: reports-minimal
+      - name: Check that each run tested its own directory
+        run: |
+          failed=0
+          check() {
+            if ! "$@"; then
+              echo "::error title=ros-pipeline-check::Check failed: $*"
+              failed=1
+            fi
+          }
+          ls -R reports-workspace reports-minimal
+          check test -s reports-workspace/sample_pkg/pytest.xml
+          check test -d reports-workspace/sample_cpp_pkg/test_results
+          check test ! -e reports-workspace/sample_min
+          check test -s reports-minimal/sample_min/pytest.xml
+          check test ! -e reports-minimal/sample_pkg
+          exit "$failed"
+
+  ros-token:
+    name: CI_ROS_RO opens a private repository
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    steps:
+      - name: git ls-remote with the token
+        env:
+          TOKEN: ${{ secrets.CI_ROS_RO }}
+          REPOSITORY: ${{ github.repository }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "::error title=internal::CI_ROS_RO is empty: the organization secret is not shared with $REPOSITORY."
+            exit 1
+          fi
+          if [ "$PRIVATE" != "true" ]; then
+            echo "$REPOSITORY is public: nothing private to open, check skipped."
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" GIT_TERMINAL_PROMPT=0 \
+            git ls-remote --heads "https://github.com/$REPOSITORY" main > /dev/null
+          echo "CI_ROS_RO opens $REPOSITORY."
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -943,6 +1026,10 @@ jobs:
       - doc-build
       - doc-pipeline
       - ros-actions
+      - ros-pipeline
+      - ros-pipeline-minimal
+      - ros-pipeline-check
+      - ros-token
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5

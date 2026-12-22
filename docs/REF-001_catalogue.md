@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.17
+revision: 0.18
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -33,6 +33,7 @@ date: Décembre 2026
 | 0.15 | 17/12/2026 | Action `doc/build` et section doc de internal.yml, tests de `doc/` | Sébastien Delpeuch |
 | 0.16 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk`, workflow `delivery-doc`, essai `doc-pipeline` | Sébastien Delpeuch |
 | 0.17 | 22/12/2026 | Actions `ros/setup`, `ros/lint`, `ros/build` et `ros/test`, section ros de internal.yml, tests de `ros/` | Sébastien Delpeuch |
+| 0.18 | 22/12/2026 | Pipeline `pipeline-ros-ci`, workflow `ros-ci`, secret `CI_ROS_RO`, essais de la section ros | Sébastien Delpeuch |
 
 ## Objet
 
@@ -62,8 +63,9 @@ Le vocabulaire (pipeline, workflow, action, type, thématique) est défini dans 
 | [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) | `artifact-release` | Python | `python-ci`, `version-python`, `delivery-python`, `version-publish` | Pilote | aucun ; essais sur un dépôt séparé |
 | [`pipeline-docker-artifact-trunk`](REF-020_pipeline-docker-artifact-trunk.md) | `artifact-trunk` | aucune | `ci-pre-commit`, `delivery-docker` | Sans appelant connu | `internal.yml` (section docker) |
 | [`pipeline-doc-artifact-trunk`](REF-021_pipeline-doc-artifact-trunk.md) | `artifact-trunk` | aucune | `ci-pre-commit`, `delivery-doc` | Sans appelant connu | `internal.yml` (section doc) |
+| [`pipeline-ros-ci`](REF-023_pipeline-ros-ci.md) | `ci` | ROS | `ros-ci` | Sans appelant connu | `internal.yml` (section ros) |
 
-Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
+Combinaisons prévues, pas encore construites : `pipeline-zephyr-artifact-release`, `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
 # Workflows
 
@@ -71,6 +73,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | -------------------- | ------- | ------- | -------------------- | -------------------- | -------------------- | ------- |
 | [`ci-pre-commit`](REF-007_ci-pre-commit.md) | `ci` | aucune | `sonu-github-arc` | `ghcr.io/catie-aq/pre-commit_docker` | `ci/pre-commit` | Pilote |
 | [`python-ci`](REF-008_python-ci.md) | `ci` | Python | `sonu-github-arc` | `pre-commit_docker` (lint), `python-image` (tests) | `ci/pre-commit`, `python/setup`, `python/test` | Pilote |
+| [`ros-ci`](REF-024_ros-ci.md) | `ci` | ROS | `sonu-github-arc` | `pre-commit_docker` (pre-commit), `ros:<distribution>-ros-base` ou `image` (lint, build-test) | `ci/pre-commit`, `ros/lint`, `ros/setup`, `ros/build`, `ros/test` | Sans appelant connu |
 | [`delivery-python`](REF-015_delivery-python.md) | `delivery` | Python | `sonu-github-arc` | `python-image` | `python/build` | Pilote |
 | [`version-python`](REF-016_version-python.md) | `version` | Python | `sonu-github-arc` | `python:3.12` | `version/prerelease`, `version/tagpr` | Pilote |
 | [`version-publish`](REF-017_version-publish.md) | `version` | Python | `sonu-github-arc` | `python:3.12` | `version/tagpr`, `version/prerelease` | Pilote |
@@ -86,7 +89,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 
 | Action | Rôle | Utilisée par | Statut |
 | -------------------- | ---------------------------------------- | -------------------- | ------- |
-| [`ci/pre-commit`](../ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci` | Pilote |
+| [`ci/pre-commit`](../ci/pre-commit/README.md) | hooks pre-commit sur tout le dépôt | `ci-pre-commit`, `python-ci`, `ros-ci` | Pilote |
 | [`python/setup`](../python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` | Pilote |
 | [`python/test`](../python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` | Pilote |
 | [`python/build`](../python/build/README.md) | construit la wheel et le sdist, vérifie la version si elle est donnée | `delivery-python` | Pilote |
@@ -103,10 +106,10 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 | [`deploy/helm-rollback`](../deploy/helm-rollback/README.md) | revient à la dernière révision réussie après un échec | `deploy-helm` | Pilote |
 | [`zephyr/init`](../zephyr/init/README.md) | `west init -l` et `west update`, jeton passé sans fichier | `zephyr-application-ci`, `zephyr-driver-ci` | Pilote |
 | [`zephyr/manifest`](../zephyr/manifest/README.md) | écrit le `west.yml` de test d'un driver | `zephyr-driver-ci` | Pilote |
-| [`ros/setup`](../ros/setup/README.md) | prépare le workspace colcon : sources, dépôts d'un `.repos`, dépendances avec rosdep | aucun workflow pour l'instant | Pilote |
-| [`ros/lint`](../ros/lint/README.md) | contrôle les `package.xml` et les `CMakeLists.txt` sans compiler | aucun workflow pour l'instant | Pilote |
-| [`ros/build`](../ros/build/README.md) | compile le workspace avec couverture et cache ccache | aucun workflow pour l'instant | Pilote |
-| [`ros/test`](../ros/test/README.md) | lance `colcon test`, résume résultats et couverture, garde les rapports en artefact | aucun workflow pour l'instant | Pilote |
+| [`ros/setup`](../ros/setup/README.md) | prépare le workspace colcon : sources, dépôts d'un `.repos`, dépendances avec rosdep | `ros-ci` | Pilote |
+| [`ros/lint`](../ros/lint/README.md) | contrôle les `package.xml` et les `CMakeLists.txt` sans compiler | `ros-ci` | Pilote |
+| [`ros/build`](../ros/build/README.md) | compile le workspace avec couverture et cache ccache | `ros-ci` | Pilote |
+| [`ros/test`](../ros/test/README.md) | lance `colcon test`, résume résultats et couverture, garde les rapports en artefact | `ros-ci` | Pilote |
 | [`zephyr/build`](../zephyr/build/README.md) | `west build`, clé MCUboot du projet ou de développement | `zephyr-application-ci` | Pilote |
 | [`zephyr/twister`](../zephyr/twister/README.md) | compile les samples d'un module avec Twister | `zephyr-driver-ci` | Pilote |
 
@@ -114,7 +117,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-ci`, `pipeline-zep
 
 CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main`, à la main et chaque lundi à 4 h UTC (run complet qui attrape ce qui casse sans modification du dépôt : images, cluster, actions tierces). Elle n'est jamais appelée par les projets.
 
-Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci` (pre-commit sur tout le dépôt) et le test du jeton tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion. Exception : les jobs qui appellent une action en chemin local (`docker-test`, `doc-build`, `ros-actions`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
+Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci` (pre-commit sur tout le dépôt) et les tests des jetons tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion. Exception : les jobs qui appellent une action en chemin local (`docker-test`, `doc-build`, `ros-actions`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
@@ -125,7 +128,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, section service | lance les deux pipelines `service-trunk` comme un projet (`service-pipeline`, avec la liste explicite `KUBECONFIG` et `values` et le bloc de fausses valeurs ; `service-pipeline-python`, en `secrets: inherit` sans bloc) ; sur `main`, où le pipeline déploie, `service-pipeline-check` compare le tag, le `Secret` de la release du pipeline et le message `ui.message` de `podinfo` (`service-pipeline-chart`) avec ce qui a été passé ; `service-pipeline-chart` lance `pipeline-service-trunk` sans image sur le chart public `podinfo`, avec un bloc `values` ; hors `main`, appelle aussi `delivery-docker` et `deploy-helm` directement (`service-delivery`, `service-deploy`, avec un bloc `values` de fausses valeurs à caractères spéciaux) et vérifie le tag et le contenu du `Secret` déployés (`service-check`) ; la comparaison du `Secret` est le script `deploy/fixtures/service/check-secret.sh`, avec les valeurs attendues dans `expected-secret.json`, et ses tests tournent dans le lint ; `service-deploy-oci` déploie `podinfo` depuis un registre OCI sans image ; `service-chart-refused` vérifie que `helm-template`, après `helm-setup` sans cluster, échoue sur le chart de test sans `image-tag`, puis sur un bloc qui contient un secret inexistant ; releases dans le namespace de test `ci-workflows`, nommées par run (`ci-deploy-helm-<run_id>`…) pour que deux runs ne se gênent jamais, désinstallées en fin de run avec celles laissées depuis plus de 24 h |
 | `internal.yml`, section docker | construit deux images d'essai (`delivery/fixtures/image`, cibles `healthy` et `broken`) avec `load`, démarre la saine avec `delivery/docker-test` (réussite), puis appelle `start.sh` directement pour vérifier que cinq cas sont refusés (image qui s'arrête, `healthcheck` en échec, fichier Compose sans `healthcheck` sur l'image saine, fichier pour une autre image, image absente du runner), chacun avec le code 1 et son message, et qu'aucun conteneur du projet `docker-test-<run_id>` ne reste (`docker-test`, actions en chemin local) ; lance `pipeline-docker-artifact-trunk` comme un projet, avec la cible `healthy` et un fichier de test (`docker-pipeline`) ; hors `main`, appelle aussi `delivery-docker` avec le même test et `push` (`docker-delivery`) ; télécharge l'image publiée et vérifie que son label `revision` est le commit du run (`docker-delivery-check`). Sur `main`, l'image vérifiée est celle du pipeline. Le run du lundi ne publie rien et saute cette vérification |
 | `internal.yml`, section doc | `doc-build`, dans le conteneur de l'image du moteur de documents, action en chemin local : compile `doc/fixtures/accepted` (un document avec un schéma Mermaid) avec `doc/build` et vérifie le PDF, le cache des schémas et le nom d'artefact ; puis appelle `build.sh` directement sur trois documents d'essai pour vérifier qu'ils sont refusés avec le code 1 et leur message (commande LaTeX inconnue, schéma Mermaid invalide, image absente) ; `doc-pipeline` lance `pipeline-doc-artifact-trunk` comme un projet, sur les documents de `docs/` : leur compilation, REF-021 et REF-022 compris, est vérifiée à chaque run |
-| `internal.yml`, section ros | `ros-actions`, dans le conteneur `ros:jazzy-ros-base`, actions en chemin local : `ros/setup` (avec un fichier `.repos` qui importe `example_interfaces`), `ros/lint`, `ros/build` et `ros/test` sur `ros/fixtures/workspace`, puis contrôle des rapports JUnit et de couverture et de l'arbre ignoré ; appelle les scripts directement pour vérifier quatre refus, chacun avec le code 1 et son message (`package.xml` sans version, dépendance sans clé rosdep, test en échec, dossier sans paquet) |
+| `internal.yml`, section ros | `ros-actions`, dans le conteneur `ros:jazzy-ros-base`, actions en chemin local : `ros/setup` (avec un fichier `.repos` qui importe `example_interfaces`), `ros/lint`, `ros/build` et `ros/test` sur `ros/fixtures/workspace`, puis contrôle des rapports JUnit et de couverture et de l'arbre ignoré ; appelle les scripts directement pour vérifier quatre refus, chacun avec le code 1 et son message (`package.xml` sans version, dépendance sans clé rosdep, test en échec, dossier sans paquet) ; `ros-pipeline` et `ros-pipeline-minimal` appellent `pipeline-ros-ci` comme un projet, deux fois dans le même run, sur `ros/fixtures/workspace` (avec son `.repos`) et sur `ros/fixtures/minimal` ; `ros-pipeline-check` télécharge leurs deux artefacts de rapports et vérifie que chacun contient les tests de son dossier et pas ceux de l'autre ; `ros-token` vérifie que `CI_ROS_RO` ouvre un dépôt privé |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement) et `zephyr/fixtures/driver` ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
@@ -140,10 +143,12 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
 | Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par `zephyr-application-ci` et `zephyr-driver-ci` via `secrets: inherit` (dépôts privés du manifeste west) | à vérifier au premier run |
 | App SONU PR Bot, variable d'organisation `SONU_PR_BOT_CLIENT_ID` et secret d'organisation `SONU_PR_BOT_PRIVATE_KEY` | jeton de `version-python` et `version-publish` ; App installée sur chaque dépôt appelant, `contents` et `pull-requests` en écriture, `issues` en lecture | 16/12/2026, sur le dépôt d'essai |
+| Secret d'organisation `CI_ROS_RO` | lu par `ros-ci` via `secrets: inherit` (dépôts privés du fichier `.repos`) | à vérifier au premier run |
 | Secret de projet `MCUBOOT_SIGNATURE_KEY` | facultatif, lu par `zephyr-application-ci` pour signer avec la clé du projet | |
 
 # Points d'attention
 
+- `pipeline-ros-ci` remplace `ros2.yml` de `ros_workflows`, qui reste en place tant que ses appelants ne sont pas migrés.
 - Pilote : les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
 - `service-trunk` prend en charge les secrets applicatifs (bloc `values`, GU-001), mais pas les sous-modules privés ni les arguments de construction Docker. Un secret défini dans un environment GitHub n'est pas lisible dans le bloc `values`, et une liste de values est remplacée en entier, pas fusionnée.
 - Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml` ; à passer en variable avant le passage du dépôt en public.
