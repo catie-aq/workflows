@@ -35,3 +35,5 @@ runs:
         name: ${{ inputs.artifact-name }}
         path: ws/test-reports
         overwrite: true
+        # Short: the storage is shared by the whole organization.
+        retention-days: 7

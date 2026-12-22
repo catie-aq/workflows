@@ -58,3 +58,5 @@ jobs:
           # A run that is run again replaces its artifact.
           overwrite: true
           if-no-files-found: error
+          # Short: the storage is shared by the whole organization.
+          retention-days: 7

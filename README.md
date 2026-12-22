@@ -38,10 +38,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.9 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.10 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.12 | En vigueur |
 | [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.17 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.11 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.12 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.4 | En vigueur |
@@ -60,8 +60,8 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
 | [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.1 | En vigueur |
 | [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.1 | En vigueur |
-| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.1 | En vigueur |
-| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.1 | En vigueur |
+| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.2 | En vigueur |
+| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.2 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.11
+revision: 0.12
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -27,6 +27,7 @@ date: Décembre 2026
 | 0.9 | 17/12/2026 | Domaine d'actions `doc` | Sébastien Delpeuch |
 | 0.10 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : PDF dans le type `artifact-trunk`, thématique `doc`, concurrence | Sébastien Delpeuch |
 | 0.11 | 22/12/2026 | Domaine d'actions `ros` construit | Sébastien Delpeuch |
+| 0.12 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 
 ## Objet
 
@@ -76,7 +77,7 @@ Un pipeline enchaîne au plus quatre phases : CI, version, livraison, déploieme
 
 La livraison d'un type `service` est vide quand le projet ne construit pas l'image qu'il déploie : un chart qui installe un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle dans un fichier versionné (version dans un manifeste, par exemple) est un `artifact-release` : un sha ne dit pas à celui qui met à jour ce qui a changé. Les images Docker font exception : un seul projet aurait besoin de versions numérotées, et un pipeline en demande deux. Elles sortent donc en `artifact-trunk`, et leurs utilisateurs fixent le tag `sha-<commit>`. Les combinaisons sans CI, et la version sans rien livrer, ne sont pas des types.
 
-`pipeline-service-trunk` sait sauter la livraison : l'entrée `build-image` à `false` déploie un chart sans image construite, local ou distant, et le déploiement part sans elle. `pipeline-python-service-trunk` livre toujours une image. `pipeline-docker-artifact-trunk` est le premier pipeline du type `artifact-trunk` (REF-020). `pipeline-doc-artifact-trunk` (REF-021) en est le second : l'artefact n'est pas publié, c'est un PDF gardé avec le run, que GitHub supprime après la durée réglée dans le dépôt. Il n'a ni version ni destinataire qui l'épingle, et chaque commit a le sien.
+`pipeline-service-trunk` sait sauter la livraison : l'entrée `build-image` à `false` déploie un chart sans image construite, local ou distant, et le déploiement part sans elle. `pipeline-python-service-trunk` livre toujours une image. `pipeline-docker-artifact-trunk` est le premier pipeline du type `artifact-trunk` (REF-020). `pipeline-doc-artifact-trunk` (REF-021) en est le second : l'artefact n'est pas publié, c'est un PDF gardé avec le run, que GitHub supprime après 7 jours. Il n'a ni version ni destinataire qui l'épingle, et chaque commit a le sien.
 
 La phase version encadre la livraison : `version-python` donne le numéro avant, `version-publish` pose le tag après. Un tag n'existe donc que si le paquet a été construit. Le numéro vient des labels des PR (`patch` par défaut), et une version sort à la fusion d'une PR de release tenue à jour par tagpr, un outil tiers figé par SHA. `pipeline-python-artifact-release` est le premier pipeline qui a cette phase (REF-018).
 

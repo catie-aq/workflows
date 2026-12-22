@@ -3,7 +3,7 @@ titre: Livraison de documents PDF
 projet_id: REF-022
 projet_name: Livraison de documents PDF
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 21/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 
 ## Objet
 
@@ -50,7 +51,7 @@ Job `documents` (runner `sonu-github-arc`, délai de 30 minutes, conteneur `doc-
 
 1. `actions/checkout@v4`, sans laisser le jeton dans `.git/config` ;
 2. [`doc/build`](../doc/build/README.md) compile les documents et refuse ceux qui sortent cassés ;
-3. `actions/upload-artifact@v4` garde les PDF de `out/` sous le nom donné par l'action, remplace l'artefact d'un run relancé et échoue s'il n'y a aucun PDF. Aucune durée de conservation n'est fixée : celle du dépôt s'applique.
+3. `actions/upload-artifact@v4` garde les PDF de `out/` sous le nom donné par l'action, remplace l'artefact d'un run relancé et échoue s'il n'y a aucun PDF. L'artefact est conservé 7 jours, car le stockage est partagé par toute l'organisation.
 
 # Dépendances
 
@@ -60,7 +61,7 @@ Job `documents` (runner `sonu-github-arc`, délai de 30 minutes, conteneur `doc-
 # Points d'attention
 
 - Le job tourne dans l'image du moteur : la version du moteur est celle de l'image `doc-image`, pas celle du `.config` du projet, qui est remplacé.
-- Les PDF ne sont publiés nulle part : ils se téléchargent depuis la page du run, jusqu'à la fin de la durée de conservation du dépôt.
+- Les PDF ne sont publiés nulle part : ils se téléchargent depuis la page du run, pendant 7 jours. Au-delà, relancer le run.
 - Sur une pull request, le `sha` du nom de l'artefact est celui du commit de fusion d'essai.
 - Seuls les `.md` placés directement dans `source-directory` sont compilés.
 - Le jeton du checkout n'est pas conservé, mais le moteur exécute LaTeX sur les documents du projet : un document se relit comme le reste du code.
