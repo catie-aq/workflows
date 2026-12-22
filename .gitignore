@@ -3,7 +3,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# PDF engine (cloned by compile.sh) and outputs
+# PDF engine (cloned by compile.sh), the Dockerfile it writes, and outputs
 .config/
+/Dockerfile
 .mermaid-cache/
 out/
