@@ -828,6 +828,37 @@ jobs:
           check test -n "$(find ws/test-reports -name 'coverage.xml' -print -quit)"
           check test -n "$(find ws/test-reports -name 'coverage-gcovr.xml' -print -quit)"
           exit "$failed"
+      # A second workspace, for the packages on which colcon would choose unittest.
+      # Here and not through ros-pipeline, which calls the actions of main.
+      - name: Remove the first workspace
+        run: rm -rf ws
+      - name: Prepare the workspace without pytest
+        uses: ./ros/setup
+        with:
+          source-directory: ros/fixtures/no_pytest
+      - name: Build the workspace without pytest
+        uses: ./ros/build
+        with:
+          cache-scope: internal-no-pytest
+      - name: Test the workspace without pytest
+        uses: ./ros/test
+        with:
+          report-title: Tests ROS 2 (pytest non déclaré)
+          artifact-name: ros-test-reports-internal-no-pytest
+      - name: Check that pytest ran on both packages
+        run: |
+          failed=0
+          check() {
+            if ! "$@"; then
+              echo "::error title=ros-actions::Check failed: $*"
+              failed=1
+            fi
+          }
+          # The setup.py does not declare pytest: the test must run anyway.
+          check grep -q 'tests="1"' ws/test-reports/sample_undeclared/pytest.xml
+          # No test at all: reported as such, without failing.
+          check grep -q 'tests="0"' ws/test-reports/sample_no_test/pytest.xml
+          exit "$failed"
       # The refusals call the scripts directly: each one must exit with 1 and give
       # its own message, so that an unrelated failure is not taken for the
       # expected refusal.
@@ -957,10 +988,6 @@ jobs:
           check test ! -e reports-workspace/sample_min
           check test -s reports-minimal/sample_min/pytest.xml
           check test ! -e reports-minimal/sample_pkg
-          # sample_min does not declare pytest in its setup.py: its test must run anyway.
-          check grep -q 'tests="1"' reports-minimal/sample_min/pytest.xml
-          # A package without any test does not fail the run.
-          check grep -q 'tests="0"' reports-minimal/sample_no_test/pytest.xml
           exit "$failed"
 
   ros-token:

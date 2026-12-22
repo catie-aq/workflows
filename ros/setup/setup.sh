@@ -112,10 +112,14 @@ PY
       "GIT_CONFIG_VALUE_0=AUTHORIZATION: basic ${header}"
     )
   fi
-  if ! env "${import_env[@]}" vcs import --recursive --shallow --input "${repos_file}" "${workspace}/src"; then
+  # Exported in a subshell: the arguments of a process are visible to all the others.
+  if ! (
+    export "${import_env[@]}"
+    vcs import --recursive --shallow --input "${repos_file}" "${workspace}/src"
+  ); then
     endgroup
     if [ -z "${token}" ]; then
-      fail setup "vcs import failed. A private dependency needs the organisation secret CI_ROS_RO, shared with this repository and passed with 'secrets: inherit'."
+      fail setup "vcs import failed: wrong url or version in ${repos_file}, or a private dependency. A private one needs the organisation secret CI_ROS_RO, shared with this repository and passed with 'secrets: inherit'."
     fi
     fail setup "vcs import of ${repos_file} failed."
   fi

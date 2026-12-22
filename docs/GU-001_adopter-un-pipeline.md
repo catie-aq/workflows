@@ -583,7 +583,7 @@ Un dépôt privé demande le secret d'organisation `CI_ROS_RO`, en lecture seule
 
 Il faut aussi un `.pre-commit-config.yaml` à la racine ; la configuration de départ de « Prérequis » convient, sans la ligne `exclude`.
 
-Après le run, le résumé donne les tests et la couverture par paquet. Les rapports sont dans l'artefact `ros-test-reports-<distribution>-<dossier>` et, après un échec du job `build-test`, les logs colcon dans `ros-logs-<distribution>-<dossier>`, pendant 7 jours. Pour un paquet Python, `setup.py` doit déclarer `extras_require={"test": ["pytest"]}`, sinon colcon lance unittest, qui ne trouve pas les tests écrits pour pytest.
+Après le run, le résumé donne les tests et la couverture par paquet. Les rapports sont dans l'artefact `ros-test-reports-<distribution>-<dossier>` et, après un échec du job `build-test`, les logs colcon dans `ros-logs-<distribution>-<dossier>`, pendant 7 jours. Les paquets Python sont toujours testés avec pytest ; un paquet sans test ne fait pas échouer le run.
 
 # Quand ça échoue
 

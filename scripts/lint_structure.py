@@ -361,7 +361,9 @@ def read_links(root: Path) -> dict[str, list[str]]:
         if is_internal(path.name):
             continue
         called: set[str] = set()
-        for job in (yaml.safe_load(path.read_text()).get("jobs") or {}).values():
+        for job in (
+            (yaml.safe_load(path.read_text()) or {}).get("jobs") or {}
+        ).values():
             for item in (job, *(job.get("steps") or [])):
                 uses = str(item.get("uses", ""))
                 if uses.startswith("./.github/workflows/"):

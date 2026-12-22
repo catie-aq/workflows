@@ -139,6 +139,10 @@ def main() -> None:
         names = ", ".join(sorted(listed ^ set(links)))
         sys.exit(f"overview.py: PIPELINES or WORKFLOWS to update for: {names}")
 
+    unused = set(WORKFLOWS) - {w for p in PIPELINES for w in links[p]}
+    if unused:
+        sys.exit(f"overview.py: no pipeline calls {', '.join(sorted(unused))}")
+
     cells = '<div class="th"><b>Pipeline</b><span>ce que le projet appelle</span></div>'
     for title, text in PHASES.values():
         cells += f'<div class="th"><b>{title}</b><span>{text}</span></div>'

@@ -6,6 +6,7 @@ fails on the first invalid one. The token of the organisation reaches `vcs
 import` as an HTTP header and nothing else.
 """
 
+import base64
 import os
 import shutil
 import subprocess
@@ -33,7 +34,7 @@ exit "${{FAKE_VCS_EXIT:-0}}"
 """,
     "rosdep": """#!/usr/bin/env bash
 echo "rosdep $*" >> "${FAKE_LOG}"
-env > "${FAKE_LOG}.rosdep-env"
+env >> "${FAKE_LOG}.rosdep-env"
 [ "$1" = "${FAKE_ROSDEP_FAIL:-}" ] && exit 1
 exit 0
 """,
@@ -202,7 +203,9 @@ def test_token_sent_as_a_header_only(sandbox: dict) -> None:
     )
     assert env["GIT_CONFIG_COUNT"] == "1"
     assert env["GIT_CONFIG_KEY_0"] == "http.https://github.com/.extraheader"
-    assert env["GIT_CONFIG_VALUE_0"].startswith("AUTHORIZATION: basic ")
+    scheme, _, credentials = env["GIT_CONFIG_VALUE_0"].rpartition(" ")
+    assert scheme == "AUTHORIZATION: basic"
+    assert base64.b64decode(credentials) == b"x-access-token:secret123"
     assert "secret123" not in env.get("GIT_CONFIG_VALUE_0", "")
     assert "GIT_TOKEN" not in env
     assert "::add-mask::secret123" in result.stdout
