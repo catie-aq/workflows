@@ -957,6 +957,10 @@ jobs:
           check test ! -e reports-workspace/sample_min
           check test -s reports-minimal/sample_min/pytest.xml
           check test ! -e reports-minimal/sample_pkg
+          # sample_min does not declare pytest in its setup.py: its test must run anyway.
+          check grep -q 'tests="1"' reports-minimal/sample_min/pytest.xml
+          # A package without any test does not fail the run.
+          check grep -q 'tests="0"' reports-minimal/sample_no_test/pytest.xml
           exit "$failed"
 
   ros-token:

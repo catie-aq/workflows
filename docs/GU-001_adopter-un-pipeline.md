@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.11
+revision: 0.12
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -27,6 +27,7 @@ date: Décembre 2026
 | 0.9 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : compiler des documents en PDF, dépannage | Sébastien Delpeuch |
 | 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 | 0.11 | 22/12/2026 | Pipeline `pipeline-ros-ci` : projets ROS 2, dépannage | Sébastien Delpeuch |
+| 0.12 | 22/12/2026 | ROS : pytest toujours utilisé, paquet sans test accepté | Sébastien Delpeuch |
 
 ## Objet
 
@@ -614,7 +615,7 @@ Après le run, le résumé donne les tests et la couverture par paquet. Les rapp
 | `ci / build-test`, « No ROS package in » | message du job | aucun `package.xml` sous `working-directory` |
 | `ci / build-test`, « rosdep install failed » | sortie de rosdep | dépendance sans clé rosdep, paquet d'un autre dépôt absent du fichier `.repos` |
 | `ci / build-test`, « colcon build failed » | sortie de colcon, artefact `ros-logs-…` | erreur de compilation |
-| `ci / build-test`, « colcon test-result reports failed tests » ou « colcon test exited with » | annotations des tests, résumé du run, artefacts | test en échec, `setup.py` sans `extras_require={"test": ["pytest"]}` |
+| `ci / build-test`, « colcon test-result reports failed tests » ou « colcon test exited with » | annotations des tests, résumé du run, artefacts | test en échec, ou erreur de pytest avant les tests (import, configuration) |
 | `deploy / deploy` | étape Diagnose du job et résumé du run | `ImagePullBackOff` (dépôt d'image, tag, secret de tirage), pod qui plante au démarrage, délai dépassé, variable d'environnement vide faute de `envFrom` dans le chart |
 
 En cas d'échec du déploiement, le workflow relève l'état de la release (pods non prêts, événements, logs si le projet est privé) puis revient tout seul à la dernière révision réussie. Le service reste sur l'ancienne version.
