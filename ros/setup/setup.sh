@@ -36,6 +36,14 @@ if [ -n "${repos_file}" ]; then
   inside_repository "${repos_file}" ||
     fail setup "REPOS_FILE '${repos_file}' must be a relative path inside the repository."
 fi
+# Resolved, so that every spelling ("./ws", "ws/./src") is recognised.
+resolved_source="$(realpath -m -- "${source_directory}")"
+resolved_workspace="$(realpath -m -- "${workspace}")"
+case "${resolved_source}/" in
+  "${resolved_workspace}/"*)
+    fail setup "SOURCE_DIRECTORY '${source_directory}' is inside the workspace ${workspace}, which this action writes: choose the directory of the sources."
+    ;;
+esac
 [ -d "${source_directory}" ] || fail setup "SOURCE_DIRECTORY '${source_directory}' is not a directory."
 if [ -n "${repos_file}" ] && [ ! -f "${repos_file}" ]; then
   fail setup "REPOS_FILE '${repos_file}' does not exist."
@@ -55,7 +63,17 @@ if [ ! -f "$(ros_setup_file "${distro}")" ]; then
 fi
 
 mkdir -p "${workspace}/src/project"
-cp -a "${source_directory}/." "${workspace}/src/project/" ||
+# The repository root holds the workspace itself and the ccache directory: leave
+# those two out, or the workspace would be copied into itself.
+copy_sources() {
+  if [ "${resolved_source}" = "$(pwd -P)" ]; then
+    find "${source_directory}/" -mindepth 1 -maxdepth 1 ! -name "${workspace}" ! -name .ccache \
+      -exec cp -a -t "${workspace}/src/project/" {} +
+  else
+    cp -a "${source_directory}/." "${workspace}/src/project/"
+  fi
+}
+copy_sources ||
   fail setup "Cannot copy ${source_directory} into ${workspace}/src/project: check its permissions."
 
 if [ -n "${repos_file}" ]; then
