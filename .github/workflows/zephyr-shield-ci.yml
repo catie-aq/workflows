@@ -74,17 +74,17 @@ jobs:
           persist-credentials: false
 
       - name: Write the test manifest
-        uses: catie-aq/workflows/zephyr/manifest@main
+        uses: catie-aq/workflows/zephyr/manifest@feat/zephyr-board-shield
         with:
           manifest-dir: ${{ env.PROJECT }}
 
       - name: Create the west workspace
-        uses: catie-aq/workflows/zephyr/init@main
+        uses: catie-aq/workflows/zephyr/init@feat/zephyr-board-shield
         with:
           manifest-dir: ${{ env.PROJECT }}
           token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
 
       - name: Build blinky with each shield
-        uses: catie-aq/workflows/zephyr/shield@main
+        uses: catie-aq/workflows/zephyr/shield@feat/zephyr-board-shield
         with:
           manifest-dir: ${{ env.PROJECT }}
