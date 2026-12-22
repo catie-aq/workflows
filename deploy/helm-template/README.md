@@ -37,7 +37,7 @@ steps:
 | `values-file` | string | Fichier passé à `--values` | non | `""` |
 | `values` | string | Bloc YAML de valeurs secrètes, appliqué après `values-file` ; jamais affiché, chaque texte de 4 caractères ou plus est masqué | non | `""` |
 | `image-tag` | string | Tag de l'image, posé par `--set-string image.tag` ; vide pour garder la valeur du chart | non | `""` |
-| `kube-version` | string | Version de Kubernetes pour laquelle le chart est rendu (`--kube-version`) ; suit la version de kubectl de `deploy/helm-setup` | non | `1.29.15` |
+| `kube-version` | string | Version de Kubernetes pour laquelle le chart est rendu (`--kube-version`) ; suit la version de kubectl de `deploy/helm-setup` | non | `1.35.12` |
 
 ## Sorties
 

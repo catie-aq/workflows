@@ -33,7 +33,7 @@ steps:
 | `cluster-access` | string | `"true"` installe kubectl et écrit le kubeconfig ; `"false"` ne fait ni l'un ni l'autre ; toute autre valeur est refusée | non | `"true"` |
 | `kubeconfig` | string | Contenu du kubeconfig, obligatoire quand `cluster-access` vaut `"true"` | non | `""` |
 | `helm-version` | string | Version de Helm | non | `v3.16.4` |
-| `kubectl-version` | string | Version de kubectl | non | `v1.29.15` |
+| `kubectl-version` | string | Version de kubectl | non | `v1.35.12` |
 | `yq-version` | string | Version de yq ; seules les versions dont la somme est écrite dans l'action sont acceptées | non | `v4.55.1` |
 
 ## Sorties
