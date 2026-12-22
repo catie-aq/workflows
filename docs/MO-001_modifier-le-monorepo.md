@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.14
+revision: 0.15
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -30,6 +30,7 @@ date: Décembre 2026
 | 0.12 | 22/12/2026 | Tests de ros/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.13 | 22/12/2026 | Schéma d'ensemble du catalogue à régénérer | Sébastien Delpeuch |
 | 0.14 | 22/12/2026 | Pull requests de Renovate | Sébastien Delpeuch |
+| 0.15 | 22/12/2026 | Tests de zephyr/ dans la série de vérifications locales | Sébastien Delpeuch |
 
 ## Objet
 
@@ -88,7 +89,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 6. Vérifier en local :
 
    ```bash
-   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ -q
+   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ zephyr/ -q
    uv run scripts/lint_structure.py
    uvx --from actionlint-py actionlint
    uvx pre-commit run --all-files

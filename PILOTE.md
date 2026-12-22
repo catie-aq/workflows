@@ -33,7 +33,7 @@ Cette page donne l'ordre de lecture et les décisions à valider avant d'aller p
 | `pipeline-docker-artifact-trunk` | image construite, démarrée avec un fichier Compose, poussée, puis téléchargée pour contrôler son commit ; pas encore sur un projet réel ([REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md)) |
 | `pipeline-doc-artifact-trunk` | pre-commit, puis compilation en PDF des documents de `docs/` dans l'image du moteur, PDF gardés comme artefact du run ; pas encore sur un projet réel ([REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md)) |
 | `pipeline-ros-ci` | pre-commit, lint, rosdep, compilation, tests et couverture sur les deux workspaces de test, un appel par workspace dans le même run ; jeton des dépendances privées ; pas encore sur un projet réel ([REF-023](docs/REF-023_pipeline-ros-ci.md)) |
-| `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples) ; jeton des dépendances privées |
+| `pipeline-zephyr-ci` | application, application signée MCUboot, driver (Twister sur les samples), carte et shield ; jeton des dépendances privées |
 
 Sur une pull request, le job `internal` résume le run dans un commentaire : section par section, et pour chaque échec, l'étape en cause, le message d'erreur et la fin du log.
 
@@ -44,7 +44,7 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 3. Variantes : le pipeline aiguille, un workflow par variante. Un projet Zephyr est une application, un driver, une carte ou un shield. Les quatre utilisent les mêmes outils, mais pas de la même façon. Trois options ont été étudiées :
    - un workflow `zephyr-ci` qui aiguille ses propres étapes : compact, mais il mélange décider et faire, et ses entrées ne valent que pour certaines variantes ;
    - une action composite par variante, appelée par ce même workflow : l'aiguillage reste au même endroit, et une action imbriquée s'affiche comme une seule étape dans les logs ;
-   - retenue : un workflow par variante (`zephyr-application-ci`, `zephyr-driver-ci`, plus tard board et shield), avec l'aiguillage dans le pipeline sur l'entrée `kind`. Ajouter une variante ajoute un fichier sans toucher aux autres.
+   - retenue : un workflow par variante (`zephyr-application-ci`, `zephyr-driver-ci`, `zephyr-board-ci`, `zephyr-shield-ci`), avec l'aiguillage dans le pipeline sur l'entrée `kind`. Ajouter une variante ajoute un fichier sans toucher aux autres.
 
    Pour un projet, les trois options s'écrivent pareil : ce choix ne touche que la maintenance de ce dépôt.
 4. Zephyr : moins d'entrées. Les versions de Zephyr et du manifeste 6TRON sont lues dans la variable `WORKSPACE_VERSION` de l'image Docker, pour que l'image et le manifeste ne divergent jamais. Ce lien repose sur une convention de nommage entre l'image et le tag du workspace. sysbuild est utilisé si et seulement si l'application a un `sysbuild.conf`. Conséquence : plusieurs dépôts `physio_*` ont un `sysbuild.conf` que leur CI actuelle ignore, et seront compilés avec MCUboot à leur migration.
@@ -60,7 +60,6 @@ Sur une pull request, le job `internal` résume le run dans un commentaire : sec
 - Pipeline `artifact-release` Python : essai complet sur le dépôt séparé (points à vérifier de REF-018), puis un premier projet réel. Installer l'App SONU PR Bot sur chaque dépôt qui l'adopte.
 - Versions de ce dépôt : release-please, tags, environnement de release, ruleset de tags.
 - Protection de `main` avec le check `internal` exigé. Jusque-là, les commits directs sur `main` sont acceptés.
-- Zephyr : variantes board et shield.
 - `pipeline-service-trunk` sans livraison, pour les dépôts qui ne contiennent qu'un chart, avec la vérification du chart (`helm template`) en CI.
 - Avant le passage en public : actions en `./`, puis restreindre les runners auto-hébergés ou imposer l'approbation des workflows des contributeurs externes, car une pull request venant d'un fork peut modifier un workflow.
 - Migration des projets, par vagues, puis retrait des anciens dépôts.

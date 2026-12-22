@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Build the blinky sample of Zephyr with each shield of a repository. A shield
+# is a file boards/shields/<directory>/<shield>.overlay. A 6TRON shield defines
+# a macro NAME(port): it is instantiated on port 1, so that its nodes are
+# compiled. A macro that takes other parameters (pins chosen by the project)
+# cannot be: the shield is then only loaded.
+#
+# Environment:
+#   MANIFEST_DIR  repository of the shields, in a west workspace
+#   BOARD         board to build for
+#   RUNNER_TEMP   directory of the builds
+set -euo pipefail
+
+cd "$MANIFEST_DIR"
+shopt -s nullglob
+overlays=(boards/shields/*/*.overlay)
+if [ ${#overlays[@]} -eq 0 ]; then
+  echo "::error title=zephyr-shield::No shield (boards/shields/*/*.overlay) in '$MANIFEST_DIR'. See zephyr/shield/README.md in catie-aq/workflows."
+  exit 1
+fi
+sample="$(west topdir)/zephyr/samples/basic/blinky"
+
+failed=()
+for overlay in "${overlays[@]}"; do
+  shield=$(basename "$overlay" .overlay)
+  macro=$(tr '[:lower:]' '[:upper:]' <<<"$shield" | tr -c 'A-Z0-9\n' '_')
+  args=(build --pristine always --build-dir "$RUNNER_TEMP/zephyr-shield/$shield"
+        --board "$BOARD" --shield "$shield" "$sample")
+  if grep -qrE "^[[:space:]]*#define[[:space:]]+${macro}\([A-Za-z0-9_]+\)" "$(dirname "$overlay")"; then
+    instance="$RUNNER_TEMP/zephyr-shield-$shield.overlay"
+    echo "${macro}(1)" > "$instance"
+    args+=(-- "-DEXTRA_DTC_OVERLAY_FILE=$instance")
+  else
+    echo "::notice title=zephyr-shield::Shield '$shield' is loaded but not instantiated: no macro ${macro}(port) with this single parameter."
+  fi
+  echo "::group::$shield"
+  west "${args[@]}" || failed+=("$shield")
+  echo "::endgroup::"
+done
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "::error title=zephyr-shield::These shields do not build: ${failed[*]}. See the group of each one in the log."
+  exit 1
+fi
+echo "${#overlays[@]} shield(s) built."

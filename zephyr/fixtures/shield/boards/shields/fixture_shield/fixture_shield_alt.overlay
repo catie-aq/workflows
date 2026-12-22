@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2026 CATIE
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/gpio/sixtron-header.h>
+
+/* Takes a pin chosen by the project: loaded by the CI, but not instantiated. */
+#define FIXTURE_SHIELD_ALT(port, led_pin) \
+	/ { \
+		fixture-shield-alt-leds-##port { \
+			compatible = "gpio-leds"; \
+			fixture_shield_alt_led_##port: led { \
+				gpios = <&sixtron_connector_##port led_pin GPIO_ACTIVE_HIGH>; \
+			}; \
+		}; \
+	};

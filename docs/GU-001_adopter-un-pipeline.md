@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.12
+revision: 0.13
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -28,6 +28,7 @@ date: Décembre 2026
 | 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 | 0.11 | 22/12/2026 | Pipeline `pipeline-ros-ci` : projets ROS 2, dépannage | Sébastien Delpeuch |
 | 0.12 | 22/12/2026 | ROS : pytest toujours utilisé, paquet sans test accepté | Sébastien Delpeuch |
+| 0.13 | 22/12/2026 | Cartes et shields Zephyr | Sébastien Delpeuch |
 
 ## Objet
 
@@ -47,12 +48,12 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
 | un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
 | une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
-| une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
+| une application, un driver, une carte ou un shield Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
 | un dépôt de documents Markdown à compiler en PDF | `pipeline-doc-artifact-trunk` (REF-021) |
 | un projet ROS 2, sans livraison | `pipeline-ros-ci` (REF-023) |
 | autre chose (doc sans PDF, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
 
-Les shields et cartes Zephyr, ROS 1, les paquets ROS versionnés, les paquets publiés sur un index et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
+ROS 1, les paquets ROS versionnés, les paquets publiés sur un index et les services versionnés n'ont pas encore de pipeline : garder les workflows actuels pour l'instant. REF-001 tient la liste à jour.
 
 # Poser le fichier du projet
 
@@ -151,7 +152,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
 | `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
 | `pipeline-doc-artifact-trunk` | des fichiers `.md` placés directement dans un dossier (`src` par défaut, entrée `source-directory` sinon), chacun avec le frontmatter du modèle de documents CATIE ; le `.pre-commit-config.yaml` commun à tous les pipelines |
-| Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
+| Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; carte ou shield : un `zephyr/module.yml` qui déclare `board_root`, et les fichiers habituels dans `boards/` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | `pipeline-ros-ci` | des paquets ROS 2 avec leur `package.xml` ; le `.pre-commit-config.yaml` commun à tous les pipelines ; pour des dépendances dans des dépôts privés, un fichier `.repos` et l'accès au secret d'organisation `CI_ROS_RO` |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 

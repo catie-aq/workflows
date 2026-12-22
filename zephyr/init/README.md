@@ -4,7 +4,7 @@ titre: Action zephyr/init
 
 # Action zephyr/init
 
-Crée un workspace west à partir d'un manifeste local (`west init -l`) et récupère ses projets (`west update`). Utilisée par les workflows `zephyr-application-ci` et `zephyr-driver-ci`.
+Crée un workspace west à partir d'un manifeste local (`west init -l`) et récupère ses projets (`west update`). Utilisée par les quatre workflows `zephyr-*-ci`.
 
 Fichier : `zephyr/init/action.yml` · Type : action composite
 

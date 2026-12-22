@@ -1,0 +1,22 @@
+name: zephyr-board
+description: Build the Zephyr tests and samples that suit each board of a repository, with Twister.
+
+# Expects a west workspace (zephyr/init) made around the repository of the
+# boards, with every Zephyr module that the tests may need (zephyr/manifest,
+# zephyr-modules: all). The boards are found in the repository. Never reads the
+# triggering event.
+
+inputs:
+  manifest-dir:
+    description: Directory of the module that holds the boards (boards/), in the workspace
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: west twister
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/board.sh"

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 CATIE
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: fixture_board
+name: Board of the internal tests
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+ram: 256
+flash: 1024
+# Short on purpose: each entry adds Zephyr tests to build.
+supported:
+  - gpio
+vendor: catie
