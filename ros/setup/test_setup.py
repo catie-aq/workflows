@@ -287,3 +287,60 @@ def test_failed_apt_update_is_annotated_and_not_remembered(sandbox: dict) -> Non
     assert "::error title=ros-setup::apt-get update failed" in result.stdout
     assert not (sandbox["root"] / ".ros-ci-apt-updated").exists()
     assert calls(sandbox, "rosdep", "install") == []
+
+
+@pytest.mark.parametrize("path", [".", "./", "./."])
+def test_repository_root_is_copied_without_ws_and_ccache(
+    sandbox: dict, path: str
+) -> None:
+    repo = sandbox["repo"]
+    (repo / ".git").mkdir()
+    (repo / ".git" / "HEAD").write_text("")
+    (repo / ".dotfile").write_text("")
+    (repo / ".ccache").mkdir()
+    (repo / ".ccache" / "stats").write_text("")
+    (repo / "ws").mkdir()
+    (repo / "ws" / "leftover").write_text("")
+    result = run(sandbox, SOURCE_DIRECTORY=path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    project = repo / "ws" / "src" / "project"
+    assert (project / "src" / "robot" / "package.xml").is_file()
+    assert (project / ".dotfile").is_file()
+    assert (project / ".git" / "HEAD").is_file()
+    assert not (project / "ws").exists()
+    assert not (project / ".ccache").exists()
+
+
+def test_subdirectory_with_a_trailing_dot(sandbox: dict) -> None:
+    source = sandbox["repo"] / "repo"
+    (source / "ws").mkdir(parents=True)
+    (source / "ws" / "kept").write_text("")
+    (source / "package.xml").write_text("<package/>")
+    result = run(sandbox, SOURCE_DIRECTORY="repo/.")
+    assert result.returncode == 0, result.stdout + result.stderr
+    project = sandbox["repo"] / "ws" / "src" / "project"
+    assert (project / "package.xml").is_file()
+    # Only the workspace of the repository root is left out.
+    assert (project / "ws" / "kept").is_file()
+
+
+@pytest.mark.parametrize("path", ["ws", "ws/src", "./ws/", "ws/./src"])
+def test_source_inside_the_workspace_is_refused(sandbox: dict, path: str) -> None:
+    (sandbox["repo"] / "ws" / "src").mkdir(parents=True)
+    (sandbox["repo"] / "ws" / "src" / "package.xml").write_text("<package/>")
+    result = run(sandbox, SOURCE_DIRECTORY=path)
+    assert result.returncode == 1
+    assert "::error title=ros-setup::" in result.stdout
+    assert "is inside the workspace ws" in result.stdout
+    assert calls(sandbox, "rosdep") == []
+
+
+@pytest.mark.parametrize("path", [".", "src/robot"])
+def test_failed_copy_is_annotated(sandbox: dict, path: str) -> None:
+    cp = sandbox["root"] / "bin" / "cp"
+    cp.write_text("#!/usr/bin/env bash\nexit 1\n")
+    cp.chmod(0o755)
+    result = run(sandbox, SOURCE_DIRECTORY=path)
+    assert result.returncode == 1
+    assert f"::error title=ros-setup::Cannot copy {path} into" in result.stdout
+    assert calls(sandbox, "rosdep") == []
