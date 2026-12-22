@@ -11,8 +11,12 @@ set -euo pipefail
 source "$(dirname "$0")/../setup/common.sh"
 
 lint_path="${LINT_PATH:-ws/src}"
-distro="$(resolve_distro "${DISTRIBUTION:-}")"
+distro="$(resolve_distro "${DISTRIBUTION:-}")" ||
+  fail lint "No ROS distribution: set the distribution input or ROS_DISTRO."
+[ -f "$(ros_setup_file "${distro}")" ] ||
+  fail lint "$(ros_setup_file "${distro}") is missing: run in a ros:${distro} image."
 source_setup "$(ros_setup_file "${distro}")"
+[ -d "${lint_path}" ] || fail lint "LINT_PATH ${lint_path} is not a directory: run ros/setup first."
 
 tree_packages "${lint_path}"
 packages=("${TREE_PACKAGES[@]}")

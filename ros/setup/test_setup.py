@@ -34,6 +34,8 @@ exit "${{FAKE_VCS_EXIT:-0}}"
     "rosdep": """#!/usr/bin/env bash
 echo "rosdep $*" >> "${FAKE_LOG}"
 env > "${FAKE_LOG}.rosdep-env"
+[ "$1" = "${FAKE_ROSDEP_FAIL:-}" ] && exit 1
+exit 0
 """,
     "sudo": """#!/usr/bin/env bash
 [ "$1" = -E ] && shift
@@ -244,7 +246,7 @@ def test_failed_import_with_token_does_not_blame_the_secret(sandbox: dict) -> No
 def test_no_package_after_import_fails_before_rosdep(sandbox: dict) -> None:
     result = run(sandbox, FAKE_COLCON_PATHS="")
     assert result.returncode == 1
-    assert "No ROS package found under ws/src." in result.stderr
+    assert "::error title=ros-setup::No ROS package found under ws/src" in result.stdout
     assert calls(sandbox, "rosdep", "install") == []
 
 
@@ -252,3 +254,26 @@ def test_missing_ros_installation(sandbox: dict) -> None:
     result = run(sandbox, DISTRIBUTION="humble")
     assert result.returncode == 1
     assert "::error title=ros-setup::" in result.stdout
+
+
+@pytest.mark.parametrize("subcommand", ["install", "check"])
+def test_rosdep_failure_is_annotated(sandbox: dict, subcommand: str) -> None:
+    result = run(sandbox, FAKE_ROSDEP_FAIL=subcommand)
+    assert result.returncode == 1
+    assert f"::error title=ros-setup::rosdep {subcommand} failed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["repositories: [unclosed", "- just\n- a list\n", "repositories: [a, b]\n"],
+)
+def test_malformed_repos_file_is_annotated(sandbox: dict, content: str) -> None:
+    (sandbox["repo"] / "deps.repos").write_text(content)
+    result = run(sandbox, REPOS_FILE="deps.repos")
+    assert result.returncode == 1
+    assert (
+        "::error title=ros-setup::REPOS_FILE 'deps.repos' is not a valid .repos file"
+        in result.stdout
+    )
+    assert "Traceback" not in result.stderr
+    assert calls(sandbox, "vcs") == []

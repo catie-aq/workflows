@@ -10,16 +10,20 @@ set -euo pipefail
 source "$(dirname "$0")/../setup/common.sh"
 
 workspace=ws
-distro="$(resolve_distro "${DISTRIBUTION:-}")"
+distro="$(resolve_distro "${DISTRIBUTION:-}")" ||
+  fail build "No ROS distribution: set the distribution input or ROS_DISTRO."
+[ -f "$(ros_setup_file "${distro}")" ] ||
+  fail build "$(ros_setup_file "${distro}") is missing: run in a ros:${distro} image."
+[ -d "${workspace}" ] || fail build "Workspace ${workspace} not found: run ros/setup first."
 source_setup "$(ros_setup_file "${distro}")"
 
-apt_install ccache
+apt_install ccache || fail build "Cannot install ccache: check the apt mirrors."
 CCACHE_DIR="${CCACHE_DIR:-$(pwd)/.ccache}"
 export CCACHE_DIR
 CCACHE_BASEDIR="$(cd "${workspace}" && pwd)"
 export CCACHE_BASEDIR
 export CCACHE_MAXSIZE=500M
-ccache --zero-stats >/dev/null
+ccache --zero-stats >/dev/null || fail build "ccache failed to start: check CCACHE_DIR."
 
 args=(build --event-handlers console_cohesion+ summary+ status- desktop_notification-)
 # --cmake-args takes every following argument: keep it last.

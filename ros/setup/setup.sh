@@ -47,14 +47,16 @@ if [ "${#TREE_PACKAGES[@]}" -eq 0 ]; then
   fail setup "No ROS package in ${source_directory}."
 fi
 
-distro="$(resolve_distro "${DISTRIBUTION:-}")"
+distro="$(resolve_distro "${DISTRIBUTION:-}")" ||
+  fail setup "No ROS distribution: set the distribution input or ROS_DISTRO."
 export ROS_DISTRO="${distro}"
 if [ ! -f "$(ros_setup_file "${distro}")" ]; then
   fail setup "$(ros_setup_file "${distro}") is missing: run in a ros:${distro} image."
 fi
 
 mkdir -p "${workspace}/src/project"
-cp -a "${source_directory}/." "${workspace}/src/project/"
+cp -a "${source_directory}/." "${workspace}/src/project/" ||
+  fail setup "Cannot copy ${source_directory} into ${workspace}/src/project: check its permissions."
 
 if [ -n "${repos_file}" ]; then
   # A repository imported over a folder of the workspace would merge into it.
@@ -64,11 +66,16 @@ from pathlib import Path
 
 import yaml
 
-data = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8")) or {}
-repositories = data.get("repositories") or {}
+try:
+    data = yaml.safe_load(Path(sys.argv[1]).read_text(encoding="utf-8")) or {}
+    repositories = data.get("repositories") or {}
+    if not isinstance(repositories, dict):
+        raise ValueError("'repositories' must be a mapping")
+except (yaml.YAMLError, AttributeError, ValueError) as error:
+    sys.exit(f"{sys.argv[1]} is not a valid .repos file ({error}): expected 'repositories:' with one entry per repository.")
 print(", ".join(name for name in repositories if (Path(sys.argv[2]) / name).exists()))
 PY
-  )"
+  )" || fail setup "REPOS_FILE '${repos_file}' is not a valid .repos file: expected a 'repositories:' mapping with one entry per repository."
   if [ -n "${clashes}" ]; then
     fail setup "REPOS_FILE '${repos_file}' lists folders already in ${workspace}/src: ${clashes}."
   fi
@@ -100,21 +107,25 @@ fi
 # rosdep only sees the packages colcon builds: ignored trees (COLCON_IGNORE,
 # AMENT_IGNORE) and vendored sources are left out.
 source_setup "$(ros_setup_file "${distro}")"
-package_paths "${workspace}/src"
+package_paths "${workspace}/src" ||
+  fail setup "No ROS package found under ${workspace}/src after the import: check SOURCE_DIRECTORY and the .repos file."
 paths=("${PACKAGE_PATHS[@]}")
 printf 'rosdep paths:\n'
 printf '  %s\n' "${paths[@]}"
 
 group "rosdep install (${distro})"
 if [ ! -f /etc/ros/rosdep/sources.list.d/20-default.list ]; then
-  as_root rosdep init
+  as_root rosdep init || fail setup "rosdep init failed: check network access and permissions."
 fi
-rosdep_update "${distro}"
-apt_update_once
+rosdep_update "${distro}" ||
+  fail setup "rosdep update failed after 3 attempts: check access to raw.githubusercontent.com."
+apt_update_once || fail setup "apt-get update failed: check the apt mirrors."
 # Through as_root (sudo -E off root): rosdep's own sudo would drop DEBIAN_FRONTEND.
-as_root rosdep install --from-paths "${paths[@]}" --ignore-src -y -q --rosdistro "${distro}"
+as_root rosdep install --from-paths "${paths[@]}" --ignore-src -y -q --rosdistro "${distro}" ||
+  fail setup "rosdep install failed: a dependency has no rosdep key or cannot be installed; check the package.xml files and the .repos file."
 endgroup
 
 group "rosdep check"
-rosdep check --from-paths "${paths[@]}" --ignore-src --rosdistro "${distro}"
+rosdep check --from-paths "${paths[@]}" --ignore-src --rosdistro "${distro}" ||
+  fail setup "rosdep check failed: some dependencies are still missing after the install; check the package.xml files."
 endgroup
