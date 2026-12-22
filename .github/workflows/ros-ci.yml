@@ -1,0 +1,159 @@
+name: ros-ci
+
+# Workflow, phase ci, theme ros: pre-commit, then the lint of the ROS 2 packages,
+# then dependencies, build, tests and coverage of a colcon workspace.
+# Never reads the triggering event: everything comes from inputs.
+#
+# The repository is checked out in repo, so that the workspace ws and the ccache
+# directory .ccache, created next to it, stay out of the sources.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      distribution:
+        description: ROS 2 distribution, one per run
+        type: string
+        required: false
+        default: jazzy
+      image:
+        description: Container image of the lint and build-test jobs; empty for ros:<distribution>-ros-base
+        type: string
+        required: false
+        default: ""
+      working-directory:
+        description: Directory of the ROS packages, relative to the repository root
+        type: string
+        required: false
+        default: .
+      repos-file:
+        description: Path of a .repos file of dependencies imported with vcs, relative to the repository root; empty for none
+        type: string
+        required: false
+        default: ""
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+    secrets:
+      CI_ROS_RO:
+        description: Read-only token for the private repositories of the .repos file
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    name: pre-commit
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        uses: catie-aq/workflows/ci/pre-commit@main
+
+  lint:
+    name: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ${{ inputs.image || format('ros:{0}-ros-base', inputs.distribution) }}
+    steps:
+      # On the raw inputs: once prefixed with repo/, an absolute path would look
+      # relative to ros/setup. build-test needs this job, so one check covers both.
+      - name: Check the input paths
+        shell: bash
+        env:
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          REPOS_FILE: ${{ inputs.repos-file }}
+        run: |
+          check() {
+            case "$2" in
+              /* | .. | ../* | */.. | */../*)
+                echo "::error title=ros-ci::Input $1 '$2' must be a relative path inside the repository, without '..'."
+                exit 1
+                ;;
+            esac
+          }
+          check working-directory "$WORKING_DIRECTORY"
+          check repos-file "$REPOS_FILE"
+
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          persist-credentials: false
+
+      - name: Lint the packages
+        uses: catie-aq/workflows/ros/lint@main
+        with:
+          path: repo/${{ inputs.working-directory }}
+          distribution: ${{ inputs.distribution }}
+
+  build-test:
+    name: build-test
+    needs: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ${{ inputs.image || format('ros:{0}-ros-base', inputs.distribution) }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          path: repo
+          persist-credentials: false
+
+      # Part of the cache key and of the artifact names, which keeps two calls on
+      # different directories apart: "." gives root, "a/b" gives a-b. Characters
+      # that an artifact name or a cache key refuses become "-".
+      - name: Name the working directory
+        id: names
+        shell: bash
+        env:
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        run: |
+          export LC_ALL=C
+          name="$WORKING_DIRECTORY"
+          while [[ "$name" == ./* ]]; do name="${name#./}"; done
+          while [[ "$name" == */ ]]; do name="${name%/}"; done
+          case "$name" in "" | .) name=root ;; esac
+          echo "directory=${name//[!A-Za-z0-9._-]/-}" >>"$GITHUB_OUTPUT"
+
+      - name: Prepare the workspace
+        uses: catie-aq/workflows/ros/setup@main
+        with:
+          source-directory: repo/${{ inputs.working-directory }}
+          repos-file: ${{ inputs.repos-file != '' && format('repo/{0}', inputs.repos-file) || '' }}
+          distribution: ${{ inputs.distribution }}
+          token: ${{ secrets.CI_ROS_RO }}
+
+      - name: Build the workspace
+        uses: catie-aq/workflows/ros/build@main
+        with:
+          distribution: ${{ inputs.distribution }}
+          cache-scope: ${{ steps.names.outputs.directory }}
+
+      - name: Test the workspace
+        uses: catie-aq/workflows/ros/test@main
+        with:
+          distribution: ${{ inputs.distribution }}
+          artifact-name: ros-test-reports-${{ inputs.distribution }}-${{ steps.names.outputs.directory }}
+
+      - name: Keep the colcon logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ros-logs-${{ inputs.distribution }}-${{ steps.names.outputs.directory }}
+          path: ws/log
+          overwrite: true
+          # Short: the storage is shared by the whole organization.
+          retention-days: 7
