@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.13
+revision: 0.14
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -29,6 +29,7 @@ date: Décembre 2026
 | 0.11 | 17/12/2026 | Tests de doc/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.12 | 22/12/2026 | Tests de ros/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.13 | 22/12/2026 | Schéma d'ensemble du catalogue à régénérer | Sébastien Delpeuch |
+| 0.14 | 22/12/2026 | Pull requests de Renovate | Sébastien Delpeuch |
 
 ## Objet
 
@@ -97,6 +98,19 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 7. Ouvrir une pull request. Le workflow `internal.yml` tourne sur le code de la branche, avec les seuls jobs concernés par la modification ; son job `internal` doit être vert. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`.
 
 8. Fusionner. Pendant le pilote, la fusion s'applique aussitôt aux appelants : surveiller le premier run de chaque appelant de REF-001 touché par le changement.
+
+# Pull requests de Renovate
+
+Renovate propose les montées de version, le premier lundi du mois. Sa configuration n'est pas dans ce dépôt. Il ne fusionne seul que les hooks pre-commit, si `internal.yml` est vert ; le reste attend une revue, parce qu'une fusion touche tous les appelants.
+
+| Pull request | À faire avant de fusionner |
+| ------------------------------ | ---------------------------------------------------------- |
+| Groupe mensuel (actions courantes, image pre-commit, Helm) | lire les changements des versions majeures, `internal.yml` vert |
+| tagpr, `softprops/action-gh-release`, `marocchino/sticky-pull-request-comment` | lire les changements : ces actions reçoivent un jeton en écriture ; pour les deux premières, essai sur le dépôt séparé (étape 4) |
+| yq | ajouter les sommes SHA-256 de la version dans `deploy/helm-setup/action.yml`, sans quoi la CI reste rouge |
+| Image Zephyr | accord de l'équipe Zephyr |
+
+Renovate change aussi la valeur par défaut écrite dans les fiches, mais pas leur révision ni leur historique : les compléter sur la branche de la pull request (étape 5). Les images des jobs (`python`, `ros`, `ubuntu`), kubectl et l'image du moteur de documents se changent à la main.
 
 # Vérification
 
