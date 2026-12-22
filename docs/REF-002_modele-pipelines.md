@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.10
+revision: 0.11
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -26,6 +26,7 @@ date: Décembre 2026
 | 0.8 | 17/12/2026 | Type `artifact-trunk` construit pour les images Docker, concurrence par run | Sébastien Delpeuch |
 | 0.9 | 17/12/2026 | Domaine d'actions `doc` | Sébastien Delpeuch |
 | 0.10 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : PDF dans le type `artifact-trunk`, thématique `doc`, concurrence | Sébastien Delpeuch |
+| 0.11 | 22/12/2026 | Domaine d'actions `ros` construit | Sébastien Delpeuch |
 
 ## Objet
 
@@ -115,7 +116,7 @@ GitHub n'accepte les workflows qu'à plat dans `.github/workflows/`. Constaté l
 | `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-driver-ci`) |
 | `internal.yml` | CI de ce dépôt, jamais appelée par les projets : un seul fichier, une section par partie du dépôt |
 
-Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `version`, `delivery`, `deploy`, `doc`, `python`, `zephyr`, `ros`), un sous-dossier par action. Les projets de test d'un domaine vont dans `<domaine>/fixtures/`.
+Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `version`, `delivery`, `deploy`, `doc`, `python`, `zephyr`, `ros`), un sous-dossier par action. Les projets de test d'un domaine vont dans `<domaine>/fixtures/`. Le domaine `ros` contient les actions `setup`, `lint`, `build` et `test`, qui travaillent dans le même job sur un workspace colcon `ws`.
 
 # Résolution des appels et versions
 

@@ -30,6 +30,13 @@ name: internal
 #   command, a Mermaid diagram that cannot be drawn, an image that is absent;
 #   then pipeline-doc-artifact-trunk on the documents of docs/, which makes
 #   sure that they compile
+# - ros: ros/setup, ros/lint, ros/build and ros/test in the ros:jazzy-ros-base
+#   image on a workspace of two packages (one ament_python, one ament_cmake)
+#   plus a repository imported with a .repos file: the reports and the
+#   coverage are checked, a tree with COLCON_IGNORE is left alone; four cases
+#   are refused with the real tools, each with its own message: a package.xml
+#   without version, a dependency that rosdep cannot find, a failing test, a
+#   directory without package
 # - changes: on a pull request, the gated jobs (if: on needs.changes.outputs.run)
 #   only run if the change touches what they use (scripts/internal_changes.py);
 #   on push, schedule and manual runs, every job runs
@@ -72,7 +79,7 @@ jobs:
         # Needed by the tests of deploy/helm-setup/chart-args.sh.
         run: apt-get update -qq && apt-get install -y -qq jq
       - name: Test the structure lint
-        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ -q
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
       - name: Check the gates of internal.yml
@@ -764,6 +771,138 @@ jobs:
     with:
       source-directory: docs
 
+  # --- ros -------------------------------------------------------------------
+  # ros-actions runs in a ROS 2 image, as a project does, and calls the actions
+  # by local path, so the version of the pull request is the one tested.
+
+  ros-actions:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'ros-actions')
+    runs-on: sonu-github-arc
+    timeout-minutes: 45
+    container:
+      image: ros:jazzy-ros-base
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the workspace
+        uses: ./ros/setup
+        with:
+          source-directory: ros/fixtures/workspace
+          repos-file: ros/fixtures/workspace.repos
+      - name: Lint the fixture packages
+        uses: ./ros/lint
+        with:
+          # Not ws/src: the imported repositories are not ours to lint.
+          path: ros/fixtures/workspace
+      - name: Build the workspace
+        uses: ./ros/build
+        with:
+          cache-scope: internal
+      - name: Test the workspace
+        uses: ./ros/test
+        with:
+          artifact-name: ros-test-reports-internal
+      - name: Check the workspace and the reports
+        run: |
+          failed=0
+          check() {
+            if ! "$@"; then
+              echo "::error title=ros-actions::Check failed: $*"
+              failed=1
+            fi
+          }
+          check test -f ws/src/example_interfaces/package.xml
+          check test -f ws/src/project/sample_pkg/package.xml
+          check test -f ws/src/project/sample_cpp_pkg/package.xml
+          check test -d ws/install/sample_pkg
+          check test -d ws/install/sample_cpp_pkg
+          # The tree of COLCON_IGNORE is neither built nor linted.
+          check test ! -e ws/build/broken_pkg
+          check test ! -e ws/install/broken_pkg
+          ls -R ws/test-reports
+          for package in sample_pkg sample_cpp_pkg; do
+            check test -n "$(find ws/test-reports -name "*.xml" -path "*$package*" -print -quit)"
+          done
+          check test -n "$(find ws/test-reports -name 'coverage.xml' -print -quit)"
+          check test -n "$(find ws/test-reports -name 'coverage-gcovr.xml' -print -quit)"
+          exit "$failed"
+      # The refusals call the scripts directly: each one must exit with 1 and give
+      # its own message, so that an unrelated failure is not taken for the
+      # expected refusal.
+      - name: Check that the four refusals happen, each for its cause
+        run: |
+          failed=0
+          # The refusals must not add their tables to the summary of the run.
+          export GITHUB_STEP_SUMMARY=/dev/null
+          package_xml() {
+            printf '<?xml version="1.0"?>\n<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>\n<package format="3">\n  <name>%s</name>\n%b  <description>Refusal case.</description>\n  <maintainer email="sonu@catie.fr">CATIE</maintainer>\n  <license>Apache-2.0</license>\n%b  <export><build_type>ament_python</build_type></export>\n</package>\n' "$1" "$2" "$3"
+          }
+          python_package() {
+            # $1 directory, $2 name, $3 extra package.xml lines
+            mkdir -p "$1/$2/$2" "$1/$2/test" "$1/$2/resource"
+            : > "$1/$2/resource/$2"
+            : > "$1/$2/$2/__init__.py"
+            package_xml "$2" "  <version>0.1.0</version>\n" "$3" > "$1/$2/package.xml"
+            printf 'from setuptools import find_packages, setup\nsetup(name="%s", version="0.1.0", packages=find_packages(exclude=["test"]), data_files=[("share/ament_index/resource_index/packages", ["resource/%s"]), ("share/%s", ["package.xml"])], install_requires=["setuptools"], extras_require={"test": ["pytest"]}, zip_safe=True, maintainer="CATIE", maintainer_email="sonu@catie.fr", description="Refusal case.", license="Apache-2.0")\n' "$2" "$2" "$2" > "$1/$2/setup.py"
+            printf '[develop]\nscript_dir=$base/lib/%s\n[install]\ninstall_scripts=$base/lib/%s\n' "$2" "$2" > "$1/$2/setup.cfg"
+          }
+          # report <name> <exit code> <expected message> <output>
+          report() {
+            local name=$1 code=$2 message=$3 output=$4
+            echo "::group::$name (exit $code)"
+            # The refusals are expected: neutralise the "::error " prefix so the runner does not annotate them.
+            sed 's/::error /error /' <<<"$output"
+            echo "::endgroup::"
+            if [ "$code" -ne 1 ]; then
+              echo "::error title=ros-actions::Case '$name': exit code $code, expected 1."
+              failed=1
+            elif ! grep -qF "$message" <<<"$output"; then
+              echo "::error title=ros-actions::Case '$name': refused, but without the message '$message'."
+              failed=1
+            fi
+          }
+
+          # 1. A package.xml without <version>, seen by the linter.
+          dir=$(mktemp -d refused-lint.XXXXXX)
+          mkdir "$dir/no_version"
+          package_xml no_version "" "" > "$dir/no_version/package.xml"
+          code=0
+          output=$(LINT_PATH="$dir" bash ros/lint/lint.sh 2>&1) || code=$?
+          report "invalid package.xml" "$code" "package.xml" "$output"
+          rm -rf "$dir"
+
+          # 2. A dependency that rosdep cannot resolve.
+          dir=$(mktemp -d refused-rosdep.XXXXXX)
+          python_package "$dir" needs_nothing "  <depend>no_such_rosdep_key</depend>\n"
+          rm -rf ws
+          code=0
+          output=$(SOURCE_DIRECTORY="$dir" bash ros/setup/setup.sh 2>&1) || code=$?
+          report "unresolvable dependency" "$code" "no_such_rosdep_key" "$output"
+          rm -rf "$dir" ws
+
+          # 3. A failing test, through setup, build and test.
+          dir=$(mktemp -d refused-test.XXXXXX)
+          python_package "$dir" failing_pkg "  <test_depend>python3-pytest</test_depend>\n"
+          printf 'def test_fails():\n    assert False\n' > "$dir/failing_pkg/test/test_fails.py"
+          rm -rf ws
+          code=0
+          output=$(
+            SOURCE_DIRECTORY="$dir" bash ros/setup/setup.sh 2>&1 &&
+              CCACHE_DIR="$PWD/.ccache" bash ros/build/build.sh 2>&1 &&
+              bash ros/test/test.sh 2>&1
+          ) || code=$?
+          report "failing test" "$code" "test_fails" "$output"
+          rm -rf "$dir" ws
+
+          # 4. A directory without any package.
+          dir=$(mktemp -d refused-empty.XXXXXX)
+          printf 'Not a package.\n' > "$dir/README.md"
+          code=0
+          output=$(SOURCE_DIRECTORY="$dir" bash ros/setup/setup.sh 2>&1) || code=$?
+          report "no package" "$code" "No ROS package in" "$output"
+          rm -rf "$dir" ws
+          exit "$failed"
+
   # --- result ----------------------------------------------------------------
   # Single check to require on pull requests: it fails if any section failed
   # or was cancelled. scripts/internal_report.py explains each failure (failed
@@ -803,6 +942,7 @@ jobs:
       - docker-delivery-check
       - doc-build
       - doc-pipeline
+      - ros-actions
       - service-cleanup
     runs-on: sonu-github-arc
     timeout-minutes: 5

@@ -1,0 +1,37 @@
+name: ros-test
+description: Test the colcon workspace ws built by ros/build, summarise the results and the coverage, and keep the reports as an artifact.
+
+# Expects ros/build to have run in the same job, as root in a ROS 2 image (gcovr and pytest-cov are
+# installed on demand). The reports go to ws/test-reports and are uploaded even when a test fails.
+# Never reads the triggering event.
+
+inputs:
+  distribution:
+    description: ROS distribution; empty for the one of the image (ROS_DISTRO)
+    required: false
+    default: ""
+  report-title:
+    description: Title of the Markdown summary; empty for "Tests ROS 2 (<distribution>)"
+    required: false
+    default: ""
+  artifact-name:
+    description: Name of the artifact that holds the JUnit and coverage reports
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Test the workspace
+      shell: bash
+      env:
+        DISTRIBUTION: ${{ inputs.distribution }}
+        REPORT_TITLE: ${{ inputs.report-title }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/test.sh"
+    - name: Keep the reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ws/test-reports
+        overwrite: true

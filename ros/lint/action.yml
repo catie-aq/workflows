@@ -1,0 +1,27 @@
+name: ros-lint
+description: Check the package.xml and the CMakeLists.txt of the ROS 2 packages of a source tree, without building them.
+
+# Expects the repository to be checked out and to run in a ROS 2 image (ros:<distribution>-ros-base
+# holds ament_xmllint and ament_lint_cmake; nothing is installed). Trees marked COLCON_IGNORE or
+# AMENT_IGNORE are skipped. Never reads the triggering event.
+
+inputs:
+  path:
+    description: Source tree to check, relative to the repository root (ws/src once ros/setup has run)
+    required: false
+    default: ws/src
+  distribution:
+    description: ROS distribution; empty for the one of the image (ROS_DISTRO)
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Lint the packages
+      shell: bash
+      env:
+        LINT_PATH: ${{ inputs.path }}
+        DISTRIBUTION: ${{ inputs.distribution }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/lint.sh"
