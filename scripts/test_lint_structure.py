@@ -1,5 +1,7 @@
 """Tests for lint_structure.py."""
 
+import html
+import json
 from pathlib import Path
 
 import lint_structure
@@ -423,3 +425,45 @@ def test_other_folder_in_docs_is_refused(tmp_path):
     (repo / "docs" / "assets").mkdir()
     errors = lint_structure.check(repo)
     assert any("docs/assets" in e for e in errors)
+
+
+def add_overview(repo: Path, links: dict[str, list[str]]) -> None:
+    img = repo / "docs" / "img"
+    (img / "overview.png").write_bytes(b"png")
+    content = html.escape(json.dumps(links))
+    (img / "overview.html").write_text(
+        f'<meta name="{lint_structure.OVERVIEW_LINKS}" content="{content}">'
+    )
+    doc = doc_path(repo, "python-ci")
+    doc.write_text(doc.read_text() + "\n![Vue](img/overview.png)\n")
+
+
+def test_overview_that_follows_the_code_passes(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    links = lint_structure.read_links(repo)
+    assert links["pipeline-python-ci"] == ["python-ci"]
+    add_overview(repo, links)
+    assert lint_structure.check(repo) == []
+
+
+def test_overview_with_a_stale_call_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    add_overview(repo, lint_structure.read_links(repo) | {"pipeline-python-ci": []})
+    [error] = lint_structure.check(repo)
+    assert "overview.html: out of date for pipeline-python-ci;" in error
+
+
+def test_overview_without_a_workflow_is_refused(tmp_path):
+    repo = make_repo(tmp_path, PIPELINES)
+    links = lint_structure.read_links(repo)
+    del links["python-ci"]
+    add_overview(repo, links)
+    [error] = lint_structure.check(repo)
+    assert "out of date for python-ci;" in error
+
+
+def test_links_name_the_actions_of_a_workflow(tmp_path):
+    step = "      - uses: catie-aq/workflows/python/test@main\n"
+    files = {"python-ci.yml": WORKFLOW_OK + step, "internal.yml": WORKFLOW_OK + step}
+    repo = make_repo(tmp_path, files)
+    assert lint_structure.read_links(repo) == {"python-ci": ["python/test"]}

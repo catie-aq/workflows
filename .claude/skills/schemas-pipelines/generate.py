@@ -46,7 +46,7 @@ def inline(html: str) -> str:
     return html
 
 
-def render(html_path: Path, png_path: Path, height: int) -> None:
+def render(html_path: Path, png_path: Path, width: int, height: int) -> None:
     """Screenshot the page with a headless Chrome, transparent background."""
     chrome = os.environ.get("CHROME") or next(
         (
@@ -66,7 +66,7 @@ def render(html_path: Path, png_path: Path, height: int) -> None:
             "--hide-scrollbars",
             "--default-background-color=00000000",
             "--force-device-scale-factor=2",
-            f"--window-size=962,{height + 240}",  # header 214 + gap 24 + borders
+            f"--window-size={width},{height}",
             f"--screenshot={png_path}",
             html_path.as_uri(),
         ],
@@ -606,10 +606,10 @@ ros_nodes += "".join(
     node(B, T[i], *s)
     for i, s in enumerate(
         [
-            ("manifest", "Lint ROS 2", "package.xml, CMake"),
-            ("package", "rosdep", ".repos et système"),
-            ("package", "colcon build", "ccache, couverture"),
-            ("pytest", "colcon test", "tests et couverture"),
+            ("ros", "Lint ROS 2", "package.xml, CMake"),
+            ("ros", "rosdep", ".repos et système"),
+            ("ros", "colcon build", "ccache, couverture"),
+            ("ros", "colcon test", "tests et couverture"),
         ],
         start=1,
     )
@@ -638,7 +638,7 @@ specs.append(
         "sub": "Pour un projet ROS 2, sans livraison. Chaque événement lance les hooks pre-commit et le lint des paquets, puis compile et teste le workspace avec ses dépendances.",
         "pour": "projet ROS 2 (une distribution), sans livraison",
         "declenche": "les événements du <code>pipeline.yml</code> du projet (pull request, push sur main)",
-        "workflows": [("package", "ros-ci", "ci")],
+        "workflows": [("ros", "ros-ci", "ci")],
         "lanes": lane(
             "gb",
             30,
@@ -665,7 +665,8 @@ def main() -> None:
             continue
         html_path = OUT / f"{spec['slug']}.html"
         html_path.write_text(inline(build(spec)))
-        render(html_path, OUT / f"{spec['slug']}.png", spec["H"])
+        # 240: header 214 + gap 24 + borders
+        render(html_path, OUT / f"{spec['slug']}.png", 962, spec["H"] + 240)
         print(f"docs/img/{spec['slug']}.png")
 
 
