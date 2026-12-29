@@ -5,7 +5,11 @@
 
 #include <zephyr/dt-bindings/gpio/sixtron-header.h>
 
-/* Takes a pin chosen by the project: loaded by the CI, but not instantiated. */
+/* Takes a pin chosen by the project: left aside by the CI. The include does not
+ * exist on purpose: a build of this shield would fail.
+ */
+#include "missing.overlay"
+
 #define FIXTURE_SHIELD_ALT(port, led_pin) \
 	/ { \
 		fixture-shield-alt-leds-##port { \

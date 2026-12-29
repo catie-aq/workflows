@@ -1,5 +1,5 @@
 name: zephyr-shield
-description: Build the blinky sample of Zephyr with each shield of a repository.
+description: Build the blinky sample of Zephyr with each shield of a repository, except the *_alt ones.
 
 # Expects a west workspace (zephyr/init) made around the repository of the
 # shields, with the board (zephyr/manifest). The shields are found in the

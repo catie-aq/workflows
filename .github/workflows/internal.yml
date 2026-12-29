@@ -305,12 +305,12 @@ jobs:
           MANIFEST_DIR: workspace/project
           BOARD: zest_core_stm32l4a6rg
         run: |
-          echo '#include "missing.overlay"' >> "$MANIFEST_DIR/boards/shields/fixture_shield/fixture_shield_alt.overlay"
+          echo '#include "missing.overlay"' >> "$MANIFEST_DIR/boards/shields/fixture_shield/fixture_shield.overlay"
           code=0
           output=$(bash zephyr/shield/shield.sh 2>&1) || code=$?
-          if [ "$code" -ne 1 ] || ! grep -qF 'These shields do not build: fixture_shield_alt.' <<<"$output"; then
+          if [ "$code" -ne 1 ] || ! grep -qF 'These shields do not build: fixture_shield.' <<<"$output"; then
             echo "$output"
-            echo "::error title=zephyr-actions::Exit code $code: expected 1, with fixture_shield_alt as the only failure."
+            echo "::error title=zephyr-actions::Exit code $code: expected 1, with fixture_shield as the only failure."
             exit 1
           fi
 

@@ -73,12 +73,25 @@ def test_macro_defined_in_an_included_file_is_found(tmp_path):
 
 
 def test_macro_with_other_parameters_is_not_instantiated(tmp_path):
-    root = project(tmp_path, {"zest_alt": "#define ZEST_ALT(port, irq) x\n"})
+    root = project(tmp_path, {"zest_irq": "#define ZEST_IRQ(port, irq) x\n"})
     result, log = run(tmp_path, root)
     assert result.returncode == 0
-    assert "--shield zest_alt" in log
-    assert "ZEST_ALT(" not in log
-    assert "::notice title=zephyr-shield::Shield 'zest_alt'" in result.stdout
+    assert "--shield zest_irq" in log
+    assert "ZEST_IRQ(" not in log
+    assert "::notice title=zephyr-shield::Shield 'zest_irq'" in result.stdout
+
+
+def test_alternate_shields_are_left_aside(tmp_path):
+    root = project(tmp_path, {"zest": "", "zest_alt": "", "zest_v2_alt": ""})
+    result, log = run(tmp_path, root)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--shield zest " in log
+    assert "zest_alt" not in log
+    assert "zest_v2_alt" not in log
+    assert "Not built, pins chosen by the project: zest_alt zest_v2_alt." in (
+        result.stdout
+    )
+    assert "1 shield(s) built." in result.stdout
 
 
 def test_a_failure_does_not_hide_the_next_shields(tmp_path):
@@ -89,6 +102,14 @@ def test_a_failure_does_not_hide_the_next_shields(tmp_path):
     assert "::error title=zephyr-shield::These shields do not build: a." in (
         result.stdout
     )
+
+
+def test_a_repository_with_alternate_shields_only_is_refused(tmp_path):
+    root = project(tmp_path, {"zest_alt": ""})
+    result, log = run(tmp_path, root)
+    assert result.returncode == 1
+    assert "::error title=zephyr-shield::No shield" in result.stdout
+    assert log == ""
 
 
 def test_a_repository_without_shield_is_refused(tmp_path):

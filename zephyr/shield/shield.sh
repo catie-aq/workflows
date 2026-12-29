@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Build the blinky sample of Zephyr with each shield of a repository. A shield
-# is a file boards/shields/<directory>/<shield>.overlay. A 6TRON shield defines
-# a macro NAME(port): it is instantiated on port 1, so that its nodes are
-# compiled. A macro that takes other parameters (pins chosen by the project)
-# cannot be: the shield is then only loaded.
+# is a file boards/shields/<directory>/<shield>.overlay. Those named *_alt are
+# left aside: their macro takes pins that only a project can choose. A 6TRON
+# shield defines a macro NAME(port): it is instantiated on port 1, so that its
+# nodes are compiled. A macro that takes other parameters cannot be: the shield
+# is then only loaded.
 #
 # Environment:
 #   MANIFEST_DIR  repository of the shields, in a west workspace
@@ -13,9 +14,19 @@ set -euo pipefail
 
 cd "$MANIFEST_DIR"
 shopt -s nullglob
-overlays=(boards/shields/*/*.overlay)
+overlays=()
+alternates=()
+for overlay in boards/shields/*/*.overlay; do
+  case "$overlay" in
+    *_alt.overlay) alternates+=("$(basename "$overlay" .overlay)") ;;
+    *) overlays+=("$overlay") ;;
+  esac
+done
+if [ ${#alternates[@]} -gt 0 ]; then
+  echo "::notice title=zephyr-shield::Not built, pins chosen by the project: ${alternates[*]}."
+fi
 if [ ${#overlays[@]} -eq 0 ]; then
-  echo "::error title=zephyr-shield::No shield (boards/shields/*/*.overlay) in '$MANIFEST_DIR'. See zephyr/shield/README.md in catie-aq/workflows."
+  echo "::error title=zephyr-shield::No shield (boards/shields/*/*.overlay, *_alt excluded) in '$MANIFEST_DIR'. See zephyr/shield/README.md in catie-aq/workflows."
   exit 1
 fi
 sample="$(west topdir)/zephyr/samples/basic/blinky"

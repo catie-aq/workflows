@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.23
+revision: 0.24
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -39,6 +39,7 @@ date: Décembre 2026
 | 0.21 | 22/12/2026 | `version-python` renommé `version-plan` ; phase version des applications Zephyr ; `pipeline-zephyr-artifact-release`, workflow `delivery-zephyr`, action `zephyr/collect`, contrôles de release de `zephyr/build`, essais de la section zephyr | Sébastien Delpeuch |
 | 0.22 | 29/12/2026 | Résultats des essais de `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
 | 0.23 | 29/12/2026 | Action `zephyr/manifest-update` et son essai dans la section zephyr | Sébastien Delpeuch |
+| 0.24 | 29/12/2026 | `zephyr/shield` : variantes `_alt` laissées de côté | Sébastien Delpeuch |
 
 ## Objet
 
@@ -126,7 +127,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-artifact-release` 
 | [`zephyr/collect`](../zephyr/collect/README.md) | rassemble et nomme les fichiers firmware d'une release | `delivery-zephyr` | Sans appelant connu |
 | [`zephyr/twister`](../zephyr/twister/README.md) | compile les samples d'un module avec Twister | `zephyr-driver-ci` | Pilote |
 | [`zephyr/board`](../zephyr/board/README.md) | compile les tests de Zephyr adaptés à chaque carte d'un dépôt | `zephyr-board-ci` | Sans appelant connu |
-| [`zephyr/shield`](../zephyr/shield/README.md) | compile `blinky` avec chaque shield d'un dépôt | `zephyr-shield-ci` | Sans appelant connu |
+| [`zephyr/shield`](../zephyr/shield/README.md) | compile `blinky` avec chaque shield d'un dépôt, sauf les variantes `_alt` | `zephyr-shield-ci` | Sans appelant connu |
 | [`ros/setup`](../ros/setup/README.md) | prépare le workspace colcon : sources, dépôts d'un `.repos`, dépendances avec rosdep | `ros-ci` | Pilote |
 | [`ros/lint`](../ros/lint/README.md) | contrôle les `package.xml` et les `CMakeLists.txt` sans compiler | `ros-ci` | Pilote |
 | [`ros/build`](../ros/build/README.md) | compile le workspace avec couverture et cache ccache | `ros-ci` | Pilote |
