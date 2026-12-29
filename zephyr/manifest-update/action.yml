@@ -1,0 +1,39 @@
+name: zephyr-manifest-update
+description: Move the revisions of a west manifest to the last commit of each repository.
+
+# Changes the manifest in place and writes a summary; the caller commits, opens
+# the pull request and picks its token. Runs in any image with Python 3.
+# Never reads the triggering event.
+
+inputs:
+  manifest:
+    description: Path of the west manifest, changed in place
+    required: false
+    default: west.yml
+  token:
+    description: Token that can read the repositories of the manifest
+    required: true
+
+outputs:
+  summary:
+    description: Absolute path of the summary (Markdown), as seen by the job
+    value: ${{ steps.update.outputs.summary }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install PyYAML if the image does not have it
+      shell: bash
+      run: |
+        python3 -I -c 'import yaml' 2>/dev/null ||
+          python3 -m pip install --no-cache-dir --quiet --disable-pip-version-check --root-user-action ignore \
+            --target "$RUNNER_TEMP/zephyr-manifest-update" pyyaml==6.0.2
+    - name: Update the revisions
+      id: update
+      shell: bash
+      env:
+        MANIFEST: ${{ inputs.manifest }}
+        TOKEN: ${{ inputs.token }}
+      # -I: no file of the project can be imported in place of a module.
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: python3 -I "$GITHUB_ACTION_PATH/manifest_update.py"
