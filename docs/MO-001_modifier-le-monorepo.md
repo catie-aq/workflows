@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.19
+revision: 0.20
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -35,12 +35,13 @@ date: Décembre 2026
 | 0.17 | 29/12/2026 | Action `zephyr/manifest-update` testée en chemin local | Sébastien Delpeuch |
 | 0.18 | 29/12/2026 | Propriétaires par domaine dans `.github/CODEOWNERS` | Sébastien Delpeuch |
 | 0.19 | 29/12/2026 | Protection de `main`, fusion par rebase, `.github/CODEOWNERS` retiré jusqu'à la `v1` | Sébastien Delpeuch |
+| 0.20 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
 Ce mode opératoire décrit comment ajouter, modifier ou supprimer un pipeline, un workflow ou une action de ce dépôt, avec ses tests et sa doc, sans casser les projets qui l'utilisent.
 
-Le risque : jusqu'à la `v1`, les projets appellent `@main`, et les workflows appellent les actions en `@main`. Une fusion sur `main` s'applique au prochain run de tous les appelants, déploiements compris (REF-002, Résolution des appels et versions).
+Le risque : les projets appellent `@v1`. Une fusion sur `main` ne les touche pas, mais une nouvelle version, qui déplace le tag `v1`, s'applique au prochain run de tous les appelants, déploiements compris (REF-002, Résolution des appels et versions).
 
 # Quand l'utiliser
 
@@ -73,7 +74,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
    Une nouvelle thématique part du code de l'ancien dépôt qui la couvre (`ros_workflows`, `zephyr_workflows`…), qui donne les commandes, images et pièges déjà connus.
 
-3. Écrire le code en respectant les règles de frontière (REF-002) : le pipeline seul lit l'événement, sans `steps:` ; un workflow n'appelle que des actions ; une action est composite, donne un `shell` à chaque `run`, passe ses entrées par `env:` plutôt que de les insérer dans le script. Commentaires et messages en anglais. Jusqu'à la `v1`, une action du dépôt s'appelle en `catie-aq/workflows/<domaine>/<action>@main`.
+3. Écrire le code en respectant les règles de frontière (REF-002) : le pipeline seul lit l'événement, sans `steps:` ; un workflow n'appelle que des actions ; une action est composite, donne un `shell` à chaque `run`, passe ses entrées par `env:` plutôt que de les insérer dans le script. Commentaires et messages en anglais. Dans un workflow, une action du dépôt s'appelle en `$/<domaine>/<action>` : elle est prise au même commit que le workflow, donc la pull request teste les actions qu'elle modifie.
 
 4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Un changement de comportement d'un élément existant (entrée, tag, étape) a aussi son test dans `internal.yml` : un appel qui l'active et une vérification de son effet. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
 

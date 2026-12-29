@@ -19,13 +19,13 @@ jobs:
   build:
     runs-on: x
     steps:
-      - uses: catie-aq/workflows/zephyr/build@main
+      - uses: $/zephyr/build
 """
 ACTION = """\
 runs:
   using: composite
   steps:
-    - uses: catie-aq/workflows/ci/common@main
+    - uses: $/ci/common
     - run: echo
       shell: bash
 """

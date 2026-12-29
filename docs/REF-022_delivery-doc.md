@@ -3,7 +3,7 @@ titre: Livraison de documents PDF
 projet_id: REF-022
 projet_name: Livraison de documents PDF
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 21/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -55,7 +56,7 @@ Job `documents` (runner `sonu-github-arc`, délai de 30 minutes, conteneur `doc-
 
 # Dépendances
 
-- `catie-aq/workflows/doc/build@main`.
+- `$/doc/build`.
 - `actions/checkout@v4` et `actions/upload-artifact@v4`.
 
 # Points d'attention

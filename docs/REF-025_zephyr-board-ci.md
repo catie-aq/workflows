@@ -3,7 +3,7 @@ titre: Workflow zephyr-board-ci
 projet_id: REF-025
 projet_name: Workflow zephyr-board-ci
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -58,11 +59,10 @@ Aucune.
 
 # Dépendances
 
-- `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/zephyr/manifest@main`, `catie-aq/workflows/zephyr/init@main`, `catie-aq/workflows/zephyr/board@main`.
+- `$/ci/pre-commit`, `$/zephyr/manifest`, `$/zephyr/init`, `$/zephyr/board`.
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - Un dépôt de carte qui a déjà son propre `west.yml` n'est pas pris en charge (l'action `zephyr/manifest` échoue).
 - Les tests sont compilés, pas exécutés : aucune carte n'est branchée.
 - Toutes les cartes du dépôt passent dans un seul job, limité à 180 minutes. La durée dépend des périphériques déclarés : de 6 à 72 minutes par carte avec l'ancien workflow (constaté le 22/12/2026).

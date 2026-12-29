@@ -3,7 +3,7 @@ titre: Pipeline Python ci
 projet_id: REF-004
 projet_name: Pipeline Python ci
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 | 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -36,7 +37,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@v1
     with:
       tool: uv
     secrets: inherit

@@ -27,4 +27,4 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run pre-commit
-        uses: catie-aq/workflows/ci/pre-commit@main
+        uses: $/ci/pre-commit

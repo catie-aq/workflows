@@ -18,7 +18,7 @@ steps:
       fetch-depth: 0
       persist-credentials: false
   - id: plan
-    uses: catie-aq/workflows/version/tagpr@main
+    uses: catie-aq/workflows/version/tagpr@v1
     with:
       mode: plan
       tool: uv

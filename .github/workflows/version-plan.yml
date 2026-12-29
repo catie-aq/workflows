@@ -8,9 +8,8 @@ name: version-plan
 # commit is its merge. Nothing is tagged nor published here: see version-publish.
 # Never reads the triggering event: the pipeline gives the pull request number and the commit.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private: a relative path resolves in the caller repository. They switch to
-# relative paths when the repository becomes public.
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -84,7 +83,7 @@ jobs:
 
       - name: Check the labels
         id: check
-        uses: catie-aq/workflows/version/prerelease@main
+        uses: $/version/prerelease
         with:
           mode: check
           pull-request: ${{ inputs.pull-request }}
@@ -136,7 +135,7 @@ jobs:
       # Created here and not on a pull request: they exist as soon as the project
       # has merged its caller file, and a fork never needs to write.
       - name: Create the missing labels
-        uses: catie-aq/workflows/version/prerelease@main
+        uses: $/version/prerelease
         with:
           mode: labels
           prereleases: ${{ inputs.tool != 'zephyr' }}
@@ -144,7 +143,7 @@ jobs:
 
       - name: Update the release pull request or plan the release
         id: plan
-        uses: catie-aq/workflows/version/tagpr@main
+        uses: $/version/tagpr
         with:
           mode: plan
           tool: ${{ inputs.tool }}

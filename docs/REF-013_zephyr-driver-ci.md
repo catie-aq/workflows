@@ -3,7 +3,7 @@ titre: Workflow zephyr-driver-ci
 projet_id: REF-013
 projet_name: Workflow zephyr-driver-ci
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -63,11 +64,10 @@ Aucune.
 
 # Dépendances
 
-- `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/zephyr/manifest@main`, `catie-aq/workflows/zephyr/init@main`, `catie-aq/workflows/zephyr/twister@main`.
+- `$/ci/pre-commit`, `$/zephyr/manifest`, `$/zephyr/init`, `$/zephyr/twister`.
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - Un driver qui a déjà son propre `west.yml` n'est pas encore pris en charge (l'action `zephyr/manifest` échoue).
 - Les versions de Zephyr et du manifeste 6TRON sont déduites de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)).
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).

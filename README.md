@@ -4,7 +4,7 @@
 
 Pipelines GitHub Actions partagés des projets du [CATIE](https://www.catie.fr) : Python, Zephyr, ROS 2, images Docker, services déployés avec Helm et documents PDF. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt. Le pipeline fait la CI et, selon son type, la version, la livraison et le déploiement.
 
-La version `v1` n'est pas encore publiée. D'ici là, les pipelines s'appellent en `@main` : une modification de ce dépôt s'applique aussitôt aux projets. Le statut de chaque pipeline est dans [REF-001](docs/REF-001_catalogue.md).
+Les pipelines s'appellent en `@v1` : les corrections et les ajouts compatibles arrivent sans rien changer au projet. Le statut de chaque pipeline est dans [REF-001](docs/REF-001_catalogue.md).
 
 ## Choisir son pipeline
 
@@ -28,7 +28,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@v1
     with:
       tool: uv
     secrets: inherit
@@ -57,36 +57,36 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.16 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.19 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.25 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.16 | En vigueur |
-| [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
-| [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
-| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.4 | En vigueur |
-| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.4 | En vigueur |
-| [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.5 | En vigueur |
-| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.4 | En vigueur |
-| [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.2 | En vigueur |
-| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.2 | En vigueur |
-| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.4 | En vigueur |
-| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.4 | En vigueur |
-| [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.3 | Brouillon (points « À vérifier » restants) |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.17 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.20 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.26 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.17 | En vigueur |
+| [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.5 | En vigueur |
+| [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.4 | En vigueur |
+| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.5 | En vigueur |
+| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.5 | En vigueur |
+| [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.6 | En vigueur |
+| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.5 | En vigueur |
+| [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.3 | En vigueur |
+| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.3 | En vigueur |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.5 | En vigueur |
+| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.5 | En vigueur |
+| [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.4 | Brouillon (points « À vérifier » restants) |
 | [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
-| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.2 | En vigueur |
-| [REF-016](docs/REF-016_version-plan.md) | Workflow `version-plan` | 0.4 | En vigueur |
-| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.3 | En vigueur |
-| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.4 | Brouillon (points « À vérifier » restants) |
-| [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.1 | En vigueur |
-| [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.1 | En vigueur |
-| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.2 | En vigueur |
-| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.2 | En vigueur |
-| [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.1 | En vigueur |
-| [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.1 | En vigueur |
-| [REF-025](docs/REF-025_zephyr-board-ci.md) | Workflow `zephyr-board-ci` | 0.1 | En vigueur |
-| [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.2 | En vigueur |
-| [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
-| [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.2 | En vigueur |
+| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.3 | En vigueur |
+| [REF-016](docs/REF-016_version-plan.md) | Workflow `version-plan` | 0.5 | En vigueur |
+| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.4 | En vigueur |
+| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.5 | Brouillon (points « À vérifier » restants) |
+| [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.2 | En vigueur |
+| [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.2 | En vigueur |
+| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.3 | En vigueur |
+| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.3 | En vigueur |
+| [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.2 | En vigueur |
+| [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.2 | En vigueur |
+| [REF-025](docs/REF-025_zephyr-board-ci.md) | Workflow `zephyr-board-ci` | 0.2 | En vigueur |
+| [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.3 | En vigueur |
+| [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.3 | Brouillon (points « À vérifier » restants) |
+| [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.3 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

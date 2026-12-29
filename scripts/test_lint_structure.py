@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import lint_structure
+import pytest
 import yaml
 
 WORKFLOW_OK = """\
@@ -176,7 +177,7 @@ runs:
 
 WORKFLOW_USING_ACTION = WORKFLOW_OK.replace(
     "      - run: echo ok\n",
-    "      - uses: catie-aq/workflows/python/test@main\n        with: {tool: uv}\n",
+    "      - uses: $/python/test\n        with: {tool: uv}\n",
 )
 
 
@@ -204,22 +205,20 @@ def test_workflow_using_a_missing_action_is_refused(tmp_path):
     assert any("python/test" in e and "does not exist" in e for e in errors)
 
 
-def test_action_of_this_repository_on_another_ref_is_refused(tmp_path):
-    bad = WORKFLOW_USING_ACTION.replace("python/test@main", "python/test@v1")
+@pytest.mark.parametrize(
+    ("uses", "message"),
+    [
+        ("./python/test", "resolves in the caller repository"),
+        ("catie-aq/workflows/python/test@main", "may run another commit"),
+        ("$/python/test@v1", "takes no @ref"),
+    ],
+)
+def test_action_of_this_repository_in_another_form_is_refused(tmp_path, uses, message):
+    bad = WORKFLOW_USING_ACTION.replace("$/python/test", uses)
     repo = make_repo(tmp_path, {"python-ci.yml": bad})
     add_action(repo, "python/test")
-    errors = lint_structure.check(repo)
-    assert any("@main" in e for e in errors)
-
-
-def test_workflow_using_a_local_action_path_is_refused(tmp_path):
-    bad = WORKFLOW_USING_ACTION.replace(
-        "catie-aq/workflows/python/test@main", "./python/test"
-    )
-    repo = make_repo(tmp_path, {"python-ci.yml": bad})
-    add_action(repo, "python/test")
-    errors = lint_structure.check(repo)
-    assert any("caller" in e for e in errors)
+    [error] = lint_structure.check(repo)
+    assert message in error
 
 
 def test_action_without_readme_is_refused(tmp_path):
@@ -463,7 +462,7 @@ def test_overview_without_a_workflow_is_refused(tmp_path):
 
 
 def test_links_name_the_actions_of_a_workflow(tmp_path):
-    step = "      - uses: catie-aq/workflows/python/test@main\n"
+    step = "      - uses: $/python/test\n"
     files = {"python-ci.yml": WORKFLOW_OK + step, "internal.yml": WORKFLOW_OK + step}
     repo = make_repo(tmp_path, files)
     assert lint_structure.read_links(repo) == {"python-ci": ["python/test"]}

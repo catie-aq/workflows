@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.25
+revision: 0.26
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -41,6 +41,7 @@ date: Décembre 2026
 | 0.23 | 29/12/2026 | Action `zephyr/manifest-update` et son essai dans la section zephyr | Sébastien Delpeuch |
 | 0.24 | 29/12/2026 | `zephyr/shield` : variantes `_alt` laissées de côté | Sébastien Delpeuch |
 | 0.25 | 29/12/2026 | Adresse du cluster masquée dans les logs | Sébastien Delpeuch |
+| 0.26 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -170,14 +171,14 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 # Points d'attention
 
 - `pipeline-ros-ci` remplace `ros2.yml` de `ros_workflows`, qui reste en place tant que ses appelants ne sont pas migrés.
-- Jusqu'à la `v1`, les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
+- Les appelants utilisent `@v1` ; un appelant resté sur `@main` reçoit chaque fusion aussitôt (REF-002, Résolution des appels et versions).
 - `service-trunk` prend en charge les secrets applicatifs (bloc `values`, GU-001), mais pas les sous-modules privés ni les arguments de construction Docker. Un secret défini dans un environment GitHub n'est pas lisible dans le bloc `values`, et une liste de values est remplacée en entier, pas fusionnée.
-- Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml` ; à passer en variable avant le passage du dépôt en public.
-- Avant le passage en public : les jobs de la section service de `internal.yml` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
+- Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml`.
+- Les jobs tournent sur des runners auto-hébergés, dont certains ont accès au cluster. Une pull request de fork ne reçoit pas les secrets, mais peut modifier le workflow : ses runs attendent l'approbation d'un mainteneur, à donner seulement après lecture du diff.
 - `deploy/helm-setup` masque dans les logs l'adresse du cluster, que `kubectl` et `helm` écrivent dans leurs erreurs de connexion. Le diagnostic de `deploy-helm` affiche encore les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
 - `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats et ce qui reste à vérifier. Les modes `plan` et `apply` de tagpr sont expérimentaux.
 - `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats et ce qui reste à vérifier, dont un firmware installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
 - La clé privée de l'App est un secret d'organisation. Une personne qui peut pousser une branche dans un dépôt où ce secret est partagé peut la lire depuis un workflow, puis créer un jeton pour tous les dépôts où l'App est installée. Ne partager le secret et n'installer l'App que sur les dépôts qui publient.
 - Deux actions tierces reçoivent le jeton de l'App SONU PR Bot, en écriture sur le dépôt appelant : `Songmu/tagpr` et `softprops/action-gh-release`, figées par SHA.
-- `.github/actionlint.yaml` masque trois messages d'actionlint 1.7.12, qui ne connaît ni la clé `queue` de `concurrency` ni l'entrée `client-id` de `actions/create-github-app-token@v3` (constaté le 16/12/2026). À retirer quand actionlint les connaîtra.
+- `.github/actionlint.yaml` masque quatre messages d'actionlint 1.7.12, qui ne connaît ni la clé `queue` de `concurrency`, ni l'entrée `client-id` de `actions/create-github-app-token@v3` (constaté le 16/12/2026), ni la forme `$/<domaine>/<action>` (constaté le 29/12/2026). À retirer quand actionlint les connaîtra.
 - `actions/checkout@v4` tourne sur Node.js 20, déprécié par GitHub (avertissement dans les runs).

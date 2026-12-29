@@ -20,7 +20,7 @@ jobs:
       image: ros:jazzy-ros-base
     steps:
       - uses: actions/checkout@v4
-      - uses: catie-aq/workflows/ros/setup@main
+      - uses: catie-aq/workflows/ros/setup@v1
         with:
           source-directory: .
           repos-file: deps.repos

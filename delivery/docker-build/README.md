@@ -13,7 +13,7 @@ Fichier : `delivery/docker-build/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: catie-aq/workflows/delivery/docker-build@main
+  - uses: catie-aq/workflows/delivery/docker-build@v1
     with:
       push: "true"
 ```

@@ -64,12 +64,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Helm
-        uses: catie-aq/workflows/deploy/helm-setup@main
+        uses: $/deploy/helm-setup
         with:
           cluster-access: "false"
 
       - name: Render the chart
-        uses: catie-aq/workflows/deploy/helm-template@main
+        uses: $/deploy/helm-template
         with:
           release: ${{ inputs.release }}
           namespace: ${{ inputs.namespace }}

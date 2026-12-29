@@ -12,7 +12,7 @@ Fichier : `zephyr/build/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/zephyr/build@main
+  - uses: catie-aq/workflows/zephyr/build@v1
     with:
       application: project/app
       board: zest_core_stm32l4a6rg

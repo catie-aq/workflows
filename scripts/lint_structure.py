@@ -14,8 +14,9 @@ Rules (see docs/REF-002_modele-pipelines.md):
 - a workflow never reads the triggering event and only calls actions;
 - an action lives in <domain>/<action>/, is composite, has a README.md, never
   reads the triggering event and gives a shell to each run step;
-- an action of this repository is referenced as catie-aq/workflows/<path>@main
-  (never ./<path>, which resolves in the caller repository) and exists.
+- an action of this repository is referenced as $/<path>, at the commit of the
+  workflow (never ./<path>, which resolves in the caller repository, nor
+  catie-aq/workflows/<path>@<ref>, which may be another commit), and exists.
 
 Documentation rules (see docs/MO-001_modifier-le-monorepo.md):
 - docs/ only holds <TYPE>-<NNN>_<slug>.md files (TYPE in GU, MO, REF), each with
@@ -69,10 +70,8 @@ ACTION_DOMAINS = (
     "ros",
     "zephyr",
 )
-SELF_PREFIX = "catie-aq/workflows/"
-# Temporary: while the repository is private, callers cannot check it out, so its
-# actions are referenced remotely on main (see REF-002).
-SELF_REF = "main"
+SELF_PREFIX = "$/"  # this repository, at the commit of the running workflow
+REMOTE_PREFIX = "catie-aq/workflows/"
 
 
 def is_internal(name: str) -> bool:
@@ -190,21 +189,19 @@ def check_interface(
 
 
 def check_step_uses(rel: Path, where: str, uses: str, root: Path) -> list[str]:
+    form = f"reference an action of this repository as {SELF_PREFIX}<domain>/<action>"
     if uses.startswith("./"):
-        return [
-            f"{rel}: {where}: {uses!r} resolves in the caller repository; reference an action of this repository as {SELF_PREFIX}<domain>/<action>@{SELF_REF}"
-        ]
+        return [f"{rel}: {where}: {uses!r} resolves in the caller repository; {form}"]
+    if uses.startswith(REMOTE_PREFIX):
+        return [f"{rel}: {where}: {uses!r} may run another commit; {form}"]
     if not uses.startswith(SELF_PREFIX):
         return []
-    path, _, ref = uses[len(SELF_PREFIX) :].partition("@")
-    errors = []
-    if ref != SELF_REF:
-        errors.append(
-            f"{rel}: {where}: actions of this repository are referenced with @{SELF_REF} until the first version, found {uses!r}"
-        )
+    path = uses.removeprefix(SELF_PREFIX)
+    if "@" in path:
+        return [f"{rel}: {where}: {uses!r} takes no @ref; {form}"]
     if not (root / path / "action.yml").is_file():
-        errors.append(f"{rel}: {where}: action {path} does not exist")
-    return errors
+        return [f"{rel}: {where}: action {path} does not exist"]
+    return []
 
 
 def check_steps(rel: Path, where: str, steps: list, root: Path) -> list[str]:
@@ -368,8 +365,8 @@ def read_links(root: Path) -> dict[str, list[str]]:
                 uses = str(item.get("uses", ""))
                 if uses.startswith("./.github/workflows/"):
                     called.add(Path(uses).stem)
-                elif uses.startswith("catie-aq/workflows/"):
-                    called.add(uses.removeprefix("catie-aq/workflows/").split("@")[0])
+                elif uses.startswith(SELF_PREFIX):
+                    called.add(uses.removeprefix(SELF_PREFIX))
         links[path.stem] = sorted(called)
     return links
 

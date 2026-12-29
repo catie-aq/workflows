@@ -3,7 +3,7 @@ titre: Pipeline doc-artifact-trunk
 projet_id: REF-021
 projet_name: Pipeline doc-artifact-trunk
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 21/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -40,7 +41,7 @@ permissions:
   contents: read
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-doc-artifact-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-doc-artifact-trunk.yml@v1
     with:
       source-directory: src
 ```

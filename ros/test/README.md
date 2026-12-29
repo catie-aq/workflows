@@ -14,7 +14,7 @@ Après `ros/build`, dans le même job à conteneur ROS 2 :
 
 ```yaml
     steps:
-      - uses: catie-aq/workflows/ros/test@main
+      - uses: catie-aq/workflows/ros/test@v1
         with:
           artifact-name: ros-test-reports-jazzy
 ```

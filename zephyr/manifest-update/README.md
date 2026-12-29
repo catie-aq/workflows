@@ -13,7 +13,7 @@ Fichier : `zephyr/manifest-update/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: catie-aq/workflows/zephyr/manifest-update@main
+  - uses: catie-aq/workflows/zephyr/manifest-update@v1
     id: update
     with:
       token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}

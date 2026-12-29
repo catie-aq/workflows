@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.16
+revision: 0.17
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -32,6 +32,7 @@ date: Décembre 2026
 | 0.14 | 22/12/2026 | Variantes Zephyr `board` et `shield` | Sébastien Delpeuch |
 | 0.15 | 22/12/2026 | `version-python` renommé `version-plan`, commun à Python et Zephyr ; pipeline `pipeline-zephyr-artifact-release` et ses secrets | Sébastien Delpeuch |
 | 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
+| 0.17 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -127,9 +128,9 @@ Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `versio
 
 Un pipeline appelle ses workflows en chemin local (`uses: ./.github/workflows/<fichier>`). Constaté le 07/12/2026 : depuis un projet, ce chemin désigne ce dépôt, au même commit que le pipeline appelé. Ce qu'un projet exécute est donc exactement ce qui a été testé ensemble.
 
-Les workflows appellent les actions en `catie-aq/workflows/<domaine>/<action>@main` tant que le dépôt est privé : un projet ne peut pas l'extraire pour utiliser ses actions au même commit (constaté le 08/12/2026). Conséquence : une pull request qui modifie une action est testée avec la version de `main`. Au passage en public, les actions seront appelées en `./<domaine>/<action>` après extraction du dépôt au commit du workflow, et le lint imposera cette forme.
+Un workflow appelle les actions en `$/<domaine>/<action>`. Cette forme désigne le dépôt qui contient le workflow, au commit en cours, sans extraction préalable ; `./` désignerait le dépôt du projet. Constaté le 29/12/2026 : dans la CI de ce dépôt, l'action est téléchargée au commit de la pull request, qui teste donc les actions qu'elle modifie. Le lint impose cette forme.
 
-Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus un tag `v1` déplacé à chaque version compatible. Les projets appelleront `@v1`. La `v1` n'est pas encore publiée : les appelants utilisent `@main`, et une fusion sur `main` s'applique aussitôt à eux.
+Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus un tag `v1` déplacé à chaque version compatible. Les projets appellent `@v1` : une fusion sur `main` ne les touche pas, le déplacement de `v1` si.
 
 # Concurrence
 

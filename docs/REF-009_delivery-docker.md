@@ -3,7 +3,7 @@ titre: Livraison d'image Docker
 projet_id: REF-009
 projet_name: Livraison d'image Docker
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 17/12/2026 | Entrée `test-file` : image démarrée avant d'être poussée ; appelé aussi par `pipeline-docker-artifact-trunk` ; jeton du job absent de `.git/config` | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -67,8 +68,8 @@ Le jeton du job peut écrire des images, et le checkout ne le garde pas : un Doc
 
 # Dépendances
 
-- `catie-aq/workflows/delivery/docker-build@main`.
-- `catie-aq/workflows/delivery/docker-test@main`, avec `test-file`.
+- `$/delivery/docker-build`.
+- `$/delivery/docker-test`, avec `test-file`.
 - `docker/login-action@v3`, avec `test-file` et `push`.
 
 # Points d'attention

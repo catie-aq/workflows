@@ -12,7 +12,7 @@ Fichier : `deploy/helm-setup/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/deploy/helm-setup@main
+  - uses: catie-aq/workflows/deploy/helm-setup@v1
     with:
       kubeconfig: ${{ secrets.KUBECONFIG }}
 ```
@@ -21,7 +21,7 @@ Pour seulement rendre un chart, sans cluster :
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/deploy/helm-setup@main
+  - uses: catie-aq/workflows/deploy/helm-setup@v1
     with:
       cluster-access: "false"
 ```

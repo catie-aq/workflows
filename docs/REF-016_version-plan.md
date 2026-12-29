@@ -3,7 +3,7 @@ titre: Numéro de version
 projet_id: REF-016
 projet_name: Numéro de version
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 22/12/2026 | Renommé `version-plan` ; applications Zephyr (`tool: zephyr`) | Sébastien Delpeuch |
 | 0.3 | 22/12/2026 | `VERSION` modifié à la main sur la PR de release : release refusée ; appelé par `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
 | 0.4 | 29/12/2026 | Phase version d'une application Zephyr essayée sur un dépôt d'essai | Sébastien Delpeuch |
+| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -37,7 +38,7 @@ permissions:
   pull-requests: write
 jobs:
   version:
-    uses: catie-aq/workflows/.github/workflows/version-plan.yml@main
+    uses: catie-aq/workflows/.github/workflows/version-plan.yml@v1
     with:
       mode: ${{ github.event_name == 'pull_request' && 'pull-request' || 'main' }}
       tool: uv
@@ -103,7 +104,7 @@ Constaté les 22 et 29/12/2026 sur un dépôt d'essai : label `patch` posé, PR 
 
 # Dépendances
 
-- `catie-aq/workflows/version/prerelease@main`, `catie-aq/workflows/version/tagpr@main`, `actions/create-github-app-token@v3`, `actions/checkout@v4`.
+- `$/version/prerelease`, `$/version/tagpr`, `actions/create-github-app-token@v3`, `actions/checkout@v4`.
 
 # Points d'attention
 

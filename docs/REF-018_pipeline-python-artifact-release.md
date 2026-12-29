@@ -3,7 +3,7 @@ titre: Pipeline Python artifact-release
 projet_id: REF-018
 projet_name: Pipeline Python artifact-release
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 | 0.3 | 22/12/2026 | Phase version appelée par `version-plan` ; fichier `.tagpr` du projet ignoré | Sébastien Delpeuch |
 | 0.4 | 29/12/2026 | Essai refait après le passage à `version-plan` | Sébastien Delpeuch |
+| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -44,7 +45,7 @@ permissions:
   pull-requests: write
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-artifact-release.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-artifact-release.yml@v1
     with:
       tool: uv
     secrets: inherit

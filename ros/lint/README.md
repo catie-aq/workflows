@@ -14,7 +14,7 @@ Après `ros/setup`, dans le même job à conteneur ROS 2 :
 
 ```yaml
     steps:
-      - uses: catie-aq/workflows/ros/lint@main
+      - uses: catie-aq/workflows/ros/lint@v1
         with:
           path: ws/src/project
 ```

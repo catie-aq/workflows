@@ -13,10 +13,10 @@ Fichier : `deploy/helm-template/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: catie-aq/workflows/deploy/helm-setup@main
+  - uses: catie-aq/workflows/deploy/helm-setup@v1
     with:
       cluster-access: "false"
-  - uses: catie-aq/workflows/deploy/helm-template@main
+  - uses: catie-aq/workflows/deploy/helm-template@v1
     with:
       release: mon-service
       namespace: mon-namespace

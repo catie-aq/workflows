@@ -12,13 +12,13 @@ Fichier : `zephyr/shield/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/zephyr/manifest@main
+  - uses: catie-aq/workflows/zephyr/manifest@v1
     with:
       manifest-dir: project
-  - uses: catie-aq/workflows/zephyr/init@main
+  - uses: catie-aq/workflows/zephyr/init@v1
     with:
       manifest-dir: project
-  - uses: catie-aq/workflows/zephyr/shield@main
+  - uses: catie-aq/workflows/zephyr/shield@v1
     with:
       manifest-dir: project
 ```

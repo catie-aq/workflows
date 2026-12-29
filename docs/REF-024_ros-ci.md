@@ -3,7 +3,7 @@ titre: Workflow ros-ci
 projet_id: REF-024
 projet_name: Workflow ros-ci
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -71,7 +72,7 @@ Messages d'erreur du workflow (les autres sont ceux des actions, décrits dans l
 
 # Dépendances
 
-- Actions de ce dépôt, sur `@main` :
+- Actions de ce dépôt, au commit du workflow :
   - `catie-aq/workflows/ci/pre-commit`
   - `catie-aq/workflows/ros/lint`
   - `catie-aq/workflows/ros/setup`
@@ -81,7 +82,6 @@ Messages d'erreur du workflow (les autres sont ceux des actions, décrits dans l
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow (REF-002, Résolution des appels et versions).
 - `package.xml` n'est vérifié contre son schéma que s'il a une ligne `<?xml-model ...?>` ; sans elle, seul le XML bien formé est contrôlé.
 - `distribution` doit correspondre à l'image. Avec une `image` d'une autre distribution et sans changer `distribution`, `lint` échoue avec `/opt/ros/<distribution>/setup.bash is missing: run in a ros:<distribution> image`.
 - Une `image` propre au projet doit contenir bash, git, colcon, vcs, rosdep, `ament_xmllint` et `ament_lint_cmake`, et tourner en root (ou avec `sudo` sans mot de passe).

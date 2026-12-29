@@ -12,7 +12,7 @@ Fichier : `zephyr/twister/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/zephyr/twister@main
+  - uses: catie-aq/workflows/zephyr/twister@v1
     with:
       path: project/samples
       boards: zest_core_stm32l4a6rg

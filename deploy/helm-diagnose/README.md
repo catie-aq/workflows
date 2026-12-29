@@ -13,11 +13,11 @@ Fichier : `deploy/helm-diagnose/action.yml` · Type : action composite
 ```yaml
 steps:
   - id: upgrade
-    uses: catie-aq/workflows/deploy/helm-upgrade@main
+    uses: catie-aq/workflows/deploy/helm-upgrade@v1
     with: {...}
   - if: failure() && steps.upgrade.outcome == 'failure'
     continue-on-error: true
-    uses: catie-aq/workflows/deploy/helm-diagnose@main
+    uses: catie-aq/workflows/deploy/helm-diagnose@v1
     with:
       release: mon-service
       namespace: mon-namespace

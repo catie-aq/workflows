@@ -13,7 +13,7 @@ Fichier : `deploy/helm-rollback/action.yml` · Type : action composite
 ```yaml
 steps:
   - if: failure() && steps.upgrade.outcome == 'failure'
-    uses: catie-aq/workflows/deploy/helm-rollback@main
+    uses: catie-aq/workflows/deploy/helm-rollback@v1
     with:
       release: mon-service
       namespace: mon-namespace

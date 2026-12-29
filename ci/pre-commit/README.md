@@ -13,7 +13,7 @@ Fichier : `ci/pre-commit/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: catie-aq/workflows/ci/pre-commit@main
+  - uses: catie-aq/workflows/ci/pre-commit@v1
 ```
 
 Le job doit tourner dans un conteneur où `pre-commit` est installé (`ghcr.io/catie-aq/pre-commit_docker`).

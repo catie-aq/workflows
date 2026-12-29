@@ -3,7 +3,7 @@ titre: Workflow delivery-zephyr
 projet_id: REF-028
 projet_name: Workflow delivery-zephyr
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 29/12/2026 | Workflow essayé dans GitHub Actions | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -30,7 +31,7 @@ Fichier : `.github/workflows/delivery-zephyr.yml` · Déclencheur : `workflow_ca
 ```yaml
 jobs:
   delivery:
-    uses: catie-aq/workflows/.github/workflows/delivery-zephyr.yml@main
+    uses: catie-aq/workflows/.github/workflows/delivery-zephyr.yml@v1
     with:
       application: app
       version: v1.2.3
@@ -77,9 +78,9 @@ Job `build` (runner `sonu-github-arc`, conteneur `zephyr-image`, utilisateur roo
 
 # Dépendances
 
-- `catie-aq/workflows/zephyr/init@main`
-- `catie-aq/workflows/zephyr/build@main`
-- `catie-aq/workflows/zephyr/collect@main`
+- `$/zephyr/init`
+- `$/zephyr/build`
+- `$/zephyr/collect`
 - `actions/checkout@v4`, `actions/upload-artifact@v4`
 
 # Tests
@@ -92,4 +93,3 @@ Constaté les 22 et 29/12/2026, dans GitHub Actions : l'application simple dans 
 
 - La clé de production est lue pendant le build : le code du commit construit (CMake, Kconfig) peut y accéder. N'appeler ce workflow que sur un commit relu.
 - Une image laissée sans signature exprès (`SB_CONFIG_BOOT_SIGNATURE_TYPE_NONE=y`) est acceptée et publiée telle quelle.
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow (REF-002, Résolution des appels et versions).
