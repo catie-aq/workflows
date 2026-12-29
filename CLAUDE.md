@@ -15,7 +15,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 
 ## Commandes
 
-- Tests de `scripts/`, de `version/prerelease`, de `deploy/`, de `doc/`, de `ros/` et de `zephyr/` : `uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ zephyr/ -q`
+- Tests de `scripts/`, de `version/`, de `deploy/`, de `doc/`, de `ros/` et de `zephyr/` : `uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ zephyr/ -q`
 - Lint de structure : `uv run scripts/lint_structure.py` (doit afficher `OK` ; vérifie aussi la doc : fiches, entrées, secrets et sorties contre le code, index du README, liens)
 - Schémas (Chrome ou Chromium requis) : `uv run .claude/skills/schemas-pipelines/generate.py <pipeline>` et `uv run .claude/skills/schemas-pipelines/overview.py`
 - `uvx --from actionlint-py actionlint`

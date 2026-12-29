@@ -2,8 +2,8 @@ name: version-publish
 
 # Workflow, phase version: tags the commit that was built and publishes the GitHub
 # release with its files. A release is tagged by tagpr from the plan of
-# version-python, then the development versions it replaces are removed. A
-# prerelease is created directly.
+# version-plan, then the development versions it replaces are removed (none for a
+# Zephyr application). A prerelease is created directly.
 # Running it again after a failure completes what is missing.
 # Never reads the triggering event: the pipeline gives the version and the commit.
 #
@@ -15,24 +15,24 @@ on:
   workflow_call:
     inputs:
       kind:
-        description: release or prerelease, output of version-python
+        description: release or prerelease, output of version-plan
         type: string
         required: true
       version:
-        description: Version to publish, output of version-python; it is the name of the tag
+        description: Version to publish, output of version-plan; it is the name of the tag
         type: string
         required: true
       plan:
-        description: Output plan of version-python, for a release
+        description: Output plan of version-plan, for a release
         type: string
         required: false
         default: ""
       tool:
-        description: Python project manager, uv or poetry
+        description: Python project manager, uv or poetry, or zephyr for a Zephyr application
         type: string
         required: true
       working-directory:
-        description: Directory of the Python project, relative to the repository root
+        description: Directory of the Python project or Zephyr application, relative to the repository root
         type: string
         required: false
         default: .
@@ -98,6 +98,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Before the tag: without the files (expired artifact), nothing is published.
+      - name: Download the files
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: .release-files
+
       - name: Tag the release
         if: inputs.kind == 'release'
         uses: catie-aq/workflows/version/tagpr@main
@@ -109,12 +116,6 @@ jobs:
           default-branch: ${{ inputs.default-branch }}
           commit: ${{ inputs.commit }}
           token: ${{ steps.app.outputs.token }}
-
-      - name: Download the files
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ inputs.artifact }}
-          path: .release-files
 
       - name: Attach the files, create the prerelease
         uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
@@ -129,7 +130,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
 
       - name: Remove the development versions it replaces
-        if: inputs.kind == 'release'
+        if: inputs.kind == 'release' && inputs.tool != 'zephyr'
         uses: catie-aq/workflows/version/prerelease@main
         with:
           mode: clean

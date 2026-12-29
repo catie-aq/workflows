@@ -24,7 +24,7 @@ inputs:
   kubectl-version:
     description: kubectl version
     required: false
-    default: v1.29.15
+    default: v1.35.12
   yq-version:
     description: yq version; the SHA-256 sums of the supported versions are written in the action
     required: false

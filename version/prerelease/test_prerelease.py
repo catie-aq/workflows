@@ -202,3 +202,24 @@ def test_only_missing_labels_are_created(monkeypatch):
     monkeypatch.setenv("MODE", "labels")
     assert prerelease.main() == 0
     assert created == ["major", "patch", "prerelease"]
+
+
+def test_without_prereleases_the_label_is_not_created(monkeypatch):
+    created = []
+
+    def api(method, path, body=None):
+        if method == "POST":
+            created.append(body["name"])
+            return body
+
+    monkeypatch.setattr(prerelease, "api", api)
+    monkeypatch.setenv("MODE", "labels")
+    monkeypatch.setenv("PRERELEASES", "false")
+    assert prerelease.main() == 0
+    assert created == ["major", "minor", "patch"]
+
+
+def test_without_prereleases_the_label_gives_no_version(repo, monkeypatch, tmp_path):
+    monkeypatch.setenv("PRERELEASES", "false")
+    assert run_check(monkeypatch, "minor", "prerelease") == (0, [])
+    assert (tmp_path / "output").read_text() == "version=\n"

@@ -5,7 +5,9 @@ description: Build a Zephyr application with west build, MCUboot signing key inc
 # sysbuild if and only if the application has a sysbuild.conf. A signing key
 # declared in <application>/sysbuild.conf is never read from the repository:
 # the build uses signing-key when given, otherwise the MCUboot development key
-# of the declared signature type. Never reads the triggering event.
+# of the declared signature type. version and require-signing-key are the
+# checks of a release, run before any west call; require-signing-key also checks
+# the configuration of the built images. Never reads the triggering event.
 
 inputs:
   application:
@@ -23,10 +25,65 @@ inputs:
     description: PEM content of the MCUboot signing key; empty to use the MCUboot development key
     required: false
     default: ""
+  version:
+    description: Version being released (vX.Y.Z), refused unless <application>/VERSION holds it; empty for no check
+    required: false
+    default: ""
+  require-signing-key:
+    description: "true to refuse a build whose MCUboot images are not signed with signing-key, false for no check"
+    required: false
+    default: "false"
+
+outputs:
+  build-dir:
+    description: Absolute path of the build directory, as seen by the job
+    value: ${{ steps.build.outputs.build-dir }}
 
 runs:
   using: composite
   steps:
+    # Always runs: a wrong value of require-signing-key must not skip its check.
+    - name: Check the release
+      shell: bash
+      working-directory: ${{ inputs.application }}
+      env:
+        VERSION: ${{ inputs.version }}
+        REQUIRE_SIGNING_KEY: ${{ inputs.require-signing-key }}
+        SIGNING_KEY: ${{ inputs.signing-key }}
+      run: |
+        set -euo pipefail
+        fail() {
+          echo "::error title=zephyr-build::$1"
+          exit 1
+        }
+        case "$REQUIRE_SIGNING_KEY" in
+          true|false) ;;
+          *) fail "Input require-signing-key must be true or false, got '$REQUIRE_SIGNING_KEY'." ;;
+        esac
+        # The number of one line of VERSION, which may be hand-written (spacing, CRLF).
+        number() {
+          sed -n "s/^$1[[:space:]]*=[[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p" VERSION
+        }
+        if [ -n "$VERSION" ]; then
+          [ -f VERSION ] || fail "No VERSION file in $PWD, and version $VERSION is being released."
+          major=$(number VERSION_MAJOR)
+          minor=$(number VERSION_MINOR)
+          patch=$(number PATCHLEVEL)
+          if [ -z "$major" ] || [ -z "$minor" ] || [ -z "$patch" ]; then
+            fail "$PWD/VERSION does not give a number to each of VERSION_MAJOR, VERSION_MINOR and PATCHLEVEL."
+          fi
+          # Compared as text: no octal reading of a leading zero.
+          if [ "$major.$minor.$patch" != "${VERSION#v}" ]; then
+            fail "VERSION holds $major.$minor.$patch, the release is $VERSION. See docs/REF-027_pipeline-zephyr-artifact-release.md in catie-aq/workflows."
+          fi
+        fi
+        # For a quick message, from sysbuild.conf only: the images are checked after the build.
+        if [ "$REQUIRE_SIGNING_KEY" = true ] && [ -z "$SIGNING_KEY" ] &&
+          grep -qs '^SB_CONFIG_BOOTLOADER_MCUBOOT=y[[:space:]]*$' sysbuild.conf &&
+          ! grep -qs '^SB_CONFIG_BOOT_SIGNATURE_TYPE_NONE=y[[:space:]]*$' sysbuild.conf; then
+          fail "A release is not signed with the MCUboot development key: set the MCUBOOT_SIGNATURE_KEY secret."
+        fi
+
     - name: Fetch blobs
       if: inputs.blobs != ''
       shell: bash
@@ -36,16 +93,21 @@ runs:
       run: west blobs fetch "$BLOBS"
 
     - name: west build
+      id: build
       shell: bash
       working-directory: ${{ inputs.application }}
       env:
         BOARD: ${{ inputs.board }}
         SIGNING_KEY: ${{ inputs.signing-key }}
+        REQUIRE_SIGNING_KEY: ${{ inputs.require-signing-key }}
       run: |
         set -euo pipefail
-        args=(build --pristine always --build-dir "$RUNNER_TEMP/zephyr-build")
+        build_dir="$RUNNER_TEMP/zephyr-build"
+        args=(build --pristine always --build-dir "$build_dir")
         [ -n "$BOARD" ] && args+=(--board "$BOARD")
         cmake_args=()
+        # File of the key given by the project, empty when the build does not use it.
+        given_key=""
         # Sysbuild (MCUboot) if and only if the application has a sysbuild.conf.
         if [ -f sysbuild.conf ]; then
           args+=(--sysbuild)
@@ -54,6 +116,7 @@ runs:
             key="$RUNNER_TEMP/mcuboot-signing-key.pem"
             trap 'rm -f "$key"' EXIT
             (umask 077; printf '%s\n' "$SIGNING_KEY" > "$key")
+            given_key="$key"
             echo "Signing with the key given by the project."
           elif grep -qs '^SB_CONFIG_BOOT_SIGNATURE_KEY_FILE=' sysbuild.conf; then
             mcuboot=$(west list --format '{abspath}' mcuboot)
@@ -74,3 +137,32 @@ runs:
         fi
         # west only works inside the workspace: build from the application directory.
         west "${args[@]}" . ${cmake_args[@]+-- "${cmake_args[@]}"}
+        # MCUboot can be enabled outside of sysbuild.conf (board, prj.conf): only the
+        # configuration of each built image tells which key signed it. With sysbuild,
+        # the .config of the root is not an image and only holds SB_CONFIG_*.
+        if [ "$REQUIRE_SIGNING_KEY" = true ]; then
+          mapfile -t configs < <(find "$build_dir" -path '*/zephyr/.config' -type f | sort)
+          if [ "${#configs[@]}" -eq 0 ]; then
+            echo "::error title=zephyr-build::No image configuration (zephyr/.config) in $build_dir: the signature cannot be checked."
+            exit 1
+          fi
+          for config in "${configs[@]}"; do
+            if grep -qx 'CONFIG_BOOTLOADER_MCUBOOT=y' "$config" &&
+              ! grep -qx 'CONFIG_MCUBOOT_GENERATE_UNSIGNED_IMAGE=y' "$config"; then
+              option=CONFIG_MCUBOOT_SIGNATURE_KEY_FILE
+            elif grep -qx 'CONFIG_MCUBOOT=y' "$config" &&
+              ! grep -qx 'CONFIG_BOOT_SIGNATURE_TYPE_NONE=y' "$config"; then
+              option=CONFIG_BOOT_SIGNATURE_KEY_FILE
+            else
+              continue
+            fi
+            if [ -z "$given_key" ] || ! grep -qxF "$option=\"$given_key\"" "$config"; then
+              image_dir=$(dirname "$(dirname "$config")")
+              # Without sysbuild, the only image is the application.
+              [ "$image_dir" != "$build_dir" ] || image_dir="$PWD"
+              echo "::error title=zephyr-build::The image '$(basename "$image_dir")' is not signed with MCUBOOT_SIGNATURE_KEY. Set this secret, and enable MCUboot in $PWD/sysbuild.conf: the key is only given to a build that has this file."
+              exit 1
+            fi
+          done
+        fi
+        echo "build-dir=$build_dir" >> "$GITHUB_OUTPUT"

@@ -40,7 +40,7 @@ inputs:
   kube-version:
     description: Kubernetes version the chart is rendered for (--kube-version); follows the kubectl version of deploy/helm-setup
     required: false
-    default: 1.29.15
+    default: 1.35.12
 
 runs:
   using: composite

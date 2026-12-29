@@ -13,6 +13,9 @@ name: internal
 #   signed with the MCUboot development key, a driver, a board and a shield;
 #   zephyr/manifest, zephyr/board and zephyr/shield of the branch on the same
 #   board and shield, and a shield that does not build must be refused;
+#   delivery-zephyr on the application and the files of its artifact;
+#   zephyr/init, zephyr/build and zephyr/collect of the branch on the signed
+#   application, with a key made during the job, and two refused releases;
 #   CI_6TRON_ZEPHYR_RO opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
 #   the cluster, with release names unique to the run: the fixture chart with
@@ -306,6 +309,140 @@ jobs:
           if [ "$code" -ne 1 ] || ! grep -qF 'These shields do not build: fixture_shield_alt.' <<<"$output"; then
             echo "$output"
             echo "::error title=zephyr-actions::Exit code $code: expected 1, with fixture_shield_alt as the only failure."
+            exit 1
+          fi
+
+  # Release of a Zephyr application. delivery-zephyr is called on the unsigned
+  # application: a key made during the run cannot be passed to a workflow as a
+  # secret, so the signature is tested by zephyr-release-actions.
+  zephyr-delivery:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-delivery')
+    uses: ./.github/workflows/delivery-zephyr.yml
+    with:
+      working-directory: zephyr/fixtures/application
+      application: app/blinky
+      board: zest_core_stm32l4a6rg
+      version: v1.2.3
+      commit: ${{ github.sha }}
+    secrets:
+      CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+  zephyr-delivery-check:
+    needs: [changes, zephyr-delivery]
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-delivery-check')
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: firmware-v1.2.3
+          path: firmware
+      - name: Check the files of the release
+        run: |
+          set -euo pipefail
+          found=$(LC_ALL=C ls -A firmware)
+          if [ "$found" != "$(printf '%s\n' blinky_v1.2.3.bin blinky_v1.2.3.hex)" ]; then
+            echo "::error title=zephyr-delivery::Expected blinky_v1.2.3.bin and blinky_v1.2.3.hex, got: ${found//$'\n'/ }"
+            exit 1
+          fi
+
+  # The actions of the branch on the signed application, with a key that only
+  # lives during the job, then the two refusals of a release.
+  zephyr-release-actions:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-release-actions')
+    runs-on: sonu-github-arc
+    timeout-minutes: 30
+    container:
+      image: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      options: --user root
+    env:
+      CMAKE_PREFIX_PATH: /opt/toolchains
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./zephyr/init
+        with:
+          # The workspace is then zephyr/fixtures, in the checkout of the job.
+          manifest-dir: zephyr/fixtures/application
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+      - name: Make a signing key for this job
+        id: key
+        run: |
+          set -euo pipefail
+          key=$(openssl ecparam -name prime256v1 -genkey -noout)
+          while IFS= read -r line; do echo "::add-mask::$line"; done <<<"$key"
+          (umask 077; printf '%s\n' "$key" > "$RUNNER_TEMP/release-key.pem")
+          {
+            echo "pem<<END_OF_PEM"
+            printf '%s\n' "$key"
+            echo "END_OF_PEM"
+          } >> "$GITHUB_OUTPUT"
+      - name: Build the signed release
+        id: build
+        uses: ./zephyr/build
+        with:
+          application: zephyr/fixtures/application/app/blinky-signed
+          board: zest_core_stm32l4a6rg
+          signing-key: ${{ steps.key.outputs.pem }}
+          version: v1.2.3
+          require-signing-key: "true"
+      - name: Name the firmware files
+        id: collect
+        uses: ./zephyr/collect
+        with:
+          build-dir: ${{ steps.build.outputs.build-dir }}
+          application: zephyr/fixtures/application/app/blinky-signed
+          version: v1.2.3
+      # Before the refusals: a later build erases the build directory.
+      - name: Check the files and the signed image
+        env:
+          FILES: ${{ steps.collect.outputs.files }}
+        run: |
+          set -euo pipefail
+          found=$(LC_ALL=C ls -A "$FILES")
+          expected=$(printf '%s\n' blinky-signed_v1.2.3.signed.bin blinky-signed_v1.2.3.signed.hex mcuboot_v1.2.3.bin mcuboot_v1.2.3.hex)
+          if [ "$found" != "$expected" ]; then
+            echo "::error title=zephyr-release-actions::Unexpected files: ${found//$'\n'/ }"
+            exit 1
+          fi
+          mcuboot=$(cd zephyr/fixtures/application && west list --format '{abspath}' mcuboot)
+          output=$(python3 "$mcuboot/scripts/imgtool.py" verify --key "$RUNNER_TEMP/release-key.pem" "$FILES/blinky-signed_v1.2.3.signed.bin")
+          echo "$output"
+          if ! grep -qF '1.2.3' <<<"$output"; then
+            echo "::error title=zephyr-release-actions::The signed image does not carry the version 1.2.3."
+            exit 1
+          fi
+      # Each refusal changes one input of the build above. The messages are
+      # checked by the unit tests of zephyr/build.
+      - name: A release without a signing key is refused
+        id: no-key
+        continue-on-error: true
+        uses: ./zephyr/build
+        with:
+          application: zephyr/fixtures/application/app/blinky-signed
+          board: zest_core_stm32l4a6rg
+          signing-key: ""
+          version: v1.2.3
+          require-signing-key: "true"
+      - name: A release that VERSION does not hold is refused
+        id: wrong-version
+        continue-on-error: true
+        uses: ./zephyr/build
+        with:
+          application: zephyr/fixtures/application/app/blinky-signed
+          board: zest_core_stm32l4a6rg
+          signing-key: ${{ steps.key.outputs.pem }}
+          version: v1.3.0
+          require-signing-key: "true"
+      - name: Check that both builds were refused
+        env:
+          NO_KEY: ${{ steps.no-key.outcome }}
+          WRONG_VERSION: ${{ steps.wrong-version.outcome }}
+        run: |
+          echo "without key: $NO_KEY, wrong version: $WRONG_VERSION"
+          if [ "$NO_KEY" != failure ] || [ "$WRONG_VERSION" != failure ]; then
+            echo "::error title=zephyr-release-actions::A release build that must be refused went through."
             exit 1
           fi
 
@@ -1117,6 +1254,9 @@ jobs:
       - zephyr-board
       - zephyr-shield
       - zephyr-actions
+      - zephyr-delivery
+      - zephyr-delivery-check
+      - zephyr-release-actions
       - zephyr-token
       - service-pipeline
       - service-pipeline-chart
