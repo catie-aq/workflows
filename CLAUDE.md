@@ -20,7 +20,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 - Schémas (Chrome ou Chromium requis) : `uv run .claude/skills/schemas-pipelines/generate.py <pipeline>` et `uv run .claude/skills/schemas-pipelines/overview.py`
 - `uvx --from actionlint-py actionlint`
 - `uvx pre-commit run --all-files`
-- PDF des documents de `docs/` : `./compile.sh --src-dir=docs` (sorties dans `out/`, non versionnées ; `compile.sh` et `Dockerfile` sont réécrits par le moteur, ne pas les modifier)
+- PDF des documents de `docs/` : `./compile.sh --src-dir=docs` (sorties dans `out/`, non versionnées ; `compile.sh` est réécrit par le moteur, ne pas le modifier ; le `Dockerfile` qu'il écrit à la racine est ignoré par git)
 
 ## Règles
 

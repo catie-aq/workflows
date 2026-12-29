@@ -1,0 +1,26 @@
+name: zephyr-shield
+description: Build the blinky sample of Zephyr with each shield of a repository, except the *_alt ones.
+
+# Expects a west workspace (zephyr/init) made around the repository of the
+# shields, with the board (zephyr/manifest). The shields are found in the
+# repository. Never reads the triggering event.
+
+inputs:
+  manifest-dir:
+    description: Directory of the module that holds the shields (boards/shields/), in the workspace
+    required: true
+  board:
+    description: Board to build for
+    required: false
+    default: zest_core_stm32l4a6rg
+
+runs:
+  using: composite
+  steps:
+    - name: west build
+      shell: bash
+      env:
+        MANIFEST_DIR: ${{ inputs.manifest-dir }}
+        BOARD: ${{ inputs.board }}
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: bash "$GITHUB_ACTION_PATH/shield.sh"

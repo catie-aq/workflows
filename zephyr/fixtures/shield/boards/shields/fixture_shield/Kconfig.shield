@@ -1,0 +1,8 @@
+# Copyright (c) 2026 CATIE
+# SPDX-License-Identifier: Apache-2.0
+
+config SHIELD_FIXTURE_SHIELD
+	def_bool $(shields_list_contains,fixture_shield)
+
+config SHIELD_FIXTURE_SHIELD_ALT
+	def_bool $(shields_list_contains,fixture_shield_alt)

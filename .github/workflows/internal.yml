@@ -10,7 +10,9 @@ name: internal
 #   locked uv.lock, delivery-python (wheel and sdist) on a uv and a poetry package, a build
 #   without version, and a build that must fail on a wrong version
 # - zephyr: pipeline-zephyr-ci on an application, the same application
-#   signed with the MCUboot development key, and a driver;
+#   signed with the MCUboot development key, a driver, a board and a shield;
+#   zephyr/manifest, zephyr/board and zephyr/shield of the branch on the same
+#   board and shield, and a shield that does not build must be refused;
 #   delivery-zephyr on the application and the files of its artifact;
 #   zephyr/init, zephyr/build and zephyr/collect of the branch on the signed
 #   application, with a key made during the job, and two refused releases;
@@ -239,6 +241,78 @@ jobs:
       kind: driver
       working-directory: zephyr/fixtures/driver
     secrets: inherit
+
+  zephyr-board:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-board')
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
+    with:
+      kind: board
+      working-directory: zephyr/fixtures/board
+    secrets: inherit
+
+  zephyr-shield:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-shield')
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
+    with:
+      kind: shield
+      working-directory: zephyr/fixtures/shield
+    secrets: inherit
+
+  # The two jobs above call the actions of main: this one calls those of the
+  # branch, in one workspace per kind.
+  zephyr-actions:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-actions')
+    runs-on: sonu-github-arc
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [board, shield]
+    container:
+      image: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      options: --user root
+    env:
+      CMAKE_PREFIX_PATH: /opt/toolchains
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the fixture out of the repository
+        env:
+          KIND: ${{ matrix.kind }}
+        run: mkdir workspace && cp -r "zephyr/fixtures/$KIND" workspace/project
+      - uses: ./zephyr/manifest
+        with:
+          manifest-dir: workspace/project
+          zephyr-modules: ${{ matrix.kind == 'board' && 'all' || 'hal_stm32' }}
+          boards: ${{ matrix.kind == 'shield' && 'zest_core_stm32l4a6rg' || '' }}
+      - uses: ./zephyr/init
+        with:
+          manifest-dir: workspace/project
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+      - if: matrix.kind == 'board'
+        uses: ./zephyr/board
+        with:
+          manifest-dir: workspace/project
+      - if: matrix.kind == 'shield'
+        uses: ./zephyr/shield
+        with:
+          manifest-dir: workspace/project
+      - name: A shield that does not build is refused
+        if: matrix.kind == 'shield'
+        env:
+          MANIFEST_DIR: workspace/project
+          BOARD: zest_core_stm32l4a6rg
+        run: |
+          echo '#include "missing.overlay"' >> "$MANIFEST_DIR/boards/shields/fixture_shield/fixture_shield.overlay"
+          code=0
+          output=$(bash zephyr/shield/shield.sh 2>&1) || code=$?
+          if [ "$code" -ne 1 ] || ! grep -qF 'These shields do not build: fixture_shield.' <<<"$output"; then
+            echo "$output"
+            echo "::error title=zephyr-actions::Exit code $code: expected 1, with fixture_shield as the only failure."
+            exit 1
+          fi
 
   # Release of a Zephyr application. delivery-zephyr is called on the unsigned
   # application: a key made during the run cannot be passed to a workflow as a
@@ -1248,6 +1322,9 @@ jobs:
       - zephyr-application
       - zephyr-application-signed
       - zephyr-driver
+      - zephyr-board
+      - zephyr-shield
+      - zephyr-actions
       - zephyr-delivery
       - zephyr-delivery-check
       - zephyr-release-actions

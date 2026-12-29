@@ -126,7 +126,7 @@ Renovate change aussi la valeur par défaut écrite dans les fiches, mais pas le
 # Vérification
 
 - Le run `internal.yml` du commit de fusion sur `main` est vert.
-- Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action. Exception : les jobs de `internal.yml` qui appellent une action en chemin local (`docker-test`, `ros-actions`, `zephyr-release-actions`, `zephyr-manifest-update`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
+- Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action. Exception : les jobs de `internal.yml` qui appellent une action en chemin local (`docker-test`, `ros-actions`, `zephyr-actions`, `zephyr-release-actions`, `zephyr-manifest-update`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
 - Pour un changement de la phase version : les essais du dépôt séparé donnent le résultat attendu, et la section Tests de REF-018 (REF-027 pour Zephyr) est à jour.
 - REF-001 et les fiches décrivent le code fusionné ; aucune fiche ne manque (le lint le refuse).
 

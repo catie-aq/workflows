@@ -1,0 +1,9 @@
+# Copyright (c) 2026 CATIE
+# SPDX-License-Identifier: Apache-2.0
+
+board:
+  name: fixture_board
+  full_name: Board of the internal tests
+  vendor: catie
+  socs:
+    - name: stm32l4a6xx
