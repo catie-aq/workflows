@@ -200,7 +200,7 @@ def check_step_uses(rel: Path, where: str, uses: str, root: Path) -> list[str]:
     errors = []
     if ref != SELF_REF:
         errors.append(
-            f"{rel}: {where}: actions of this repository are referenced with @{SELF_REF} during the pilot, found {uses!r}"
+            f"{rel}: {where}: actions of this repository are referenced with @{SELF_REF} until the first version, found {uses!r}"
         )
     if not (root / path / "action.yml").is_file():
         errors.append(f"{rel}: {where}: action {path} does not exist")

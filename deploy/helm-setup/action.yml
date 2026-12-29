@@ -1,5 +1,5 @@
 name: helm-setup
-description: Install Helm, yq and, with cluster access, kubectl (pinned versions, checked SHA-256), and write the kubeconfig for the following steps.
+description: Install Helm, yq and, with cluster access, kubectl (pinned versions, checked SHA-256), write the kubeconfig for the following steps and hide the cluster address in the logs.
 
 # Runs in a Debian or Ubuntu container (apt-get available). Never reads the
 # triggering event. The kubeconfig file lives in RUNNER_TEMP and is exported
@@ -155,3 +155,16 @@ runs:
         file="$RUNNER_TEMP/kubeconfig"
         (umask 077; printf '%s\n' "$KUBECONFIG_CONTENT" > "$file")
         echo "KUBECONFIG=$file" >> "$GITHUB_ENV"
+        # The runner masks the secret, not the address inside it, which kubectl and
+        # helm print in their connection errors. The masks hold for the whole job.
+        servers=$(kubectl --kubeconfig "$file" config view --raw -o jsonpath='{.clusters[*].cluster.server}')
+        for server in $servers; do
+          host=${server#*://}
+          host=${host%%/*}
+          case "$host" in
+            "["*) host=${host#"["}; host=${host%%"]"*} ;;
+            *) host=${host%:*} ;;
+          esac
+          [ -n "$host" ] || continue
+          { echo "$host"; getent ahosts "$host" | cut -d ' ' -f 1 || true; } | awk '!seen[$0]++ { print "::add-mask::" $0 }'
+        done

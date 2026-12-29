@@ -4,7 +4,7 @@ titre: Action deploy/helm-setup
 
 # Action deploy/helm-setup
 
-Installe Helm, yq et, avec accès au cluster, kubectl, à des versions fixées et avec vérification des sommes SHA-256, puis écrit le kubeconfig pour les étapes suivantes du job. Utilisée par le workflow `deploy-helm`, qui l'appelle avant `deploy/helm-upgrade`, et par le workflow de vérification du chart, qui l'appelle avant `deploy/helm-template`. Le script `chart-args.sh`, rangé ici, est le seul code partagé avec ces deux actions : il compose leurs options de chart et de values.
+Installe Helm, yq et, avec accès au cluster, kubectl, à des versions fixées et avec vérification des sommes SHA-256, puis écrit le kubeconfig pour les étapes suivantes du job et masque l'adresse du cluster dans les logs. Utilisée par le workflow `deploy-helm`, qui l'appelle avant `deploy/helm-upgrade`, et par le workflow de vérification du chart, qui l'appelle avant `deploy/helm-template`. Le script `chart-args.sh`, rangé ici, est le seul code partagé avec ces deux actions : il compose leurs options de chart et de values.
 
 Fichier : `deploy/helm-setup/action.yml` · Type : action composite
 
@@ -50,6 +50,7 @@ Aucune.
 3. Téléchargement de Helm, vérification de sa somme SHA-256, installation dans `/usr/local/bin`.
 4. Installation de yq : la somme SHA-256 de `amd64` et de `arm64` est écrite dans l'action, comparée à celle du fichier `checksums` publié avec la release, puis au binaire téléchargé. yq lit le bloc de values secrètes de `chart-args.sh`.
 5. Avec `cluster-access: "true"` seulement : téléchargement de kubectl et vérification de sa somme, puis écriture du kubeconfig dans `$RUNNER_TEMP/kubeconfig` (droits 600) et export de `KUBECONFIG` pour la suite du job. Échec explicite si le kubeconfig est vide.
+6. L'hôte de chaque cluster du kubeconfig est masqué dans les logs du job (`::add-mask::`), ainsi que les adresses IP derrière lui si c'est un nom. GitHub masque le secret en entier, pas l'adresse qu'il contient, et `kubectl` comme `helm` l'écrivent dans leurs erreurs de connexion.
 
 ### Script `chart-args.sh`
 

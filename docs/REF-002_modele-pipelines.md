@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.15
+revision: 0.16
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -31,6 +31,7 @@ date: Décembre 2026
 | 0.13 | 22/12/2026 | Pipeline `pipeline-ros-ci` : thématique `ros`, concurrence, jeton `CI_ROS_RO` | Sébastien Delpeuch |
 | 0.14 | 22/12/2026 | Variantes Zephyr `board` et `shield` | Sébastien Delpeuch |
 | 0.15 | 22/12/2026 | `version-python` renommé `version-plan`, commun à Python et Zephyr ; pipeline `pipeline-zephyr-artifact-release` et ses secrets | Sébastien Delpeuch |
+| 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -126,9 +127,9 @@ Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `versio
 
 Un pipeline appelle ses workflows en chemin local (`uses: ./.github/workflows/<fichier>`). Constaté le 07/12/2026 : depuis un projet, ce chemin désigne ce dépôt, au même commit que le pipeline appelé. Ce qu'un projet exécute est donc exactement ce qui a été testé ensemble.
 
-Les workflows appellent les actions en `catie-aq/workflows/<domaine>/<action>@main` pendant le pilote. Le dépôt est privé, et un projet ne peut pas l'extraire pour utiliser ses actions au même commit (constaté le 08/12/2026). Conséquence : une pull request qui modifie une action est testée avec la version de `main`. Au passage en public, les actions seront appelées en `./<domaine>/<action>` après extraction du dépôt au commit du workflow, et le lint imposera cette forme.
+Les workflows appellent les actions en `catie-aq/workflows/<domaine>/<action>@main` tant que le dépôt est privé : un projet ne peut pas l'extraire pour utiliser ses actions au même commit (constaté le 08/12/2026). Conséquence : une pull request qui modifie une action est testée avec la version de `main`. Au passage en public, les actions seront appelées en `./<domaine>/<action>` après extraction du dépôt au commit du workflow, et le lint imposera cette forme.
 
-Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus un tag `v1` déplacé à chaque version compatible. Les projets appelleront `@v1`. Pendant le pilote, il n'y a pas encore de version et les appelants utilisent `@main` : une fusion sur `main` s'applique aussitôt à eux.
+Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus un tag `v1` déplacé à chaque version compatible. Les projets appelleront `@v1`. La `v1` n'est pas encore publiée : les appelants utilisent `@main`, et une fusion sur `main` s'applique aussitôt à eux.
 
 # Concurrence
 
