@@ -3,7 +3,7 @@ titre: Pipeline Python artifact-release
 projet_id: REF-018
 projet_name: Pipeline Python artifact-release
 confidentiel: Public
-revision: 0.2
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,8 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
+| 0.3 | 22/12/2026 | Phase version appelée par `version-plan` ; fichier `.tagpr` du projet ignoré | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Essai refait après le passage à `version-plan` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -65,7 +67,7 @@ jobs:
 | Nom | Description | Requis |
 | ------------ | ---------------------------------------- | ----- |
 
-Aucun. Le pipeline transmet les secrets du projet par `secrets: inherit` ; `version-python` et `version-publish` y lisent le secret d'organisation `SONU_PR_BOT_PRIVATE_KEY`.
+Aucun. Le pipeline transmet les secrets du projet par `secrets: inherit` ; `version-plan` et `version-publish` y lisent le secret d'organisation `SONU_PR_BOT_PRIVATE_KEY`.
 
 # Sorties
 
@@ -81,7 +83,7 @@ Aucune.
 | Job | Appelle | Quand |
 | ------------ | -------------------- | ---------------------------------------- |
 | `ci` | [`python-ci`](REF-008_python-ci.md), avec `locked: true` | toujours |
-| `version` | [`version-python`](REF-016_version-python.md) | sur une PR, et sur la branche par défaut ; en parallèle de `ci` |
+| `version` | [`version-plan`](REF-016_version-plan.md) | sur une PR, et sur la branche par défaut ; en parallèle de `ci` |
 | `delivery` | [`delivery-python`](REF-015_delivery-python.md) | après `ci` et `version` ; sans version à publier, vérifie seulement que le paquet se construit |
 | `publish` | [`version-publish`](REF-017_version-publish.md) | après `delivery`, si `version` donne une release ou une pré-version |
 
@@ -116,7 +118,7 @@ Un run lancé pendant qu'une release se construit ne verrait pas encore son tag,
 
 # Tests
 
-`internal.yml` n'appelle pas ce pipeline : il poserait des tags et ouvrirait des PR dans ce dépôt. La chaîne se teste sur un dépôt d'essai séparé (MO-001). Le script de `version/prerelease` a des tests unitaires, lancés par la section lint de `internal.yml`, et `delivery-python` y est testé sur les projets de `python/fixtures/`.
+`internal.yml` n'appelle pas ce pipeline : il poserait des tags et ouvrirait des PR dans ce dépôt. La chaîne se teste sur un dépôt d'essai séparé (MO-001). Les scripts de `version/` ont des tests unitaires, lancés par la section lint de `internal.yml`, et `delivery-python` y est testé sur les projets de `python/fixtures/`.
 
 Constaté le 16/12/2026, sur un dépôt d'essai privé qui appelle ce pipeline, avec un projet uv :
 
@@ -136,13 +138,21 @@ Constaté le 16/12/2026, sur un dépôt d'essai privé qui appelle ce pipeline, 
 | Retour à uv par une PR sans label | `1.1.1` publiée ; une seule ligne change dans `uv.lock` |
 | Hooks pre-commit du projet sur la PR de release | passés |
 
-Avec tagpr appelé directement, le même jour : une PR de release fusionnée en squash et une PR `major` fusionnée juste derrière ont donné `0.2.0` sur le bon commit, puis `1.0.0` proposée.
+Avec tagpr appelé directement, le 16/12/2026 : une PR de release fusionnée en squash et une PR `major` fusionnée juste derrière ont donné `0.2.0` sur le bon commit, puis `1.0.0` proposée.
+
+Constaté le 29/12/2026, sur le même dépôt, après le passage à `version-plan` et le téléchargement des fichiers avant la pose du tag :
+
+| Essai | Résultat |
+| ---------------------------------------- | ---------------------------------------- |
+| Label `prerelease` sur une PR `patch`, après `1.1.1` | `1.1.2.dev110` publiée avec la wheel et le sdist |
+| PR de release fusionnée, avec une PR `minor` parmi les changements | `1.2.0` publiée avec la wheel et le sdist, `1.1.2.dev110` supprimée |
 
 > À vérifier : la notice sur une PR de fork ou de Dependabot.
 
 # Points d'attention
 
 - Les modes `plan` et `apply` de tagpr sont expérimentaux. Sa version est figée par SHA dans `version/tagpr` ; toute montée de version se teste d'abord sur le dépôt d'essai.
+- Un fichier `.tagpr` dans le projet n'a aucun effet : les réglages de tagpr sont les mêmes pour tous les projets (fiche de [`version/tagpr`](../version/tagpr/README.md)).
 - Numéro trop bas : si la PR de release est fusionnée avant que le run d'une autre fusion l'ait mise à jour, la release contient ce changement sans en tenir compte dans le numéro. La règle de branche « Require branches to be up to date before merging » l'empêche, à condition de laisser tagpr mettre la PR à jour : le bouton « Update branch » la met à jour sans recalculer le numéro.
 - Après une release qui n'a pas pu être construite, la PR de release suivante a une section en double dans `CHANGELOG.md`. La retirer à la main, juste avant de fusionner.
 - Un `minor` ou un `major` oublié ne bloque rien : le numéro est trop bas. Il se voit dans le titre de la PR de release. Corriger le label de la PR fusionnée, lancer Run workflow sur la branche par défaut, et vérifier le numéro avant de fusionner.

@@ -1,14 +1,17 @@
 #!/bin/sh
 # Prepare the files of the release pull request, before tagpr raises the version.
 #
-# The version of the last tag is put back in pyproject.toml.
+# For a Python project, the version of the last tag is put back in pyproject.toml.
 # tagpr replaces the version of the last tag by the next one. When the file holds
 # another version (a release merged but never published, a manual edit), it would
 # find nothing to replace and keep that version, whatever the labels say.
 # Without any tag the file is left alone: its version is the first release.
+# For a Zephyr application, tagpr has no version file: the next version is written
+# in VERSION, even without any tag.
 #
-# Usage: prepare.sh <uv|poetry> <directory>; tagpr sets TAGPR_CURRENT_VERSION
-# and passes TAGPR_RELEASE_BRANCH. It runs this only outside of a release.
+# Usage: prepare.sh <uv|poetry|zephyr> <directory>; tagpr sets TAGPR_CURRENT_VERSION
+# and TAGPR_NEXT_VERSION, and passes TAGPR_RELEASE_BRANCH. It runs this only
+# outside of a release.
 set -eu
 # tagpr builds its commit on the tip of the branch, from the files found here. A
 # merge made since the checkout would be undone: start from the same files.
@@ -19,6 +22,9 @@ if [ ! -e .github/release.yml ] && [ ! -e .github/release.yaml ]; then
   mkdir -p .github
   cp "$(dirname "$0")/release.yml" .github/release.yml
   git add -f .github/release.yml
+fi
+if [ "$1" = zephyr ]; then
+  exec python3 -I "$(dirname "$0")/write_version.py" "$2"
 fi
 [ "$TAGPR_CURRENT_VERSION" != 0.0.0 ] || exit 0
 cd "$2"

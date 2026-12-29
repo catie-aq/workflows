@@ -1,9 +1,9 @@
 ---
-titre: Version Python
+titre: Numéro de version
 projet_id: REF-016
-projet_name: Version Python
+projet_name: Numéro de version
 confidentiel: Public
-revision: 0.1
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,14 +17,17 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | Renommé `version-plan` ; applications Zephyr (`tool: zephyr`) | Sébastien Delpeuch |
+| 0.3 | 22/12/2026 | `VERSION` modifié à la main sur la PR de release : release refusée ; appelé par `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Phase version d'une application Zephyr essayée sur un dépôt d'essai | Sébastien Delpeuch |
 
 ## Objet
 
-Workflow de la phase `version`, thématique Python : dit quelle version le run doit construire. Sur une PR, il pose le label `patch` s'il n'y a pas de label de niveau, et donne une pré-version si le label `prerelease` est posé. Sur la branche par défaut, il crée les labels qui manquent et tient à jour la PR de release avec [tagpr](https://github.com/Songmu/tagpr), ou donne la version à publier quand le commit est la fusion de cette PR. Il ne pose aucun tag et ne publie rien : [`version-publish`](REF-017_version-publish.md) le fait après la construction.
+Workflow de la phase `version`, thématiques Python et Zephyr : dit quelle version le run doit construire. Sur une PR, il pose le label `patch` s'il n'y a pas de label de niveau, et donne une pré-version d'un projet Python si le label `prerelease` est posé. Sur la branche par défaut, il crée les labels qui manquent et tient à jour la PR de release avec [tagpr](https://github.com/Songmu/tagpr), ou donne la version à publier quand le commit est la fusion de cette PR. Il ne pose aucun tag et ne publie rien : [`version-publish`](REF-017_version-publish.md) le fait après la construction.
 
-Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md). Un pipeline libre (REF-002) peut l'appeler autour de sa propre livraison.
+Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) et [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md), ce dernier avec `tool: zephyr`. Un pipeline libre (REF-002) peut l'appeler autour de sa propre livraison.
 
-Fichier : `.github/workflows/version-python.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
+Fichier : `.github/workflows/version-plan.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
 # Utilisation
 
@@ -34,7 +37,7 @@ permissions:
   pull-requests: write
 jobs:
   version:
-    uses: catie-aq/workflows/.github/workflows/version-python.yml@main
+    uses: catie-aq/workflows/.github/workflows/version-plan.yml@main
     with:
       mode: ${{ github.event_name == 'pull_request' && 'pull-request' || 'main' }}
       tool: uv
@@ -51,8 +54,8 @@ L'appelant accorde `contents: read` et `pull-requests: write` ; sinon, GitHub re
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `mode` | string | `pull-request` (labels, pré-version) ou `main` (création des labels, PR de release, release) | oui | |
-| `tool` | string | Gestionnaire du projet : `uv` ou `poetry` | oui | |
-| `working-directory` | string | Dossier du projet Python, relatif à la racine | non | `.` |
+| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, ou `zephyr` pour une application Zephyr | oui | |
+| `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine | non | `.` |
 | `commit` | string | Commit du run ; sur une PR, le commit de tête et pas le commit de fusion | oui | |
 | `pull-request` | number | Numéro de la PR, pour le mode `pull-request` | non | `0` |
 | `default-branch` | string | Branche par défaut du dépôt | oui | |
@@ -67,8 +70,8 @@ L'appelant accorde `contents: read` et `pull-requests: write` ; sinon, GitHub re
 
 | Nom | Description |
 | ------------ | ---------------------------------------- |
-| `kind` | `release`, `prerelease`, ou vide s'il n'y a rien à publier |
-| `version` | Version à construire et à publier, vide s'il n'y a rien à publier |
+| `kind` | `release`, `prerelease` (Python seul), ou vide s'il n'y a rien à publier |
+| `version` | Version à construire et à publier (`X.Y.Z`, ou `vX.Y.Z` avec `zephyr`), vide s'il n'y a rien à publier |
 | `plan` | Plan de release de tagpr, à donner à `version-publish` ; vide sans release |
 
 # Fonctionnement
@@ -80,7 +83,7 @@ Un seul des deux jobs tourne, selon `mode`. Les deux utilisent le runner `sonu-g
 Délai de 10 minutes. Le job n'a besoin d'aucun secret.
 
 1. `actions/checkout@v4` au commit `commit`, avec tout l'historique et les tags (`fetch-depth: 0`), sans conserver les identifiants.
-2. Action [`version/prerelease`](../version/prerelease/README.md), mode `check`, avec le jeton du workflow : lit les labels de la PR par l'API, pose `patch` si aucun niveau n'est là, et ne garde que le plus fort s'il y en a plusieurs. La PR de release n'est pas modifiée. Avec `prerelease`, donne la pré-version `X.Y.Z.devN`.
+2. Action [`version/prerelease`](../version/prerelease/README.md), mode `check`, avec le jeton du workflow : lit les labels de la PR par l'API, pose `patch` si aucun niveau n'est là, et ne garde que le plus fort s'il y en a plusieurs. La PR de release n'est pas modifiée. Avec `prerelease`, donne la pré-version `X.Y.Z.devN`. Avec `tool: zephyr`, `prereleases` est à `false` : le label `prerelease` n'est pas pris en compte et la sortie reste vide.
 
 ## Job release, mode main
 
@@ -89,8 +92,14 @@ Délai de 15 minutes.
 1. Échec si la clé de l'App est vide, avec un message qui dit de partager le secret et de passer `secrets: inherit`.
 2. `actions/create-github-app-token@v3` crée un jeton limité au dépôt appelant : `contents` et `pull-requests` en écriture, `issues` en lecture (tagpr lit les labels des PR par l'API des issues ; `pull-requests` suffit pour créer les labels). S'il échoue, une étape dit de vérifier l'installation de l'App et le partage de la variable.
 3. `actions/checkout@v4` au commit `commit`, avec tout l'historique, sans conserver les identifiants.
-4. Action `version/prerelease`, mode `labels` : crée dans le dépôt les labels qui manquent parmi `major`, `minor`, `patch` et `prerelease`. Ils apparaissent donc au premier run sur la branche par défaut.
+4. Action `version/prerelease`, mode `labels` : crée dans le dépôt les labels qui manquent parmi `major`, `minor`, `patch` et `prerelease` (pas `prerelease` avec `tool: zephyr`). Ils apparaissent donc au premier run sur la branche par défaut.
 5. Action [`version/tagpr`](../version/tagpr/README.md), mode `plan`. Sur un commit ordinaire, elle ouvre ou met à jour la PR de release, et les sorties restent vides. Sur la fusion de la PR de release, elle donne la version et le plan, sans poser de tag.
+
+## Application Zephyr
+
+Avec `tool: zephyr`, `working-directory` est le dossier de l'application, qui doit contenir un fichier `VERSION`. Le numéro vient des tags `vX.Y.Z` et des labels : sans aucun tag, la première version est `v0.0.1`, `v0.1.0` avec `minor` ou `v1.0.0` avec `major`, quel que soit le contenu de `VERSION`. Les labels lus sont alors ceux de tout l'historique du dépôt : une ancienne PR `major` suffit pour proposer `v1.0.0`. La PR de release porte le nouveau numéro dans `VERSION`. Le détail est dans la fiche de [`version/tagpr`](../version/tagpr/README.md).
+
+Constaté les 22 et 29/12/2026 sur un dépôt d'essai : label `patch` posé, PR de release ouverte puis mise à jour, `VERSION` rempli, version donnée à la fusion. Le détail est dans [REF-027](REF-027_pipeline-zephyr-artifact-release.md) (Tests).
 
 # Dépendances
 
@@ -103,4 +112,5 @@ Délai de 15 minutes.
 - Sur une PR de fork ou de Dependabot, ce jeton est en lecture seule : le label n'est pas écrit, une notice le dit, et le niveau compte quand même.
 - `commit` est le commit de tête de la PR, et non le commit de fusion que GitHub extrait par défaut : il reçoit le tag d'une pré-version.
 - Le job `labels` ne regarde pas la branche visée : une PR vers une autre branche que celle par défaut reçoit aussi un label et peut donner une pré-version.
+- Avec `tool: zephyr`, hors de la PR de release, une modification de `VERSION` à la main est sans effet : le script le réécrit. Sur la PR de release, tagpr garde la modification (il rejoue ce commit après le script), le numéro ne change pas et la release est refusée.
 - Le mode `plan` de tagpr est expérimental. Les limites du calcul des numéros sont dans les fiches des deux actions et dans REF-018.
