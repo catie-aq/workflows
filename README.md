@@ -1,8 +1,10 @@
 # workflows
 
-Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt : CI, et selon le type, version, livraison et déploiement.
+[![internal](https://github.com/catie-aq/workflows/actions/workflows/internal.yml/badge.svg?branch=main)](https://github.com/catie-aq/workflows/actions/workflows/internal.yml)
 
-> Pilote : tout est en cours d'essai (statuts dans [REF-001](docs/REF-001_catalogue.md)) et s'appelle en `@main`, sans version. Ne l'adopter qu'en accord avec les mainteneurs. Présentation du pilote et décisions à valider : [PILOTE.md](PILOTE.md).
+Pipelines GitHub Actions partagés des projets du [CATIE](https://www.catie.fr) : Python, Zephyr, ROS 2, images Docker, services déployés avec Helm et documents PDF. Un projet pose un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt. Le pipeline fait la CI et, selon son type, la version, la livraison et le déploiement.
+
+La version `v1` n'est pas encore publiée. D'ici là, les pipelines s'appellent en `@main` : une modification de ce dépôt s'applique aussitôt aux projets. Le statut de chaque pipeline est dans [REF-001](docs/REF-001_catalogue.md).
 
 ## Choisir son pipeline
 
@@ -34,16 +36,31 @@ jobs:
 
 Le pas-à-pas, les prérequis et le dépannage sont dans [GU-001](docs/GU-001_adopter-un-pipeline.md).
 
+Les pipelines tournent sur les runners de l'organisation `catie-aq` et lisent ses secrets. Hors de l'organisation, le dépôt peut servir d'exemple, mais ne s'appelle pas tel quel.
+
+## Comment c'est construit
+
+Un pipeline lit l'événement (pull request, push) et enchaîne des workflows, un par phase. Un workflow assemble des actions, les briques réutilisables. [REF-002](docs/REF-002_modele-pipelines.md) explique ce découpage, et le lint du dépôt le vérifie.
+
+![Vue d'ensemble des pipelines, workflows et actions](docs/img/overview.png)
+
+| Dossier | Contenu |
+| -------------------- | ---------------------------------------- |
+| `.github/workflows/` | pipelines (`pipeline-*`), workflows, et `internal.yml`, la CI de ce dépôt |
+| `ci/`, `version/`, `delivery/`, `deploy/`, `doc/`, `python/`, `ros/`, `zephyr/` | actions, un dossier par action avec sa fiche ; projets de test dans `fixtures/` |
+| `docs/` | documentation |
+| `scripts/` | lint de structure et outils de la CI |
+
 ## Documentation
 
 Toute la doc est dans `docs/`, un document par fichier, au format des documents CATIE.
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.15 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.18 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.24 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.15 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.16 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.19 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.25 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.16 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.4 | En vigueur |

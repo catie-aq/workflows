@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.24
+revision: 0.25
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -40,6 +40,7 @@ date: Décembre 2026
 | 0.22 | 29/12/2026 | Résultats des essais de `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
 | 0.23 | 29/12/2026 | Action `zephyr/manifest-update` et son essai dans la section zephyr | Sébastien Delpeuch |
 | 0.24 | 29/12/2026 | `zephyr/shield` : variantes `_alt` laissées de côté | Sébastien Delpeuch |
+| 0.25 | 29/12/2026 | Adresse du cluster masquée dans les logs | Sébastien Delpeuch |
 
 ## Objet
 
@@ -58,7 +59,7 @@ Pour chaque pipeline, les workflows qu'il enchaîne, rangés par phase, et les a
 | Statut | Sens |
 | ------------ | ---------------------------------------- |
 | Sans appelant connu | testé par la CI du dépôt ; aucun projet ne l'appelle encore |
-| Pilote | testé par la CI du dépôt et par des bancs ou des projets pilotes ; pas encore proposé aux autres projets |
+| Pilote | testé par la CI du dépôt et par des bancs ou des projets pilotes ; passe à Actif avec la `v1` |
 | Actif | proposé à tous les projets, versionné |
 | Obsolète | conservé pour ses appelants, à ne plus utiliser ; le remplaçant est indiqué |
 | Retiré | supprimé du dépôt ; gardé ici avec son commit de suppression |
@@ -137,7 +138,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-artifact-release` 
 
 CI du dépôt lui-même, dans un seul fichier `internal.yml`, déclenchée sur pull request, push sur `main`, à la main et chaque lundi à 4 h UTC (run complet qui attrape ce qui casse sans modification du dépôt : images, cluster, actions tierces). Elle n'est jamais appelée par les projets.
 
-Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci` (pre-commit sur tout le dépôt) et les tests des jetons tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : pendant le pilote, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion. Exception : les jobs qui appellent une action en chemin local (`docker-test`, `doc-build`, `ros-actions`, `zephyr-actions`, `zephyr-release-actions`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
+Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance que les jobs concernés par la modification : ceux dont le workflow appelé, les workflows et actions atteints depuis lui, ou les chemins de leurs `with:` (projets de test, chart) contiennent un fichier modifié. Les jobs liés par `needs` tournent ensemble ; une modification de `internal.yml` lance tout. Le lint, `ci` (pre-commit sur tout le dépôt) et les tests des jetons tournent toujours. Sur `main`, en lancement manuel et le lundi, tout tourne : jusqu'à la `v1`, une pull request teste les actions de `main`, et le vrai test d'une action modifiée est le run qui suit la fusion. Exception : les jobs qui appellent une action en chemin local (`docker-test`, `doc-build`, `ros-actions`, `zephyr-actions`, `zephyr-release-actions`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
 
 | Workflow | Rôle |
 | -------------------- | ---------------------------------------- |
@@ -169,11 +170,11 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 # Points d'attention
 
 - `pipeline-ros-ci` remplace `ros2.yml` de `ros_workflows`, qui reste en place tant que ses appelants ne sont pas migrés.
-- Pilote : les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
+- Jusqu'à la `v1`, les appelants utilisent `@main` et les actions sont appelées en `@main` (REF-002, Résolution des appels et versions). Une fusion sur `main` s'applique aussitôt.
 - `service-trunk` prend en charge les secrets applicatifs (bloc `values`, GU-001), mais pas les sous-modules privés ni les arguments de construction Docker. Un secret défini dans un environment GitHub n'est pas lisible dans le bloc `values`, et une liste de values est remplacée en entier, pas fusionnée.
 - Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml` ; à passer en variable avant le passage du dépôt en public.
 - Avant le passage en public : les jobs de la section service de `internal.yml` tournent sur un runner auto-hébergé avec accès au cluster. Une pull request de fork ne reçoit pas les secrets mais peut modifier le workflow : restreindre le groupe de runners aux dépôts privés ou imposer l'approbation des workflows des contributeurs externes.
-- Le diagnostic de `deploy-helm` affiche les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
+- `deploy/helm-setup` masque dans les logs l'adresse du cluster, que `kubectl` et `helm` écrivent dans leurs erreurs de connexion. Le diagnostic de `deploy-helm` affiche encore les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
 - `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats et ce qui reste à vérifier. Les modes `plan` et `apply` de tagpr sont expérimentaux.
 - `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats et ce qui reste à vérifier, dont un firmware installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
 - La clé privée de l'App est un secret d'organisation. Une personne qui peut pousser une branche dans un dépôt où ce secret est partagé peut la lire depuis un workflow, puis créer un jeton pour tous les dépôts où l'App est installée. Ne partager le secret et n'installer l'App que sur les dépôts qui publient.
