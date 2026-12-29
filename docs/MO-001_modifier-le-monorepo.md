@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.16
+revision: 0.17
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -32,6 +32,7 @@ date: Décembre 2026
 | 0.14 | 22/12/2026 | Pull requests de Renovate | Sébastien Delpeuch |
 | 0.15 | 22/12/2026 | Tests de zephyr/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.16 | 22/12/2026 | `version-python` renommé `version-plan` ; tests unitaires de `version/tagpr` ; essais du dépôt séparé pour Zephyr | Sébastien Delpeuch |
+| 0.17 | 29/12/2026 | Action `zephyr/manifest-update` testée en chemin local | Sébastien Delpeuch |
 
 ## Objet
 
@@ -125,7 +126,7 @@ Renovate change aussi la valeur par défaut écrite dans les fiches, mais pas le
 # Vérification
 
 - Le run `internal.yml` du commit de fusion sur `main` est vert.
-- Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action. Exception : les jobs de `internal.yml` qui appellent une action en chemin local (`docker-test`, `ros-actions`, `zephyr-release-actions`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
+- Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert, puisque la pull request a testé la version précédente de l'action. Exception : les jobs de `internal.yml` qui appellent une action en chemin local (`docker-test`, `ros-actions`, `zephyr-release-actions`, `zephyr-manifest-update`, `python-build-mismatch`, `service-check`, `service-pipeline-check`, `service-chart-refused`, `service-cleanup`) testent la version de la branche.
 - Pour un changement de la phase version : les essais du dépôt séparé donnent le résultat attendu, et la section Tests de REF-018 (REF-027 pour Zephyr) est à jour.
 - REF-001 et les fiches décrivent le code fusionné ; aucune fiche ne manque (le lint le refuse).
 

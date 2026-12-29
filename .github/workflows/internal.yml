@@ -14,6 +14,8 @@ name: internal
 #   delivery-zephyr on the application and the files of its artifact;
 #   zephyr/init, zephyr/build and zephyr/collect of the branch on the signed
 #   application, with a key made during the job, and two refused releases;
+#   zephyr/manifest-update of the branch on a manifest with an old revision and
+#   on the whole 6TRON manifest;
 #   CI_6TRON_ZEPHYR_RO opens a private repository
 # - service: service-trunk pipelines and deploy-helm in the test namespace of
 #   the cluster, with release names unique to the run: the fixture chart with
@@ -371,6 +373,75 @@ jobs:
             echo "::error title=zephyr-release-actions::A release build that must be refused went through."
             exit 1
           fi
+
+  # The action of the branch on a manifest with an old revision, against the
+  # real GitHub API. The refusals are checked by the unit tests.
+  zephyr-manifest-update:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-manifest-update')
+    runs-on: sonu-github-arc
+    timeout-minutes: 5
+    container:
+      image: python:3.12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update the manifest
+        id: update
+        uses: ./zephyr/manifest-update
+        with:
+          manifest: zephyr/fixtures/manifest/west.yml
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+      - name: Check the manifest and the summary
+        env:
+          SUMMARY: ${{ steps.update.outputs.summary }}
+          MANIFEST: zephyr/fixtures/manifest/west.yml
+          OLD: 7796488103213b53db64830809c55ba2e34016e1
+          REPOSITORY: https://github.com/catie-aq/zephyr_6tron-connector
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          new=$(git ls-remote "$REPOSITORY" HEAD | cut -f1)
+          git show "HEAD:$MANIFEST" | sed "s/$OLD/$new/" > "$RUNNER_TEMP/expected.yml"
+          if ! diff "$RUNNER_TEMP/expected.yml" "$MANIFEST" || ! grep -qF "compare/$OLD...$new" "$SUMMARY"; then
+            cat "$SUMMARY"
+            echo "::error title=zephyr-manifest-update::Expected the revision $new and nothing else changed, and its link in the summary."
+            exit 1
+          fi
+      # The manifest that the action is for: every revision is made old, so all
+      # of them must be found again, private repositories included.
+      - uses: actions/checkout@v4
+        with:
+          repository: catie-aq/zephyr_6tron-manifest
+          path: 6tron-manifest
+      - name: Make every revision of the 6TRON manifest old
+        run: |
+          set -euo pipefail
+          sed -E -i "s/(revision: )[0-9a-f]{40}/\10000000000000000000000000000000000000000/" 6tron-manifest/west.yml
+          cp 6tron-manifest/west.yml "$RUNNER_TEMP/old.yml"
+      - name: Update the 6TRON manifest
+        id: update-6tron
+        uses: ./zephyr/manifest-update
+        with:
+          manifest: 6tron-manifest/west.yml
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+      - name: Check the 6TRON manifest
+        env:
+          SUMMARY: ${{ steps.update-6tron.outputs.summary }}
+        run: |
+          set -euo pipefail
+          old=$(grep -c 'revision: 0\{40\}' "$RUNNER_TEMP/old.yml")
+          left=$(grep -c 'revision: 0\{40\}' 6tron-manifest/west.yml || true)
+          listed=$(wc -l < "$SUMMARY")
+          echo "$old revisions to update, $left left, $listed in the summary"
+          # Without the revisions, both files must be the same.
+          sed -E 's/(revision: )[0-9a-f]{40}/\1/' "$RUNNER_TEMP/old.yml" > "$RUNNER_TEMP/before.yml"
+          sed -E 's/(revision: )[0-9a-f]{40}/\1/' 6tron-manifest/west.yml > "$RUNNER_TEMP/after.yml"
+          if [ "$left" != 0 ] || [ "$listed" != "$old" ] || ! diff "$RUNNER_TEMP/before.yml" "$RUNNER_TEMP/after.yml"; then
+            echo "::error title=zephyr-manifest-update::Expected every revision of the 6TRON manifest updated, and nothing else changed."
+            exit 1
+          fi
+          pip install --quiet --root-user-action ignore west==1.5.0
+          python3 -c 'from west.manifest import Manifest, ImportFlag; print(len(Manifest.from_data(open("6tron-manifest/west.yml").read(), import_flags=ImportFlag.IGNORE).projects), "projects read by west")'
 
   zephyr-token:
     name: CI_6TRON_ZEPHYR_RO opens a private repository
@@ -1180,6 +1251,7 @@ jobs:
       - zephyr-delivery
       - zephyr-delivery-check
       - zephyr-release-actions
+      - zephyr-manifest-update
       - zephyr-token
       - service-pipeline
       - service-pipeline-chart
