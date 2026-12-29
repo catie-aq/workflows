@@ -29,6 +29,7 @@ date: Décembre 2026
 | 0.11 | 22/12/2026 | Domaine d'actions `ros` construit | Sébastien Delpeuch |
 | 0.12 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 | 0.13 | 22/12/2026 | Pipeline `pipeline-ros-ci` : thématique `ros`, concurrence, jeton `CI_ROS_RO` | Sébastien Delpeuch |
+| 0.14 | 22/12/2026 | Variantes Zephyr `board` et `shield` | Sébastien Delpeuch |
 | 0.15 | 22/12/2026 | `version-python` renommé `version-plan`, commun à Python et Zephyr ; pipeline `pipeline-zephyr-artifact-release` et ses secrets | Sébastien Delpeuch |
 
 ## Objet
@@ -85,7 +86,7 @@ La phase version encadre la livraison : `version-plan` donne le numéro avant, `
 
 Thématiques : Python, Zephyr, ROS, et `doc` pour les dépôts de documents compilés en PDF (`pipeline-doc-artifact-trunk`) : leurs documents sont compilés par le moteur CATIE, ce qui vaut test. `pipeline-ros-ci` (REF-023), du type `ci`, est le pipeline de la thématique `ros` : lint, compilation et tests des paquets ROS 2. Un projet hors de ces thématiques prend le pipeline sans thématique, qui lance seulement pre-commit en CI. Un pipeline n'existe que pour les combinaisons réellement utilisées ; REF-001 donne celles qui existent aujourd'hui.
 
-Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
+Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver, une carte ou un shield se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
 
 Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-doc-artifact-trunk`, `pipeline-ros-ci`. Dans `pipeline-docker-artifact-trunk`, `docker` n'est pas une thématique : il dit quel artefact sort, là où une thématique dit comment le projet est testé. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
 
@@ -116,7 +117,7 @@ GitHub n'accepte les workflows qu'à plat dans `.github/workflows/`. Constaté l
 | ------------ | ---------------------------------------- |
 | `pipeline-` | pipelines |
 | `ci-`, `version-`, `delivery-`, `deploy-` | workflows nommés d'après leur phase : `<phase>-<outil>` (`ci-pre-commit`, `delivery-docker`, `deploy-helm`), `<phase>-<thématique>` (`delivery-python`) ou `<phase>-<rôle>` (`ci-reject`, `version-plan`, `version-publish`) |
-| `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-driver-ci`) |
+| `python-`, `zephyr-`, `ros-` | workflows d'une thématique, nommés `<thématique>-<phase>` (`python-ci`), ou `<thématique>-<variante>-<phase>` pour une variante (`zephyr-application-ci`, `zephyr-board-ci`) |
 | `internal.yml` | CI de ce dépôt, jamais appelée par les projets : un seul fichier, une section par partie du dépôt |
 
 Les actions, elles, se rangent librement : un dossier par domaine (`ci`, `version`, `delivery`, `deploy`, `doc`, `python`, `zephyr`, `ros`), un sous-dossier par action. Les projets de test d'un domaine vont dans `<domaine>/fixtures/`. Le domaine `ros` contient les actions `setup`, `lint`, `build` et `test`, qui travaillent dans le même job sur un workspace colcon `ws`.

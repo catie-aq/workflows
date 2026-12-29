@@ -3,7 +3,7 @@ titre: Pipeline Zephyr ci
 projet_id: REF-011
 projet_name: Pipeline Zephyr ci
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,10 +19,11 @@ date: Décembre 2026
 | 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 | 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.4 | 22/12/2026 | Variantes `board` et `shield` | Sébastien Delpeuch |
 
 ## Objet
 
-Pipeline du type `ci`, thématique Zephyr : lint et build d'une application (`west build`) ou des samples d'un driver (Twister), sans version ni livraison.
+Pipeline du type `ci`, thématique Zephyr : lint, puis build d'une application, des samples d'un driver, des tests de Zephyr sur une carte ou d'un exemple avec un shield, sans version ni livraison.
 
 Fichier : `.github/workflows/pipeline-zephyr-ci.yml` · Déclencheur : `workflow_call`
 
@@ -46,17 +47,25 @@ jobs:
     secrets: inherit
 ```
 
-Pour un driver, `kind: driver` suffit si les samples sont dans `samples/` et testés sur `zest_core_stm32l4a6rg`. Un projet qui a plusieurs applications garde sa `matrix` autour de l'appel du pipeline.
+Pour un driver, `kind: driver` suffit si les samples sont dans `samples/` et testés sur `zest_core_stm32l4a6rg`. Pour une carte ou un shield, `kind` suffit toujours : le pipeline trouve les cartes ou les shields dans le dépôt et les teste tous.
 
-Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, un `west.yml` qui fixe la version de Zephyr ; pour un driver, un `zephyr/module.yml` et des samples décrits par `sample.yaml`.
+```yaml
+    with:
+      kind: board   # ou shield
+    secrets: inherit
+```
+
+Un projet qui a plusieurs applications garde sa `matrix` autour de l'appel du pipeline.
+
+Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, un `west.yml` qui fixe la version de Zephyr ; pour un driver, un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; pour une carte ou un shield, un `zephyr/module.yml` qui déclare `board_root`.
 
 # Entrées
 
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
-| `kind` | string | Type de projet : `application` ou `driver` | oui | |
+| `kind` | string | Type de projet : `application`, `driver`, `board` ou `shield` | oui | |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; pour un driver, fixe aussi les versions de Zephyr et du manifeste 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; sauf pour une application, fixe aussi les versions de Zephyr et du manifeste 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
 | `application` | string | `application` : dossier de l'application, relatif à `working-directory` ; requis pour ce type | non | `""` |
 | `board` | string | `application` : carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | `application` : module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
@@ -90,6 +99,8 @@ Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 | ------------ | -------------------- | ---------------------------------------- |
 | `application` | [`zephyr-application-ci`](REF-012_zephyr-application-ci.md) | `working-directory`, `zephyr-image`, `application`, `board`, `blobs` |
 | `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image`, `boards`, `zephyr-modules`, `samples-path` |
+| `board` | [`zephyr-board-ci`](REF-025_zephyr-board-ci.md) | `working-directory`, `zephyr-image` |
+| `shield` | [`zephyr-shield-ci`](REF-026_zephyr-shield-ci.md) | `working-directory`, `zephyr-image` |
 | autre valeur | [`ci-reject`](REF-014_ci-reject.md) | message d'erreur : le run échoue |
 
 Les jobs des autres variantes apparaissent « skipped » dans le run. Les secrets passent par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci`.

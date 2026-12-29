@@ -7,7 +7,6 @@ repos:
       - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace
-        exclude: ^Dockerfile$  # rewritten by the PDF engine (compile.sh)
       - id: check-merge-conflict
 
   - repo: https://github.com/astral-sh/ruff-pre-commit

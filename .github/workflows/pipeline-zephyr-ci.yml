@@ -1,15 +1,15 @@
 name: pipeline-zephyr-ci
 
 # Pipeline ci, theme zephyr: routes on the input kind to the CI workflow
-# of the variant (application or driver), lint included. An unknown kind fails
-# the run through ci-reject. A pipeline only chains workflows of this
+# of the variant (application, driver, board or shield), lint included. An
+# unknown kind fails the run through ci-reject. A pipeline only chains workflows of this
 # repository, called by local path.
 
 on:
   workflow_call:
     inputs:
       kind:
-        description: Kind of project, application or driver
+        description: Kind of project, application, driver, board or shield
         type: string
         required: true
       working-directory:
@@ -18,7 +18,7 @@ on:
         required: false
         default: .
       zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west); for a driver, also sets the Zephyr and 6TRON revisions
+        description: Container image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the Zephyr and 6TRON revisions
         type: string
         required: false
         default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
@@ -83,8 +83,24 @@ jobs:
       samples-path: ${{ inputs.samples-path }}
     secrets: inherit
 
+  board:
+    if: inputs.kind == 'board'
+    uses: ./.github/workflows/zephyr-board-ci.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
+    secrets: inherit
+
+  shield:
+    if: inputs.kind == 'shield'
+    uses: ./.github/workflows/zephyr-shield-ci.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
+    secrets: inherit
+
   unknown-kind:
-    if: inputs.kind != 'application' && inputs.kind != 'driver'
+    if: ${{ !contains(fromJSON('["application", "driver", "board", "shield"]'), inputs.kind) }}
     uses: ./.github/workflows/ci-reject.yml
     with:
-      message: "Input kind must be application or driver, got '${{ inputs.kind }}'. See docs/REF-011_pipeline-zephyr-ci.md in catie-aq/workflows."
+      message: "Input kind must be application, driver, board or shield, got '${{ inputs.kind }}'. See docs/REF-011_pipeline-zephyr-ci.md in catie-aq/workflows."

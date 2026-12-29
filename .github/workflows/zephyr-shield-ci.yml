@@ -1,0 +1,90 @@
+name: zephyr-shield-ci
+
+# Workflow, phase ci, theme zephyr, variant shield: lint (pre-commit), then
+# the blinky sample of Zephyr built with each shield of the repository, inside a
+# test west.yml written around it.
+# Called by pipeline-zephyr-ci, which picks the variant from its input
+# kind. Never reads the triggering event: everything comes from inputs.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west); also sets the Zephyr and 6TRON revisions
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+
+      - name: Run pre-commit
+        uses: catie-aq/workflows/ci/pre-commit@main
+
+  build:
+    name: build
+    needs: lint
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ${{ inputs.zephyr-image }}
+      # Root to write the workspace mounted by the runner; no --privileged.
+      options: --user root
+    env:
+      PROJECT: project/${{ inputs.working-directory }}
+      # The image registers the Zephyr SDK in the CMake package registry of
+      # /root, but GitHub sets HOME to /github/home in a container job: point
+      # CMake at the SDK directory of the image instead.
+      CMAKE_PREFIX_PATH: /opt/toolchains
+    steps:
+      - name: Checkout the caller repository
+        uses: actions/checkout@v4
+        with:
+          # The west workspace is the parent of the project directory: keep it
+          # inside the job workspace.
+          path: project
+          persist-credentials: false
+
+      - name: Write the test manifest
+        uses: catie-aq/workflows/zephyr/manifest@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+
+      - name: Create the west workspace
+        uses: catie-aq/workflows/zephyr/init@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+      - name: Build blinky with each shield
+        uses: catie-aq/workflows/zephyr/shield@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}

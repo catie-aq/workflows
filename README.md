@@ -14,7 +14,7 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
 | un logiciel tiers installé par un chart Helm, sans image à construire | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) avec `build-image: false` |
 | une image Docker utilisée par d'autres projets | [`pipeline-docker-artifact-trunk`](docs/REF-020_pipeline-docker-artifact-trunk.md) |
-| une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
+| une application, un driver, une carte ou un shield Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
 | une application Zephyr dont le firmware est publié avec un numéro de version | [`pipeline-zephyr-artifact-release`](docs/REF-027_pipeline-zephyr-artifact-release.md) |
 | un dépôt de documents Markdown à compiler en PDF | [`pipeline-doc-artifact-trunk`](docs/REF-021_pipeline-doc-artifact-trunk.md) |
 | un projet ROS 2, sans livraison | [`pipeline-ros-ci`](docs/REF-023_pipeline-ros-ci.md) |
@@ -42,7 +42,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | ------- | ---------------------------------------- | ----- | -------------------- |
 | [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.15 | En vigueur |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.17 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.23 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.24 | En vigueur |
 | [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.15 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
@@ -52,7 +52,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.4 | En vigueur |
 | [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.2 | En vigueur |
 | [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.2 | En vigueur |
-| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.3 | En vigueur |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.4 | En vigueur |
 | [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.4 | En vigueur |
 | [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.3 | Brouillon (points « À vérifier » restants) |
 | [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
@@ -66,6 +66,8 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.2 | En vigueur |
 | [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.1 | En vigueur |
 | [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.1 | En vigueur |
+| [REF-025](docs/REF-025_zephyr-board-ci.md) | Workflow `zephyr-board-ci` | 0.1 | En vigueur |
+| [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.2 | En vigueur |
 | [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
 | [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.2 | En vigueur |
 
@@ -83,7 +85,7 @@ CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, av
 - Images dans `docs/img/` : le schéma de chaque pipeline (`<pipeline>.png`), la vue d'ensemble du catalogue (`overview.png`) et leurs sources HTML autonomes, générés par le skill `.claude/skills/schemas-pipelines`.
 - Chaque modification d'un document incrémente `revision` de 0.1, ajoute une ligne à son historique des versions et met à jour ce tableau. Statut : « Brouillon (points « À vérifier » restants) » tant qu'il reste un `> À vérifier`, « En vigueur » sinon.
 
-Compilation PDF (moteur `catie-aq/doc_latex-template_config`, accès restreint aux membres de l'organisation, cloné dans `.config/`) : `./compile.sh --src-dir=docs`, PDF dans `out/` (non versionné). Prérequis : pandoc 3.9 ou plus, xelatex, mermaid-cli, ou l'image du `Dockerfile`.
+Compilation PDF (moteur `catie-aq/doc_latex-template_config`, accès restreint aux membres de l'organisation, cloné dans `.config/`) : `./compile.sh --src-dir=docs`, PDF dans `out/` (non versionné). Prérequis : pandoc 3.9 ou plus, xelatex, mermaid-cli, ou l'image du `Dockerfile` que le moteur écrit à la racine (ignoré par git).
 
 ## Contribuer
 

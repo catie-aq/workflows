@@ -1,0 +1,16 @@
+/*
+ * Copyright (c) 2026 CATIE
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include <zephyr/dt-bindings/gpio/sixtron-header.h>
+
+#define FIXTURE_SHIELD(port) \
+	/ { \
+		fixture-shield-leds-##port { \
+			compatible = "gpio-leds"; \
+			fixture_shield_led_##port: led { \
+				gpios = <&sixtron_connector_##port DIO1 GPIO_ACTIVE_HIGH>; \
+			}; \
+		}; \
+	};

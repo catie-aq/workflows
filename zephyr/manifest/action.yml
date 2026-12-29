@@ -1,5 +1,5 @@
 name: zephyr-manifest
-description: Write the west.yml used to test a Zephyr module (driver) against Zephyr and 6TRON boards.
+description: Write the west.yml used to test a Zephyr module (driver, board or shield) against Zephyr and 6TRON boards.
 
 # The module under test is the checked-out directory itself: it becomes the
 # manifest repository of the workspace (west init -l), so Zephyr finds it
@@ -16,11 +16,11 @@ inputs:
     description: Directory of the module (holds zephyr/module.yml), where west.yml is written
     required: true
   zephyr-modules:
-    description: Zephyr modules to import besides cmsis and cmsis_6, comma separated
+    description: Zephyr modules to import besides cmsis and cmsis_6, comma separated; all for every module except the HALs of vendors without a 6TRON board
     required: false
     default: hal_stm32
   boards:
-    description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored)
+    description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored); empty for none
     required: false
     default: zest_core_stm32l4a6rg
 
@@ -50,7 +50,9 @@ runs:
         ZEPHYR_REVISION=${BASH_REMATCH[1]}
         SIXTRON_REVISION=$WORKSPACE_VERSION
         echo "Zephyr $ZEPHYR_REVISION and zephyr_6tron-manifest $SIXTRON_REVISION, from WORKSPACE_VERSION of the image."
-        list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' | grep -v '^$' | sort -u; }
+        list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' -e '/^$/d' | sort -u; }
+        # Large and useless for the boards of 6TRON (STM32 and nRF).
+        other_hals="altera ambiq atmel espressif ethos_u gigadevice infineon intel microchip nuvoton nxp openisa quicklogic renesas rpi_pico silabs st telink ti wurthelektronik xtensa"
         {
           echo "manifest:"
           echo "  remotes:"
@@ -63,10 +65,15 @@ runs:
           echo "      remote: zephyrproject-rtos"
           echo "      revision: \"$ZEPHYR_REVISION\""
           echo "      import:"
-          echo "        name-allowlist:"
-          echo "          - cmsis"
-          echo "          - cmsis_6"
-          list "$ZEPHYR_MODULES" | sed 's/^/          - /'
+          if [ "$ZEPHYR_MODULES" = all ]; then
+            echo "        name-blocklist:"
+            printf '          - hal_%s\n' $other_hals
+          else
+            echo "        name-allowlist:"
+            echo "          - cmsis"
+            echo "          - cmsis_6"
+            list "$ZEPHYR_MODULES" | sed 's/^/          - /'
+          fi
           echo "    - name: 6tron-manifest"
           echo "      remote: catie-6tron"
           echo "      repo-path: zephyr_6tron-manifest"

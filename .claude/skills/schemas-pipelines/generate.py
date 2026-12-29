@@ -99,6 +99,13 @@ body { background: transparent; padding: 0; }
 """
 
 
+HEAD = 214  # header height, for up to four workflows in the card
+
+
+def head_height(spec):
+    return HEAD + 28 * max(0, len(spec["workflows"]) - 4)
+
+
 def node(cx, top, icon, name, role):
     return (
         f'    <div class="node" style="left:{cx - 66}px;top:{top}px">\n'
@@ -157,7 +164,8 @@ def build(spec):
         "svg.edges { position:absolute; inset:0; width:1000px; height:540px;",
         f"svg.edges {{ position:absolute; inset:0; width:{W}px; height:{H}px;",
     )
-    t = t.replace("</style>", CSS + "</style>")
+    css = CSS.replace(f"height:{HEAD}px", f"height:{head_height(spec)}px")
+    t = t.replace("</style>", css + "</style>")
     head, end = t.index('  <header class="head">'), t.index("</div>\n</body>")
     jobs = "".join(
         f'        <div class="job"><img src="%%ICON_{i}%%" alt=""><code>{wf}</code><small>job {job}</small></div>\n'
@@ -341,40 +349,51 @@ specs = [
     ),
 ]
 
-# Zephyr: one lane, routed on the input kind.
-C, A, R = 480, 200, 760
+# Zephyr: one lane, routed on the input kind; one column per variant.
+C, A, D, K, S, R = 480, 120, 300, 480, 660, 825
 B = [410 + STEP * i for i in range(5)]
 z_nodes = node(C, 100, "github", "Pull request", "ou push sur main") + node(
     C, 230, "kind", "Entrée kind", "variante du projet"
 )
-z_nodes += "".join(
-    node(A, B[i], *s)
-    for i, s in enumerate(
-        [
-            PRECOMMIT,
-            ("west", "west init", "depuis le west.yml"),
-            ("zephyr", "west build", "compile le firmware"),
-            ("done", "Firmware compilé", "signé si clé prévue"),
-        ]
-    )
-)
-z_nodes += "".join(
-    node(C, B[i], *s)
-    for i, s in enumerate(
-        [
-            PRECOMMIT,
-            ("manifest", "west.yml de test", "module, cartes"),
-            ("west", "west init", "workspace de test"),
-            ("zephyr", "twister", "samples par carte"),
-            ("done", "Samples compilés", "rien n'est publié"),
-        ]
-    )
-)
+Z_MANIFEST = ("west", "west init", "workspace de test")
+Z_COLUMNS = {
+    A: [
+        PRECOMMIT,
+        ("west", "west init", "depuis le west.yml"),
+        ("zephyr", "west build", "compile le firmware"),
+        ("done", "Firmware compilé", "signé si clé prévue"),
+    ],
+    D: [
+        PRECOMMIT,
+        ("manifest", "west.yml de test", "module, cartes"),
+        Z_MANIFEST,
+        ("zephyr", "twister", "samples par carte"),
+        ("done", "Samples compilés", "rien n'est publié"),
+    ],
+    K: [
+        PRECOMMIT,
+        ("manifest", "west.yml de test", "tous les modules"),
+        Z_MANIFEST,
+        ("zephyr", "twister", "tests de Zephyr"),
+        ("done", "Cartes vérifiées", "rien n'est publié"),
+    ],
+    S: [
+        PRECOMMIT,
+        ("manifest", "west.yml de test", "module, carte"),
+        Z_MANIFEST,
+        ("zephyr", "west build", "blinky par shield"),
+        ("done", "Shields vérifiés", "rien n'est publié"),
+    ],
+}
+for x, steps in Z_COLUMNS.items():
+    z_nodes += "".join(node(x, B[i], *step) for i, step in enumerate(steps))
 z_nodes += node(R, B[0], "reject", "Échec", "kind inconnu")
 z_edges = down(C, 100, 230)
 z_edges += (
     elbow(C, 230, A, B[0], 360, "application")
-    + down(C, 230, B[0], "driver")
+    + elbow(C, 230, D, B[0], 360, "driver")
+    + elbow(C, 230, K, B[0], 360, "board")
+    + elbow(C, 230, S, B[0], 360, "shield")
     + elbow(C, 230, R, B[0], 360, "autre valeur", "n dash")
 )
 z_edges += (
@@ -382,12 +401,13 @@ z_edges += (
     + down(A, B[1], B[2], "workspace prêt")
     + down(A, B[2], B[3], "build OK")
 )
-z_edges += (
-    down(C, B[0], B[1], "lint OK")
-    + down(C, B[1], B[2])
-    + down(C, B[2], B[3], "workspace prêt")
-    + down(C, B[3], B[4], "samples OK")
-)
+for x, last in ((D, "samples OK"), (K, "tests OK"), (S, "builds OK")):
+    z_edges += (
+        down(x, B[0], B[1], "lint OK")
+        + down(x, B[1], B[2])
+        + down(x, B[2], B[3], "workspace prêt")
+        + down(x, B[3], B[4], last)
+    )
 z_h = B[4] + 130 - 20
 specs.append(
     {
@@ -395,12 +415,14 @@ specs.append(
         "ref": "REF-011",
         "title": "Pipeline Zephyr ci",
         "H": z_h + 50,
-        "sub": "Pour une application ou un driver Zephyr, sans livraison. Le projet choisit sa variante avec l'entrée kind ; le pipeline vérifie que le firmware ou les samples se construisent.",
-        "pour": "application ou driver Zephyr (6TRON compris), sans livraison",
+        "sub": "Pour une application, un driver, une carte ou un shield Zephyr, sans livraison. Le projet choisit sa variante avec l'entrée kind ; le pipeline vérifie que son code se construit.",
+        "pour": "projet Zephyr (6TRON compris), sans livraison",
         "declenche": "pull request, push sur main",
         "workflows": [
             ("zephyr", "zephyr-application-ci", "application"),
             ("zephyr", "zephyr-driver-ci", "driver"),
+            ("zephyr", "zephyr-board-ci", "board"),
+            ("zephyr", "zephyr-shield-ci", "shield"),
             ("reject", "ci-reject", "unknown-kind"),
         ],
         "lanes": lane(
@@ -738,8 +760,9 @@ def main() -> None:
             continue
         html_path = OUT / f"{spec['slug']}.html"
         html_path.write_text(inline(build(spec)))
-        # 240: header 214 + gap 24 + borders
-        render(html_path, OUT / f"{spec['slug']}.png", 962, spec["H"] + 240)
+        # 26: gap 24 + borders
+        height = spec["H"] + head_height(spec) + 26
+        render(html_path, OUT / f"{spec['slug']}.png", 962, height)
         print(f"docs/img/{spec['slug']}.png")
 
 
