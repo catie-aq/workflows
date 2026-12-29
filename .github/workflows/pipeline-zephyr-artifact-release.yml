@@ -1,0 +1,138 @@
+name: pipeline-zephyr-artifact-release
+
+# Pipeline artifact-release, theme zephyr: the firmware of an application
+# released by merging a release pull request kept up to date by tagpr. The
+# version comes from the labels major, minor and patch of the merged pull
+# requests, and is written in the VERSION file of the application.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request: CI, default level label, nothing published;
+# - push or manual run on the default branch: CI, release pull request updated;
+#   when the commit is the merge of that pull request, the firmware is built
+#   again with the production key, then tagged and published;
+# - any other branch: CI only.
+# The CI builds with the MCUboot development key: the code of a pull request is
+# never built with the production key, which only the job delivery gets.
+# A release is tagged only once it is tested and built.
+#
+# Concurrency: on the default branch, the runs go one after the other, entirely.
+# A run that started while a release is being built would see no tag yet, and open
+# a second pull request for the same release. queue: max keeps every run waiting;
+# by default, a later merge would cancel the waiting run of a release. On a pull
+# request, the group is unique to the run, and a new commit cancels the CI of the
+# previous one.
+
+on:
+  workflow_call:
+    inputs:
+      application:
+        description: Directory of the application, relative to working-directory
+        type: string
+        required: true
+      board:
+        description: Board to build for; empty to use the board set by the application
+        type: string
+        required: false
+        default: ""
+      blobs:
+        description: Module whose binary blobs are fetched before the build; empty for none
+        type: string
+        required: false
+        default: ""
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west)
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+      MCUBOOT_SIGNATURE_KEY:
+        description: MCUboot signing key (PEM) of the releases, given to the job delivery only
+        required: false
+      SONU_PR_BOT_PRIVATE_KEY:
+        description: Private key of the App SONU PR Bot (organization secret, passed with secrets inherit), for the mode main
+        required: false
+
+concurrency:
+  group: ${{ github.repository }}-artifact-release-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/zephyr-application-ci.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+      application: ${{ inputs.application }}
+      board: ${{ inputs.board }}
+      blobs: ${{ inputs.blobs }}
+    # Never secrets: inherit here: the production key stays out of the CI.
+    secrets:
+      CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+  version:
+    if: ${{ github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    uses: ./.github/workflows/version-plan.yml
+    with:
+      mode: ${{ github.event_name == 'pull_request' && 'pull-request' || 'main' }}
+      tool: zephyr
+      working-directory: ${{ format('{0}/{1}', inputs.working-directory, inputs.application) }}
+      commit: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      pull-request: ${{ github.event.pull_request.number || 0 }}
+      default-branch: ${{ github.event.repository.default_branch }}
+    # By name, as for publish: secrets: inherit would hand them the production key.
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}
+
+  delivery:
+    needs: [ci, version]
+    if: ${{ needs.version.outputs.kind == 'release' }}
+    uses: ./.github/workflows/delivery-zephyr.yml
+    with:
+      working-directory: ${{ inputs.working-directory }}
+      zephyr-image: ${{ inputs.zephyr-image }}
+      application: ${{ inputs.application }}
+      board: ${{ inputs.board }}
+      blobs: ${{ inputs.blobs }}
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ github.sha }}
+    secrets:
+      CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+      MCUBOOT_SIGNATURE_KEY: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}
+
+  publish:
+    needs: [version, delivery]
+    if: ${{ needs.version.outputs.kind == 'release' }}
+    uses: ./.github/workflows/version-publish.yml
+    with:
+      kind: ${{ needs.version.outputs.kind }}
+      version: ${{ needs.version.outputs.version }}
+      plan: ${{ needs.version.outputs.plan }}
+      tool: zephyr
+      working-directory: ${{ format('{0}/{1}', inputs.working-directory, inputs.application) }}
+      commit: ${{ github.sha }}
+      default-branch: ${{ github.event.repository.default_branch }}
+      artifact: ${{ needs.delivery.outputs.artifact }}
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}

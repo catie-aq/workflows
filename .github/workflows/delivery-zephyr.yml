@@ -1,0 +1,123 @@
+name: delivery-zephyr
+
+# Workflow, phase delivery, theme zephyr: checks out the commit of a release,
+# builds the application with west and the production signing key, names the
+# firmware files and uploads them as the artifact firmware-<version>. It stops
+# if the VERSION file of the application does not hold the version, or if the
+# application signs with MCUboot and no key is given.
+# Never reads the triggering event: the pipeline gives the version and the commit.
+#
+# Actions of this repository are referenced with @main while the repository is
+# private (see docs/REF-002_modele-pipelines.md).
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the Zephyr project, relative to the repository root
+        type: string
+        required: false
+        default: .
+      zephyr-image:
+        description: Container image of the build job (Zephyr SDK and west)
+        type: string
+        required: false
+        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      application:
+        description: Directory of the application, relative to working-directory
+        type: string
+        required: true
+      board:
+        description: Board to build for; empty to use the board set by the application
+        type: string
+        required: false
+        default: ""
+      blobs:
+        description: Module whose binary blobs are fetched before the build; empty for none
+        type: string
+        required: false
+        default: ""
+      version:
+        description: Version being released (vX.Y.Z), held by the VERSION file of the application
+        type: string
+        required: true
+      commit:
+        description: Commit to build, checked out with actions/checkout
+        type: string
+        required: true
+    secrets:
+      CI_6TRON_ZEPHYR_RO:
+        description: Read-only token for the private catie-aq repositories of the west manifest
+        required: false
+      MCUBOOT_SIGNATURE_KEY:
+        description: MCUboot signing key (PEM) of the release, needed when the application signs with MCUboot
+        required: false
+    outputs:
+      artifact:
+        description: Name of the uploaded artifact, firmware-<version>
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: sonu-github-arc
+    timeout-minutes: 60
+    container:
+      image: ${{ inputs.zephyr-image }}
+      # Root to write the workspace mounted by the runner; no --privileged.
+      options: --user root
+    env:
+      PROJECT: project/${{ inputs.working-directory }}
+      # The image registers the Zephyr SDK in the CMake package registry of
+      # /root, but GitHub sets HOME to /github/home in a container job: point
+      # CMake at the SDK directory of the image instead.
+      CMAKE_PREFIX_PATH: /opt/toolchains
+      ARTIFACT_NAME: firmware-${{ inputs.version }}
+    outputs:
+      artifact: ${{ env.ARTIFACT_NAME }}
+    steps:
+      - name: Checkout the commit to build
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit }}
+          # The west workspace is the parent of the project directory: keep it
+          # inside the job workspace.
+          path: project
+          persist-credentials: false
+
+      - name: Create the west workspace
+        uses: catie-aq/workflows/zephyr/init@main
+        with:
+          manifest-dir: ${{ env.PROJECT }}
+          token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
+
+      - name: Build the release
+        id: build
+        uses: catie-aq/workflows/zephyr/build@main
+        with:
+          application: ${{ env.PROJECT }}/${{ inputs.application }}
+          board: ${{ inputs.board }}
+          blobs: ${{ inputs.blobs }}
+          signing-key: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}
+          version: ${{ inputs.version }}
+          require-signing-key: "true"
+
+      - name: Name the firmware files
+        id: collect
+        uses: catie-aq/workflows/zephyr/collect@main
+        with:
+          build-dir: ${{ steps.build.outputs.build-dir }}
+          application: ${{ env.PROJECT }}/${{ inputs.application }}
+          version: ${{ inputs.version }}
+
+      - name: Upload the artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          overwrite: true
+          path: ${{ steps.collect.outputs.files }}/*
+          if-no-files-found: error
+          retention-days: 7

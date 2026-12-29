@@ -1,6 +1,7 @@
-name: version-python
+name: version-plan
 
-# Workflow, phase version, theme python: says which version a run has to build.
+# Workflow, phase version, themes python and zephyr: says which version a run has to
+# build. A Zephyr application (tool: zephyr) has no development version.
 # On a pull request, puts the label patch when there is no level label, and gives a
 # development version when the label prerelease is set. On the default branch, keeps the release pull
 # request up to date with tagpr, or gives the version of the release when the
@@ -19,11 +20,11 @@ on:
         type: string
         required: true
       tool:
-        description: Python project manager, uv or poetry
+        description: Python project manager, uv or poetry, or zephyr for a Zephyr application
         type: string
         required: true
       working-directory:
-        description: Directory of the Python project, relative to the repository root
+        description: Directory of the Python project or Zephyr application, relative to the repository root
         type: string
         required: false
         default: .
@@ -87,6 +88,7 @@ jobs:
         with:
           mode: check
           pull-request: ${{ inputs.pull-request }}
+          prereleases: ${{ inputs.tool != 'zephyr' }}
           # Not the App: a label it adds would start a second run.
           token: ${{ github.token }}
 
@@ -137,6 +139,7 @@ jobs:
         uses: catie-aq/workflows/version/prerelease@main
         with:
           mode: labels
+          prereleases: ${{ inputs.tool != 'zephyr' }}
           token: ${{ steps.app.outputs.token }}
 
       - name: Update the release pull request or plan the release

@@ -17,6 +17,10 @@ inputs:
     description: Version just released, X.Y.Z, for clean
     required: false
     default: ""
+  prereleases:
+    description: With false, the label prerelease is neither created nor taken into account
+    required: false
+    default: "true"
   token:
     description: Token that can write pull requests, for check and labels, and contents, for clean
     required: true
@@ -49,6 +53,7 @@ runs:
         MODE: ${{ inputs.mode }}
         PULL_REQUEST: ${{ inputs.pull-request }}
         VERSION: ${{ inputs.version }}
+        PRERELEASES: ${{ inputs.prereleases }}
         TOKEN: ${{ inputs.token }}
         RUN_NUMBER: ${{ github.run_number }}
       run: python3 "$GITHUB_ACTION_PATH/prerelease.py"

@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.12
+revision: 0.15
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -28,12 +28,14 @@ date: Décembre 2026
 | 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
 | 0.11 | 22/12/2026 | Pipeline `pipeline-ros-ci` : projets ROS 2, dépannage | Sébastien Delpeuch |
 | 0.12 | 22/12/2026 | ROS : pytest toujours utilisé, paquet sans test accepté | Sébastien Delpeuch |
+| 0.14 | 22/12/2026 | Pipeline `pipeline-zephyr-artifact-release` : publier un firmware Zephyr, dépannage | Sébastien Delpeuch |
+| 0.15 | 29/12/2026 | Firmware Zephyr : labels lus quand le dépôt n'a pas de tag | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023, REF-027). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Pilote : les pipelines sont en cours d'essai, et REF-001 donne le statut de chacun. Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
 
@@ -48,6 +50,7 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
 | une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
 | une application ou un driver Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
+| une application Zephyr dont le firmware est publié avec un numéro de version | `pipeline-zephyr-artifact-release` (REF-027) |
 | un dépôt de documents Markdown à compiler en PDF | `pipeline-doc-artifact-trunk` (REF-021) |
 | un projet ROS 2, sans livraison | `pipeline-ros-ci` (REF-023) |
 | autre chose (doc sans PDF, scripts, configuration, dépôt de recherche) | `pipeline-ci` |
@@ -135,7 +138,7 @@ Les values du chart (`values.yaml`) sont lues sans `values-file`. Un tel dépôt
 
 `packages: write` reste demandé sans image, car GitHub contrôle les permissions de la livraison même quand elle est sautée. `chart` peut aussi être une adresse `oci://` : `chart-repository` est alors vide. Un chart distant exige toujours `chart-version`. Un projet qui a des secrets applicatifs ne peut pas écrire `secrets: inherit` : voir « Passer des secrets à l'application ».
 
-Paquet Python versionné : voir « Publier des versions d'un paquet Python ». Image Docker utilisée par d'autres projets : voir « Publier une image sans la déployer ».
+Paquet Python versionné : voir « Publier des versions d'un paquet Python ». Firmware Zephyr versionné : voir « Publier un firmware Zephyr ». Image Docker utilisée par d'autres projets : voir « Publier une image sans la déployer ».
 
 Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a ni condition `if:` ni bloc `concurrency` à écrire. Les anciens fichiers de CI du projet (pre-commit, tests, livraison) sont supprimés dans la même pull request.
 
@@ -152,6 +155,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
 | `pipeline-doc-artifact-trunk` | des fichiers `.md` placés directement dans un dossier (`src` par défaut, entrée `source-directory` sinon), chacun avec le frontmatter du modèle de documents CATIE ; le `.pre-commit-config.yaml` commun à tous les pipelines |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
+| `pipeline-zephyr-artifact-release` | en plus d'une application Zephyr, un fichier `VERSION` dans son dossier, le secret `MCUBOOT_SIGNATURE_KEY` si elle signe avec MCUboot, et les réglages de « Publier un firmware Zephyr » |
 | `pipeline-ros-ci` | des paquets ROS 2 avec leur `package.xml` ; le `.pre-commit-config.yaml` commun à tous les pipelines ; pour des dépendances dans des dépôts privés, un fichier `.repos` et l'accès au secret d'organisation `CI_ROS_RO` |
 | Images privées | un secret de tirage du registre dans le namespace de déploiement, référencé par `imagePullSecrets` dans le chart |
 
@@ -376,7 +380,7 @@ Si la CI ou la construction échoue après la fusion de la PR de release, aucun 
 
 Constaté le 16/12/2026 : après une construction en échec, la PR de release s'est rouverte à la fusion du correctif, avec la section en double.
 
-Si le tag est posé mais que les fichiers manquent dans la release GitHub, relancer les jobs en échec. Constaté le 16/12/2026 : le run relancé ajoute le fichier manquant et ne touche pas aux autres.
+Si le tag est posé mais que les fichiers manquent dans la release GitHub, relancer les jobs en échec dans les 7 jours. Après ce délai, les fichiers construits n'existent plus et le job s'arrête au téléchargement : supprimer de la release les fichiers déjà joints, s'il y en a, puis relancer tous les jobs. Constaté le 16/12/2026 : le run relancé ajoute le fichier manquant et ne touche pas aux autres.
 
 | Message ou job en échec | Que faire |
 | ---------------------------------------- | ------------------------------------------------------------ |
@@ -389,6 +393,99 @@ Si le tag est posé mais que les fichiers manquent dans la release GitHub, relan
 | `ci / lint` échoue sur la PR de release | un hook pre-commit corrige `CHANGELOG.md` ou `.github/release.yml` : les exclure de ce hook |
 | `ci / test` échoue sur `uv sync --locked` | lancer `uv lock` et commiter `uv.lock` |
 | `delivery / build` échoue sur une PR | lancer `uv build` ou `poetry build` en local, corriger avant la fusion |
+
+# Publier un firmware Zephyr
+
+Avec `pipeline-zephyr-artifact-release`, le firmware d'une application sort quand l'équipe fusionne la PR de release. Les labels des PR donnent le numéro, et le pipeline l'écrit dans le fichier `VERSION` de l'application. La fiche REF-027 décrit les jobs et les fichiers publiés.
+
+## Mettre en place
+
+À faire une fois par dépôt.
+
+1. Demander à un propriétaire de l'organisation d'installer l'App SONU PR Bot sur le dépôt et de partager avec lui la variable `SONU_PR_BOT_CLIENT_ID` et le secret `SONU_PR_BOT_PRIVATE_KEY`, comme pour un paquet Python (« Publier des versions d'un paquet Python », étape 1).
+
+2. Si l'application signe avec MCUboot, créer dans le dépôt le secret `MCUBOOT_SIGNATURE_KEY` avec la clé privée (PEM) qui signe les versions actuelles. Sans lui, la livraison s'arrête. MCUboot doit être activé dans le `sysbuild.conf` de l'application : la clé n'est pas transmise à un build sans ce fichier. Ne créer ce secret qu'au moment de passer à ce pipeline : une personne qui peut pousser une branche peut modifier le fichier de workflow et lire les secrets du dépôt, cette clé comprise.
+
+3. Vérifier le fichier `VERSION` dans le dossier de l'application, sous la forme exacte de Zephyr, avec les espaces autour du `=` et la ligne `VERSION_TWEAK` :
+
+   ```
+   VERSION_MAJOR = 1
+   VERSION_MINOR = 2
+   PATCHLEVEL = 3
+   VERSION_TWEAK = 0
+   EXTRAVERSION =
+   ```
+
+4. Si le projet a déjà publié des versions, vérifier que la dernière a un tag `vX.Y.Z`. Les numéros partent de ce tag. Sans aucun tag, la première release est `v0.0.1` (`v0.1.0` avec `minor`, `v1.0.0` avec `major`), quel que soit le contenu de `VERSION`. Les labels de toutes les anciennes PR comptent alors : si l'une d'elles porte `major`, la première release proposée est `v1.0.0`. Pour partir d'un autre numéro, poser d'abord un tag `vX.Y.Z`. Publier ou supprimer aussi les releases restées en brouillon.
+
+5. Sur une branche, poser ce fichier dans `.github/workflows/pipeline.yml`, et supprimer les anciens workflows de CI et de release :
+
+   ```yaml
+   name: pipeline
+   on:
+     pull_request:
+       types: [opened, synchronize, reopened, labeled, unlabeled]
+     push:
+       branches: [main]
+     workflow_dispatch:
+   permissions:
+     contents: read
+     pull-requests: write
+   jobs:
+     pipeline:
+       uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-artifact-release.yml@main
+       with:
+         application: app
+         board: zest_core_stm32h753zi
+       secrets: inherit
+   ```
+
+   Les entrées `board`, `blobs`, `zephyr-image` et `working-directory` sont celles de `pipeline-zephyr-ci`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
+
+6. Ouvrir la PR. Le pipeline lui donne le label `patch`.
+
+7. Protéger la branche par défaut : « Require status checks to pass before merging » et « Require branches to be up to date before merging », en exigeant les checks des jobs `lint`, `build` et `labels`.
+
+8. Fusionner. Le premier run de la branche par défaut crée les labels `major`, `minor` et `patch` qui manquent, puis tagpr ouvre la première PR de release.
+
+## Choisir le label
+
+| Label | Quand | Après `v1.6.0` |
+| -------------- | ---------------------------------------- | ------------ |
+| `major` | le changement casse l'usage actuel | `v2.0.0` |
+| `minor` | une fonctionnalité s'ajoute | `v1.7.0` |
+| `patch`, par défaut | un défaut est corrigé, ou rien ne change pour l'utilisateur | `v1.6.1` |
+
+Le label le plus fort des PR fusionnées depuis la dernière release l'emporte. Pour monter, ajouter `minor` ou `major` ; pour baisser, retirer d'abord le label le plus haut. Il n'y a pas de pré-version.
+
+## Sortir une version
+
+1. Attendre la fin du dernier run de la branche par défaut. Ne pas utiliser le bouton « Update branch » de la PR de release : il ne recalcule pas le numéro.
+2. Ouvrir la PR de release (`Release vX.Y.Z`, label `tagpr`), vérifier le numéro dans son titre et relire la liste des changements.
+3. Fusionner. Le run construit le firmware avec la clé de production, pose le tag et publie la release GitHub avec les fichiers `.hex` et `.bin`.
+
+## Corriger un numéro
+
+Toujours par un label, jamais en modifiant `VERSION`. Hors de la PR de release, le pipeline réécrit le fichier. Sur la PR de release, la modification reste, `VERSION` ne correspond plus au tag et la livraison s'arrête.
+
+Avant la fusion de la PR de release :
+
+1. Changer le label sur la PR fusionnée qui porte le mauvais niveau.
+2. Si le niveau baisse, retirer aussi `tagpr:major` ou `tagpr:minor` de la PR de release.
+3. Dans l'onglet Actions, lancer Run workflow sur la branche par défaut, puis vérifier le numéro dans le titre.
+
+Si `tagpr:minor` ou `tagpr:major` a été ajouté ou retiré sur la PR de release sans qu'elle soit mise à jour avant la fusion, la livraison s'arrête. Seuls ces deux labels provoquent cet arrêt.
+
+- Pour garder l'ancien numéro : remettre ces labels comme avant sur la PR de release, puis relancer tous les jobs (« Re-run all jobs »). « Re-run failed jobs » réutilise la version déjà calculée, et la livraison échoue de nouveau.
+- Pour un autre numéro : corriger au besoin les labels `minor` et `major` des PR fusionnées depuis la dernière version, puis fusionner une PR. La nouvelle PR de release suit le plus fort de ces labels ; les labels `tagpr:` de l'ancienne ne sont pas repris.
+
+Le label d'une PR ordinaire changé juste avant sa fusion est pris en compte à la mise à jour suivante de la PR de release. Changé pendant la fusion de la PR de release, il ne modifie pas le numéro de cette release.
+
+Si `VERSION` a été modifié à la main sur la PR de release fusionnée, fusionner un correctif : une nouvelle PR de release s'ouvre et réécrit le numéro. Avant cela, supprimer la branche `tagpr-from-…` de l'ancienne si elle existe encore, sinon tagpr peut y reprendre la modification.
+
+## Quand une release Zephyr ne sort pas
+
+Si la CI ou la livraison échoue, aucun tag n'est posé. Après une panne passagère, relancer les jobs en échec (« Re-run failed jobs ») dans les 7 jours, y compris si la release GitHub existe sans tous ses fichiers. Relancer tous les jobs peut alors mélanger les fichiers de deux constructions ; au-delà de 7 jours, supprimer d'abord les fichiers déjà joints. Pour un défaut du code, fusionner un correctif : la PR de release se rouvre, avec une section en double dans `CHANGELOG.md`, à retirer juste avant de fusionner. Les messages de la phase version sont ceux du tableau de « Quand une release ne sort pas », plus haut.
 
 # Publier une image sans la déployer
 
@@ -591,7 +688,11 @@ Après le run, le résumé donne les tests et la couverture par paquet. Les rapp
 | ---------------------------------- | ---------------------------------- | -------------------------------------------- |
 | `ci / lint` (hors ROS) ou `ci / pre-commit` | diff affiché par pre-commit | fichier non formaté, fin de ligne, hook mis à jour ; lancer `pre-commit run --all-files` en local |
 | `ci / test` | sortie de pytest | test rouge, pytest absent des dépendances de développement, `tool` ne correspond pas au lockfile |
-| `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » |
+| `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » et, pour un firmware, « Quand une release Zephyr ne sort pas » |
+| `delivery / build`, « VERSION holds … » | message du job | `VERSION` modifié à la main sur la PR de release, ou label changé juste avant la fusion (voir « Publier un firmware Zephyr ») |
+| `delivery / build`, « not signed with the MCUboot development key » | message du job | secret `MCUBOOT_SIGNATURE_KEY` absent, ou `secrets: inherit` oublié |
+| `delivery / build`, « is not signed with MCUBOOT_SIGNATURE_KEY » | image nommée dans le message | MCUboot activé ailleurs que dans le `sysbuild.conf` de l'application, ou secret `MCUBOOT_SIGNATURE_KEY` absent |
+| `version / release`, « No VERSION in … » | message du job | fichier `VERSION` absent du dossier de l'application |
 | `chart / render` | message de Helm dans le log du job | chart cassé, `values-file` ou dossier du chart absent, `chart-repository` ou `chart-version` incorrect |
 | `chart / render`, chart qui exige une CRD | message du chart (`fail`) dans le log du job | le chart teste `.Capabilities.APIVersions` pour une API de CRD, que le rendu sans cluster ne connaît pas ; le job `chart` ne peut pas être désactivé, il faut retirer ce test du chart ou le rendre facultatif |
 | `chart / render`, « The value of … is null » | clé citée dans le message | le secret GitHub de cette clé n'existe pas, son nom est faux ou il n'est pas partagé avec le dépôt ; s'il est facultatif, lui donner un repli vide (voir « Passer des secrets à l'application ») |

@@ -1,0 +1,35 @@
+name: zephyr-collect
+description: Gather the firmware files of a Zephyr build, named for a release.
+
+# Expects a finished west build (zephyr/build) and PyYAML, both given by the
+# Zephyr image. Never reads the triggering event.
+
+inputs:
+  build-dir:
+    description: Build directory, as given by zephyr/build
+    required: true
+  application:
+    description: Directory of the application; names the image of a build without sysbuild
+    required: true
+  version:
+    description: Version being released (vX.Y.Z), added to each file name
+    required: true
+
+outputs:
+  files:
+    description: Absolute path of the directory of the files, as seen by the job
+    value: ${{ steps.collect.outputs.files }}
+
+runs:
+  using: composite
+  steps:
+    - name: Collect the firmware files
+      id: collect
+      shell: bash
+      env:
+        BUILD_DIR: ${{ inputs.build-dir }}
+        APPLICATION: ${{ inputs.application }}
+        VERSION: ${{ inputs.version }}
+      # -I: no file of the project can be imported in place of a module.
+      # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
+      run: python3 -I "$GITHUB_ACTION_PATH/collect.py"
