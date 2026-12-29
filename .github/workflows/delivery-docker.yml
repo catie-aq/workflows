@@ -65,7 +65,7 @@ jobs:
 
       - name: Build the image
         id: build
-        uses: catie-aq/workflows/delivery/docker-build@main
+        uses: $/delivery/docker-build
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.file }}
@@ -75,7 +75,7 @@ jobs:
 
       - name: Start the image and wait until it is healthy
         if: inputs.test-file != ''
-        uses: catie-aq/workflows/delivery/docker-test@main
+        uses: $/delivery/docker-test
         with:
           image: ${{ steps.build.outputs.image }}:${{ steps.build.outputs.image-tag }}
           test-file: ${{ inputs.test-file }}

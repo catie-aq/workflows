@@ -12,11 +12,11 @@ Fichier : `deploy/helm-revision/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/deploy/helm-setup@main
+  - uses: catie-aq/workflows/deploy/helm-setup@v1
     with:
       kubeconfig: ${{ secrets.KUBECONFIG }}
   - id: before
-    uses: catie-aq/workflows/deploy/helm-revision@main
+    uses: catie-aq/workflows/deploy/helm-revision@v1
     with:
       release: mon-service
       namespace: mon-namespace

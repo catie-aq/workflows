@@ -3,7 +3,7 @@ titre: Pipeline ci
 projet_id: REF-003
 projet_name: Pipeline ci
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
 | 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.4 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
+| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -37,7 +38,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-ci.yml@v1
     secrets: inherit
 ```
 

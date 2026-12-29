@@ -14,7 +14,7 @@ Après `ros/setup`, dans le même job à conteneur ROS 2 :
 
 ```yaml
     steps:
-      - uses: catie-aq/workflows/ros/build@main
+      - uses: catie-aq/workflows/ros/build@v1
         with:
           cache-scope: my-project
 ```

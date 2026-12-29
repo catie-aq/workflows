@@ -46,7 +46,7 @@ jobs:
 
       - name: Compile the documents
         id: build
-        uses: catie-aq/workflows/doc/build@main
+        uses: $/doc/build
         with:
           source-directory: ${{ inputs.source-directory }}
 

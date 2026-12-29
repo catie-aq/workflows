@@ -7,9 +7,8 @@ name: version-publish
 # Running it again after a failure completes what is missing.
 # Never reads the triggering event: the pipeline gives the version and the commit.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private: a relative path resolves in the caller repository. They switch to
-# relative paths when the repository becomes public.
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -107,7 +106,7 @@ jobs:
 
       - name: Tag the release
         if: inputs.kind == 'release'
-        uses: catie-aq/workflows/version/tagpr@main
+        uses: $/version/tagpr
         with:
           mode: apply
           plan: ${{ inputs.plan }}
@@ -131,7 +130,7 @@ jobs:
 
       - name: Remove the development versions it replaces
         if: inputs.kind == 'release' && inputs.tool != 'zephyr'
-        uses: catie-aq/workflows/version/prerelease@main
+        uses: $/version/prerelease
         with:
           mode: clean
           version: ${{ inputs.version }}

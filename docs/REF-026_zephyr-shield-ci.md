@@ -3,7 +3,7 @@ titre: Workflow zephyr-shield-ci
 projet_id: REF-026
 projet_name: Workflow zephyr-shield-ci
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 29/12/2026 | Variantes `_alt` laissées de côté | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -59,11 +60,10 @@ Aucune.
 
 # Dépendances
 
-- `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/zephyr/manifest@main`, `catie-aq/workflows/zephyr/init@main`, `catie-aq/workflows/zephyr/shield@main`.
+- `$/ci/pre-commit`, `$/zephyr/manifest`, `$/zephyr/init`, `$/zephyr/shield`.
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - Un dépôt de shield qui a déjà son propre `west.yml` n'est pas pris en charge (l'action `zephyr/manifest` échoue).
 - Les variantes `_alt` ne sont pas compilées : leurs broches sont choisies par chaque projet (voir la fiche de l'action).
 - Seul le devicetree du shield est vérifié : `blinky` n'utilise pas ses composants.

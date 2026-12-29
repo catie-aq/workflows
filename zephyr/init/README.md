@@ -15,7 +15,7 @@ steps:
   - uses: actions/checkout@v4
     with:
       path: project
-  - uses: catie-aq/workflows/zephyr/init@main
+  - uses: catie-aq/workflows/zephyr/init@v1
     with:
       manifest-dir: project
       token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}

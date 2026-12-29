@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.16
+revision: 0.17
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -32,6 +32,7 @@ date: Décembre 2026
 | 0.14 | 22/12/2026 | Pipeline `pipeline-zephyr-artifact-release` : publier un firmware Zephyr, dépannage | Sébastien Delpeuch |
 | 0.15 | 29/12/2026 | Firmware Zephyr : labels lus quand le dépôt n'a pas de tag | Sébastien Delpeuch |
 | 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
+| 0.17 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -39,7 +40,7 @@ Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le 
 
 Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023, REF-027). Pour comprendre comment un pipeline est construit, lire REF-002.
 
-> La version `v1` n'est pas encore publiée. D'ici là, les pipelines s'appellent en `@main`, et une modification du dépôt s'applique aussitôt aux projets. REF-001 donne le statut de chaque pipeline. Prévenir les mainteneurs du dépôt avant d'en adopter un.
+> Les pipelines s'appellent en `@v1` : les corrections et les ajouts compatibles arrivent sans rien changer au projet, un changement incompatible sort en `v2`. REF-001 donne le statut de chaque pipeline. Prévenir les mainteneurs du dépôt avant d'en adopter un.
 
 # Choisir son pipeline
 
@@ -71,7 +72,7 @@ on:
   pull_request:
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-ci.yml@v1
     with:
       tool: uv
     secrets: inherit
@@ -91,7 +92,7 @@ permissions:
   packages: write
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-python-service-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-python-service-trunk.yml@v1
     with:
       tool: uv
       release: mon-service
@@ -114,7 +115,7 @@ permissions:
   packages: write
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@v1
     with:
       build-image: false
       release: mon-service
@@ -255,7 +256,7 @@ Le bloc `values` est du YAML de values, composé avec les secrets GitHub. Chaque
 ```yaml
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-service-trunk.yml@v1
     with:
       release: mon-service
       namespace: mon-namespace
@@ -317,7 +318,7 @@ Avec `pipeline-python-artifact-release`, personne n'édite le numéro de version
      pull-requests: write
    jobs:
      pipeline:
-       uses: catie-aq/workflows/.github/workflows/pipeline-python-artifact-release.yml@main
+       uses: catie-aq/workflows/.github/workflows/pipeline-python-artifact-release.yml@v1
        with:
          tool: uv
        secrets: inherit
@@ -435,7 +436,7 @@ Avec `pipeline-zephyr-artifact-release`, le firmware d'une application sort quan
      pull-requests: write
    jobs:
      pipeline:
-       uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-artifact-release.yml@main
+       uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-artifact-release.yml@v1
        with:
          application: app
          board: zest_core_stm32h753zi
@@ -511,7 +512,7 @@ permissions:
   packages: write
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@v1
     with:
       test-file: compose.test.yml
 ```
@@ -575,11 +576,11 @@ Un Dockerfile à plusieurs étapes peut donner deux images, par exemple `dev` et
 ```yaml
 jobs:
   dev:
-    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@v1
     with:
       target: dev
   prod:
-    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-trunk.yml@v1
     with:
       target: prod
       test-file: compose.test.yml
@@ -631,7 +632,7 @@ permissions:
   contents: read
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-doc-artifact-trunk.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-doc-artifact-trunk.yml@v1
     with:
       source-directory: src
 ```
@@ -658,7 +659,7 @@ permissions:
   contents: read
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-ros-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-ros-ci.yml@v1
     with:
       repos-file: deps.repos
     secrets: inherit

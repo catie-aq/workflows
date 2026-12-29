@@ -10,6 +10,9 @@ paths:
   .github/workflows/*.yml:
     ignore:
       - 'unexpected key "queue" for "concurrency" section'
+      # $/<path> is an action of this repository, at the commit of the workflow
+      # (checked on 29/12/2026); lint_structure.py checks that it exists.
+      - 'specifying action "\$/[^"@]+" in invalid format because ref is missing'
   # actionlint carries the inputs of an older v3 of this action: `client-id`
   # exists and replaces `app-id`, which is optional and deprecated.
   .github/workflows/version-*.yml:

@@ -6,8 +6,8 @@ name: delivery-python
 # it only checks that the package builds and uploads nothing.
 # Never reads the triggering event: the pipeline gives the version and the commit.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private (see docs/REF-002_modele-pipelines.md).
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -68,7 +68,7 @@ jobs:
 
       - name: Build and check the wheel and the sdist
         id: build
-        uses: catie-aq/workflows/python/build@main
+        uses: $/python/build
         with:
           tool: ${{ inputs.tool }}
           working-directory: ${{ inputs.working-directory }}

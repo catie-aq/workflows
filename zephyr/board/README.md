@@ -12,15 +12,15 @@ Fichier : `zephyr/board/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/zephyr/manifest@main
+  - uses: catie-aq/workflows/zephyr/manifest@v1
     with:
       manifest-dir: project
       zephyr-modules: all
       boards: ""
-  - uses: catie-aq/workflows/zephyr/init@main
+  - uses: catie-aq/workflows/zephyr/init@v1
     with:
       manifest-dir: project
-  - uses: catie-aq/workflows/zephyr/board@main
+  - uses: catie-aq/workflows/zephyr/board@v1
     with:
       manifest-dir: project
 ```

@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: build
-        uses: catie-aq/workflows/doc/build@main
+        uses: catie-aq/workflows/doc/build@v1
         with:
           source-directory: docs
       - uses: actions/upload-artifact@v4

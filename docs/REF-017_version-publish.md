@@ -3,7 +3,7 @@ titre: Publication d'une version
 projet_id: REF-017
 projet_name: Publication d'une version
 confidentiel: Public
-revision: 0.3
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -19,6 +19,7 @@ date: Décembre 2026
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 22/12/2026 | `version-plan` ; applications Zephyr (`tool: zephyr`), appelé par `pipeline-zephyr-artifact-release` ; fichiers téléchargés avant la pose du tag | Sébastien Delpeuch |
 | 0.3 | 29/12/2026 | Essais du 29/12 avec un firmware et un paquet Python | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -35,7 +36,7 @@ jobs:
   publish:
     needs: [version, delivery]
     if: ${{ needs.version.outputs.kind != '' }}
-    uses: catie-aq/workflows/.github/workflows/version-publish.yml@main
+    uses: catie-aq/workflows/.github/workflows/version-publish.yml@v1
     with:
       kind: ${{ needs.version.outputs.kind }}
       version: ${{ needs.version.outputs.version }}
@@ -89,7 +90,7 @@ Job `publish` (runner `sonu-github-arc`, conteneur `python:3.12`, délai de 15 m
 
 # Dépendances
 
-- `catie-aq/workflows/version/tagpr@main`, `catie-aq/workflows/version/prerelease@main`, `actions/create-github-app-token@v3`, `actions/checkout@v4`, `actions/download-artifact@v4`.
+- `$/version/tagpr`, `$/version/prerelease`, `actions/create-github-app-token@v3`, `actions/checkout@v4`, `actions/download-artifact@v4`.
 - `softprops/action-gh-release`, action tierce figée par SHA (v3.0.6).
 
 # Points d'attention

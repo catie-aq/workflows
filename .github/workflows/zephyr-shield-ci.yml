@@ -6,8 +6,8 @@ name: zephyr-shield-ci
 # Called by pipeline-zephyr-ci, which picks the variant from its input
 # kind. Never reads the triggering event: everything comes from inputs.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private (see docs/REF-002_modele-pipelines.md).
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -47,7 +47,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run pre-commit
-        uses: catie-aq/workflows/ci/pre-commit@main
+        uses: $/ci/pre-commit
 
   build:
     name: build
@@ -74,17 +74,17 @@ jobs:
           persist-credentials: false
 
       - name: Write the test manifest
-        uses: catie-aq/workflows/zephyr/manifest@main
+        uses: $/zephyr/manifest
         with:
           manifest-dir: ${{ env.PROJECT }}
 
       - name: Create the west workspace
-        uses: catie-aq/workflows/zephyr/init@main
+        uses: $/zephyr/init
         with:
           manifest-dir: ${{ env.PROJECT }}
           token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
 
       - name: Build blinky with each shield
-        uses: catie-aq/workflows/zephyr/shield@main
+        uses: $/zephyr/shield
         with:
           manifest-dir: ${{ env.PROJECT }}

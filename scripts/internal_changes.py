@@ -11,7 +11,7 @@ checks, pre-commit on the whole repository).
 
 On a pull request, a gated job runs if a changed file is one of its
 dependencies: the workflow it calls, every workflow and action reached from
-there (local paths and catie-aq/workflows/<path>@<ref>), the local actions of
+there (./<path> and $/<path>), the local actions of
 its steps, and the repository paths given in its with: values (fixtures,
 charts). Jobs linked by needs run together. A change of internal.yml runs
 every gated job, and so does any other event (push on main, schedule, manual
@@ -39,7 +39,7 @@ INTERNAL = ".github/workflows/internal.yml"
 CHANGES_JOB = "changes"
 REPORT_JOB = "internal"
 LOCAL_WORKFLOW = re.compile(r"^\./(\.github/workflows/[\w.-]+\.ya?ml)$")
-SELF_ACTION = re.compile(r"^catie-aq/workflows/([\w./-]+)@[\w.-]+$")
+SELF_ACTION = re.compile(r"^\$/([\w./-]+)$")
 LOCAL_ACTION = re.compile(r"^\./([\w./-]+)$")
 
 

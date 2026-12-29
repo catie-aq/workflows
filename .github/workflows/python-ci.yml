@@ -3,8 +3,8 @@ name: python-ci
 # Workflow, phase ci, theme python: lint (pre-commit) then tests (pytest).
 # Never reads the triggering event: everything comes from inputs.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private (see docs/REF-002_modele-pipelines.md).
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -54,7 +54,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Run pre-commit
-        uses: catie-aq/workflows/ci/pre-commit@main
+        uses: $/ci/pre-commit
 
   test:
     name: test
@@ -68,14 +68,14 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install the project
-        uses: catie-aq/workflows/python/setup@main
+        uses: $/python/setup
         with:
           tool: ${{ inputs.tool }}
           working-directory: ${{ inputs.working-directory }}
           locked: ${{ inputs.locked }}
 
       - name: Run tests
-        uses: catie-aq/workflows/python/test@main
+        uses: $/python/test
         with:
           tool: ${{ inputs.tool }}
           working-directory: ${{ inputs.working-directory }}

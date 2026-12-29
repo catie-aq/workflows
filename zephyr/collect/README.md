@@ -12,12 +12,12 @@ Fichier : `zephyr/collect/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/zephyr/build@main
+  - uses: catie-aq/workflows/zephyr/build@v1
     id: build
     with:
       application: project/app
       version: v1.2.3
-  - uses: catie-aq/workflows/zephyr/collect@main
+  - uses: catie-aq/workflows/zephyr/collect@v1
     id: collect
     with:
       build-dir: ${{ steps.build.outputs.build-dir }}

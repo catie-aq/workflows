@@ -18,7 +18,7 @@ steps:
       fetch-depth: 0
       persist-credentials: false
   - id: check
-    uses: catie-aq/workflows/version/prerelease@main
+    uses: catie-aq/workflows/version/prerelease@v1
     with:
       mode: check
       pull-request: ${{ inputs.pull-request }}

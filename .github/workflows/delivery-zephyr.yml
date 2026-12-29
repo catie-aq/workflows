@@ -7,8 +7,8 @@ name: delivery-zephyr
 # application signs with MCUboot and no key is given.
 # Never reads the triggering event: the pipeline gives the version and the commit.
 #
-# Actions of this repository are referenced with @main while the repository is
-# private (see docs/REF-002_modele-pipelines.md).
+# Actions of this repository are referenced as $/<path>: same commit as this
+# workflow (see docs/REF-002_modele-pipelines.md).
 
 on:
   workflow_call:
@@ -89,14 +89,14 @@ jobs:
           persist-credentials: false
 
       - name: Create the west workspace
-        uses: catie-aq/workflows/zephyr/init@main
+        uses: $/zephyr/init
         with:
           manifest-dir: ${{ env.PROJECT }}
           token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
 
       - name: Build the release
         id: build
-        uses: catie-aq/workflows/zephyr/build@main
+        uses: $/zephyr/build
         with:
           application: ${{ env.PROJECT }}/${{ inputs.application }}
           board: ${{ inputs.board }}
@@ -107,7 +107,7 @@ jobs:
 
       - name: Name the firmware files
         id: collect
-        uses: catie-aq/workflows/zephyr/collect@main
+        uses: $/zephyr/collect
         with:
           build-dir: ${{ steps.build.outputs.build-dir }}
           application: ${{ env.PROJECT }}/${{ inputs.application }}

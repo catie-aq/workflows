@@ -3,7 +3,7 @@ titre: Workflow zephyr-application-ci
 projet_id: REF-012
 projet_name: Workflow zephyr-application-ci
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,6 +20,7 @@ date: Décembre 2026
 | 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
 | 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
 | 0.4 | 22/12/2026 | Appelé aussi par `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
+| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -74,11 +75,10 @@ L'image produite ne sert qu'à vérifier que le firmware se construit et se sign
 
 # Dépendances
 
-- `catie-aq/workflows/ci/pre-commit@main`, `catie-aq/workflows/zephyr/init@main`, `catie-aq/workflows/zephyr/build@main`.
+- `$/ci/pre-commit`, `$/zephyr/init`, `$/zephyr/build`.
 
 # Points d'attention
 
-- Les actions de ce dépôt sont référencées sur `@main`, pas au commit du workflow : une PR qui modifie une action n'est testée qu'après sa fusion (REF-002, Résolution des appels et versions).
 - `MCUBOOT_SIGNATURE_KEY` est lu à chaque run, PR comprises : le code d'une PR (scripts CMake, Kconfig) peut lire la clé pendant le build. La clé de développement suffit en CI ; la clé de production a sa place dans une livraison sur `main` ou sur un tag. Les secrets ne sont jamais transmis aux PR venant de forks.
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).
 - Le job `build` pose `CMAKE_PREFIX_PATH=/opt/toolchains` : l'image enregistre le SDK Zephyr dans le registre CMake de `/root`, que GitHub masque en remplaçant `HOME` par `/github/home` dans un job en conteneur (constaté le 09/12/2026). Une autre image doit fournir le SDK sous `/opt/toolchains`.

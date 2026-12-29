@@ -12,10 +12,10 @@ Fichier : `deploy/helm-upgrade/action.yml` · Type : action composite
 
 ```yaml
 steps:
-  - uses: catie-aq/workflows/deploy/helm-setup@main
+  - uses: catie-aq/workflows/deploy/helm-setup@v1
     with:
       kubeconfig: ${{ secrets.KUBECONFIG }}
-  - uses: catie-aq/workflows/deploy/helm-upgrade@main
+  - uses: catie-aq/workflows/deploy/helm-upgrade@v1
     with:
       release: mon-service
       namespace: mon-namespace
@@ -26,7 +26,7 @@ steps:
 Chart distant, sans image, avec des valeurs secrètes :
 
 ```yaml
-  - uses: catie-aq/workflows/deploy/helm-upgrade@main
+  - uses: catie-aq/workflows/deploy/helm-upgrade@v1
     with:
       release: mon-service
       namespace: mon-namespace

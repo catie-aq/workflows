@@ -3,7 +3,7 @@ titre: Pipeline Zephyr artifact-release
 projet_id: REF-027
 projet_name: Pipeline Zephyr artifact-release
 confidentiel: Public
-revision: 0.2
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,6 +18,7 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 29/12/2026 | Résultats des essais sur un dépôt d'essai ; labels lus quand il n'y a pas de tag | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -42,7 +43,7 @@ permissions:
   pull-requests: write
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-artifact-release.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-zephyr-artifact-release.yml@v1
     with:
       application: app
       board: zest_core_stm32h753zi

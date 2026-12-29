@@ -14,10 +14,10 @@ Fichier : `delivery/docker-test/action.yml` · Type : action composite
 steps:
   - uses: actions/checkout@v4
   - id: build
-    uses: catie-aq/workflows/delivery/docker-build@main
+    uses: catie-aq/workflows/delivery/docker-build@v1
     with:
       load: "true"
-  - uses: catie-aq/workflows/delivery/docker-test@main
+  - uses: catie-aq/workflows/delivery/docker-test@v1
     with:
       image: ${{ steps.build.outputs.image }}:${{ steps.build.outputs.image-tag }}
       test-file: compose.test.yml

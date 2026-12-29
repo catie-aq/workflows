@@ -13,7 +13,7 @@ Fichier : `python/setup/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: actions/checkout@v4
-  - uses: catie-aq/workflows/python/setup@main
+  - uses: catie-aq/workflows/python/setup@v1
     with:
       tool: uv
 ```

@@ -3,7 +3,7 @@ titre: Pipeline ROS ci
 projet_id: REF-023
 projet_name: Pipeline ROS ci
 confidentiel: Public
-revision: 0.1
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,6 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -38,7 +39,7 @@ permissions:
   contents: read
 jobs:
   pipeline:
-    uses: catie-aq/workflows/.github/workflows/pipeline-ros-ci.yml@main
+    uses: catie-aq/workflows/.github/workflows/pipeline-ros-ci.yml@v1
     with:
       repos-file: deps.repos
     secrets: inherit

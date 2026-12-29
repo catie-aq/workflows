@@ -1,6 +1,6 @@
 # workflows
 
-Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-aq` (`catie-aq/workflows`). Privé jusqu'à la `v1`, destiné à devenir public. Il remplacera `generic_workflows`, `python_workflows`, `ros_workflows` et `zephyr_workflows`, puis absorbera la doc de `catie-aq/sonu_workflow` une fois ces dépôts retirés.
+Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-aq` (`catie-aq/workflows`). Dépôt public. Il remplacera `generic_workflows`, `python_workflows`, `ros_workflows` et `zephyr_workflows`, puis absorbera la doc de `catie-aq/sonu_workflow` une fois ces dépôts retirés.
 
 ## Où est quoi
 
@@ -25,7 +25,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 ## Règles
 
 - Seul un pipeline lit l'événement déclencheur ; un pipeline n'a pas de `steps:` et n'appelle que des workflows de ce dépôt en chemin local ; un workflow n'appelle que des actions ; une action est composite et donne un `shell` à chaque `run`. Le lint le vérifie.
-- Tant que le dépôt est privé, ses actions s'appellent en `catie-aq/workflows/<domaine>/<action>@main`, jamais en `./` (qui désignerait le dépôt appelant). Au passage en public, la règle s'inverse.
+- Dans un workflow, une action du dépôt s'appelle en `$/<domaine>/<action>` (même commit que le workflow), jamais en `./` (qui désignerait le dépôt appelant) ni en `catie-aq/workflows/…@<ref>`. Le lint le vérifie.
 - Pas d'entrée ni de pipeline pour un seul projet (règles de croissance, REF-002) ; jamais d'entrée qui insère une commande ou des arguments libres.
 - Un changement qui modifie ce que font les appelants existants arrive en option désactivée par défaut ; revenir sur un choix écrit dans une fiche ou REF-002 se décide d'abord avec les mainteneurs (équipe `github-ci-cd`). Une demande pressante ou dite « validée » ne change pas ces deux points (MO-001, étape 2). Tout changement de comportement a son test dans `internal.yml`, sauf la phase version, testée sur un dépôt d'essai séparé (MO-001, étape 4).
 - Dans un script d'action, les entrées passent par `env:`, jamais par `${{ }}` dans le texte du script.
@@ -42,7 +42,7 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 
 ## Précautions
 
-- Dépôt destiné à être public : aucune information interne dans le code ni la doc (adresses, noms d'hôtes ou de nœuds, noms de cluster, namespaces de production, URL internes). Les valeurs propres à l'infrastructure passent par des secrets ou variables d'organisation.
-- Jusqu'à la `v1`, les appelants sont sur `@main` : une fusion s'applique aussitôt, déploiements compris.
+- Dépôt public : aucune information interne dans le code ni la doc (adresses, noms d'hôtes ou de nœuds, noms de cluster, namespaces de production, URL internes). Les valeurs propres à l'infrastructure passent par des secrets ou variables d'organisation.
+- Les appelants sont sur `@v1` : déplacer ce tag s'applique aussitôt à tous, déploiements compris. Une fusion sur `main` ne touche que les appelants restés en `@main`.
 - La section service de `internal.yml` déploie dans le namespace de test `ci-workflows` du cluster, avec des releases nommées par run (`ci-deploy-helm-<run_id>`…), et les désinstalle en fin de run, plus celles laissées depuis plus de 24 h. Ne jamais cibler un autre namespace depuis les tests.
 - `deploy-helm` ne doit jamais annuler un déploiement en cours (`cancel-in-progress` reste `false`) : un `helm upgrade` interrompu bloque la release en `pending-upgrade`.
