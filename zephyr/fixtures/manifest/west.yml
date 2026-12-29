@@ -1,0 +1,22 @@
+# Old revision on purpose: internal.yml checks that it is updated, and nothing else.
+manifest:
+  remotes:
+    - name: catie-6tron
+      url-base: https://github.com/catie-aq
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+
+  defaults:
+    remote: catie-6tron
+
+  projects:
+    - name: 6tron_connector
+      repo-path: zephyr_6tron-connector
+      revision: 7796488103213b53db64830809c55ba2e34016e1  # updated
+      path: 6tron/6tron_connector
+
+    # Left as it is: another organization, and a tag.
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.4.0
+      import: true
