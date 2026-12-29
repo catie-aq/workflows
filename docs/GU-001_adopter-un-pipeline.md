@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.15
+revision: 0.16
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -31,6 +31,7 @@ date: Décembre 2026
 | 0.13 | 22/12/2026 | Cartes et shields Zephyr | Sébastien Delpeuch |
 | 0.14 | 22/12/2026 | Pipeline `pipeline-zephyr-artifact-release` : publier un firmware Zephyr, dépannage | Sébastien Delpeuch |
 | 0.15 | 29/12/2026 | Firmware Zephyr : labels lus quand le dépôt n'a pas de tag | Sébastien Delpeuch |
+| 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -38,7 +39,7 @@ Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le 
 
 Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023, REF-027). Pour comprendre comment un pipeline est construit, lire REF-002.
 
-> Pilote : les pipelines sont en cours d'essai, et REF-001 donne le statut de chacun. Ils s'appellent en `@main`, sans version, et une modification du dépôt s'applique aussitôt aux projets. Ne les adopter qu'en accord avec les mainteneurs du dépôt.
+> La version `v1` n'est pas encore publiée. D'ici là, les pipelines s'appellent en `@main`, et une modification du dépôt s'applique aussitôt aux projets. REF-001 donne le statut de chaque pipeline. Prévenir les mainteneurs du dépôt avant d'en adopter un.
 
 # Choisir son pipeline
 
