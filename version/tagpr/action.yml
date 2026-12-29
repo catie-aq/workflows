@@ -1,5 +1,5 @@
 name: version-tagpr
-description: Keep the release pull request of a Python project with tagpr, then tag and publish the release once it is built.
+description: Keep the release pull request of a Python project or Zephyr application with tagpr, then tag and publish the release once it is built.
 
 # Runs Songmu/tagpr, pinned, with the settings shared by every project. `plan`
 # updates the release pull request or, on the commit that merges it, gives the
@@ -16,10 +16,10 @@ inputs:
     description: plan or apply
     required: true
   tool:
-    description: Python project manager, uv or poetry
+    description: Python project manager, uv or poetry, or zephyr for a Zephyr application
     required: true
   working-directory:
-    description: Directory of the Python project, relative to the repository root
+    description: Directory of the Python project or Zephyr application, relative to the repository root
     required: false
     default: .
   default-branch:
@@ -62,13 +62,18 @@ runs:
           exit 1
         }
         case "$MODE" in plan|apply) ;; *) fail "Input mode must be plan or apply, got '$MODE'." ;; esac
-        case "$TOOL" in uv|poetry) ;; *) fail "Input tool must be uv or poetry, got '$TOOL'." ;; esac
+        case "$TOOL" in uv|poetry|zephyr) ;; *) fail "Input tool must be uv, poetry or zephyr, got '$TOOL'." ;; esac
         DIRECTORY="${DIRECTORY#./}"
         DIRECTORY="${DIRECTORY%/}"
         DIRECTORY="${DIRECTORY:-.}"
         # The directory ends up in the commands tagpr runs.
         [[ "$DIRECTORY" =~ ^[A-Za-z0-9_.][A-Za-z0-9_./-]*$ ]] || fail "Input working-directory is not a plain relative path: '$DIRECTORY'."
-        [ -f "$DIRECTORY/pyproject.toml" ] || fail "No pyproject.toml in '$DIRECTORY'."
+        if [ "$TOOL" = zephyr ]; then
+          # %0A is a new line in an annotation.
+          [ -f "$DIRECTORY/VERSION" ] || fail "No VERSION in '$DIRECTORY'. Create $DIRECTORY/VERSION with these lines:%0AVERSION_MAJOR = 0%0AVERSION_MINOR = 0%0APATCHLEVEL = 0%0AVERSION_TWEAK = 0%0A"
+        else
+          [ -f "$DIRECTORY/pyproject.toml" ] || fail "No pyproject.toml in '$DIRECTORY'."
+        fi
 
         # The checkout belongs to another user than the one of the job container.
         git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -76,7 +81,14 @@ runs:
         git checkout --quiet -B "$BRANCH" "$COMMIT"
 
         # For the description of the release pull request.
-        name=$(python3 - "$DIRECTORY/pyproject.toml" <<'EOF'
+        if [ "$TOOL" = zephyr ]; then
+          name="${GITHUB_REPOSITORY##*/}"
+          vprefix=true
+          tag='v[0-9]+\.[0-9]+\.[0-9]+'
+          # "-": tagpr works from the tags alone, prepare.sh writes VERSION.
+          file=-
+        else
+          name=$(python3 - "$DIRECTORY/pyproject.toml" <<'EOF'
         import re, sys, tomllib
         with open(sys.argv[1], "rb") as file:
             data = tomllib.load(file)
@@ -84,22 +96,44 @@ runs:
         name = name or data.get("tool", {}).get("poetry", {}).get("name", "")
         print(re.sub(r"[^A-Za-z0-9._-]", "", name))
         EOF
-        )
-        last=$(git tag --list --sort=-version:refname | grep -m1 -xE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+          )
+          vprefix=false
+          tag='[0-9]+\.[0-9]+\.[0-9]+'
+          file=pyproject.toml
+          [ "$DIRECTORY" = . ] || file="$DIRECTORY/pyproject.toml"
+          pip install --no-cache-dir --quiet "$TOOL"
+        fi
+        last=$(git tag --list --sort=-version:refname | grep -m1 -xE "$tag" || true)
 
-        pip install --no-cache-dir --quiet "$TOOL"
         # These commands run next to the token of tagpr: they must not run code of the
         # project or of its dependencies.
-        file=pyproject.toml
-        [ "$DIRECTORY" = . ] || file="$DIRECTORY/pyproject.toml"
         {
           echo "file=$file"
+          echo "vprefix=$vprefix"
           echo "name=$name"
           echo "last=${last:-aucune}"
           echo "prepare=env -u GITHUB_TOKEN sh '$GITHUB_ACTION_PATH/prepare.sh' $TOOL $DIRECTORY"
           if [ "$TOOL" = uv ]; then
             echo "lock=env -u GITHUB_TOKEN python3 -I '$GITHUB_ACTION_PATH/lock_version.py' $DIRECTORY"
           fi
+          # The parts of the description that depend on the tool; {{.NextVersion}}
+          # is filled in by tagpr.
+          echo "checks<<END_OF_TEXT"
+          echo "- Le dernier run de \`$BRANCH\` est terminé et la CI de cette PR est verte."
+          if [ "$TOOL" = zephyr ]; then
+            echo '- Ne pas modifier `VERSION` à la main : la release serait refusée. Pour changer le numéro, changer un label.'
+          fi
+          echo "END_OF_TEXT"
+          echo "after<<END_OF_TEXT"
+          if [ "$TOOL" = zephyr ]; then
+            echo '1. Le firmware est construit, et signé si le projet utilise MCUboot.'
+            echo '2. Le tag et la release GitHub sont créés, avec les fichiers `.hex` et `.bin`.'
+          else
+            echo '1. Le paquet est testé et construit.'
+            echo '2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, avec la wheel et le sdist.'
+            echo '3. Les pré-versions `.dev` que cette version remplace sont supprimées.'
+          fi
+          echo "END_OF_TEXT"
         } >> "$GITHUB_OUTPUT"
 
     - name: Run tagpr
@@ -108,11 +142,17 @@ runs:
       with:
         mode: ${{ inputs.mode }}
         plan: ${{ inputs.plan }}
+        # An empty TAGPR_* variable makes tagpr read its configuration file, .tagpr
+        # by default: the project could then run a command next to the token of the
+        # App, or change the tags. A file that does not exist holds no setting.
+        # tagpr would create it if the release branch, the version file or the v
+        # prefix were empty below: they never are.
+        config: /nonexistent/tagpr
       env:
         GITHUB_TOKEN: ${{ inputs.token }}
         TAGPR_RELEASE_BRANCH: ${{ inputs.default-branch }}
         TAGPR_VERSION_FILE: ${{ steps.settings.outputs.file }}
-        TAGPR_VPREFIX: "false"
+        TAGPR_VPREFIX: ${{ steps.settings.outputs.vprefix }}
         TAGPR_COMMAND: ${{ steps.settings.outputs.prepare }}
         TAGPR_POST_VERSION_COMMAND: ${{ steps.settings.outputs.lock }}
         TAGPR_COMMIT_PREFIX: "chore(release):"
@@ -129,13 +169,11 @@ runs:
 
           - Le numéro correspond aux changements : `major` pour une rupture de compatibilité, `minor` pour une nouveauté, `patch` pour le reste.
           - Les titres des PR listées sont compréhensibles : ils deviennent les notes de la release et l'entrée du `CHANGELOG.md`. Pour en corriger un, modifier le titre de la PR concernée, puis relancer le workflow.
-          - Le dernier run de `${{ inputs.default-branch }}` est terminé et la CI de cette PR est verte.
+          ${{ steps.settings.outputs.checks }}
 
           ## Après la fusion
 
-          1. Le paquet est testé et construit.
-          2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, avec la wheel et le sdist.
-          3. Les pré-versions `.dev` que cette version remplace sont supprimées.
+          ${{ steps.settings.outputs.after }}
 
           Si les tests ou la construction échouent, rien n'est publié. Fusionner un correctif : une nouvelle PR de release s'ouvre.
 

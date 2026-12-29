@@ -138,6 +138,11 @@ def show_level(number: str, labels: list[str], level: str) -> None:
         print(f"::notice title=version::Level {level}, the labels cannot be changed.")
 
 
+def prereleases() -> bool:
+    """False for a project without development versions (input prereleases)."""
+    return os.environ.get("PRERELEASES") != "false"
+
+
 def check() -> None:
     number = os.environ["PULL_REQUEST"]
     # Read now, not in the event: a label may have changed since.
@@ -150,7 +155,7 @@ def check() -> None:
         show_level(number, labels, level)
     version = ""
     # A label changed after the merge also starts a run: nothing to publish then.
-    if PRERELEASE in labels and pull["state"] == "open":
+    if prereleases() and PRERELEASE in labels and pull["state"] == "open":
         tags = _git("tag", "--list").split()
         version = dev_version(tags, level, int(os.environ["RUN_NUMBER"]))
         # A label change starts a new run: the commit keeps the version it has.
@@ -168,7 +173,8 @@ def check() -> None:
 
 def labels() -> None:
     for name in LABELS:
-        create_label(name)
+        if name != PRERELEASE or prereleases():
+            create_label(name)
 
 
 def clean() -> None:

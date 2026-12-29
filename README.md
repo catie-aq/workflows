@@ -15,6 +15,7 @@ Pipelines GitHub Actions partagés des projets `catie-aq`. Un projet pose un seu
 | un logiciel tiers installé par un chart Helm, sans image à construire | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) avec `build-image: false` |
 | une image Docker utilisée par d'autres projets | [`pipeline-docker-artifact-trunk`](docs/REF-020_pipeline-docker-artifact-trunk.md) |
 | une application ou un driver Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
+| une application Zephyr dont le firmware est publié avec un numéro de version | [`pipeline-zephyr-artifact-release`](docs/REF-027_pipeline-zephyr-artifact-release.md) |
 | un dépôt de documents Markdown à compiler en PDF | [`pipeline-doc-artifact-trunk`](docs/REF-021_pipeline-doc-artifact-trunk.md) |
 | un projet ROS 2, sans livraison | [`pipeline-ros-ci`](docs/REF-023_pipeline-ros-ci.md) |
 | autre chose (doc sans PDF, scripts, configuration, recherche) | [`pipeline-ci`](docs/REF-003_pipeline-ci.md) |
@@ -39,10 +40,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision | Statut |
 | ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.12 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.14 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.19 | En vigueur |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.13 | En vigueur |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.15 | En vigueur |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.16 | En vigueur |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.22 | En vigueur |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.15 | En vigueur |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.4 | En vigueur |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.3 | En vigueur |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.4 | En vigueur |
@@ -52,19 +53,21 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.2 | En vigueur |
 | [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.2 | En vigueur |
 | [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.3 | En vigueur |
-| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.3 | En vigueur |
+| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.4 | En vigueur |
 | [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.3 | Brouillon (points « À vérifier » restants) |
 | [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
 | [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.2 | En vigueur |
-| [REF-016](docs/REF-016_version-python.md) | Workflow `version-python` | 0.1 | En vigueur |
-| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.1 | En vigueur |
-| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
+| [REF-016](docs/REF-016_version-plan.md) | Workflow `version-plan` | 0.4 | En vigueur |
+| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.3 | En vigueur |
+| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.4 | Brouillon (points « À vérifier » restants) |
 | [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.1 | En vigueur |
 | [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.1 | En vigueur |
 | [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.2 | En vigueur |
 | [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.2 | En vigueur |
 | [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.1 | En vigueur |
 | [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.1 | En vigueur |
+| [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.2 | Brouillon (points « À vérifier » restants) |
+| [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.2 | En vigueur |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

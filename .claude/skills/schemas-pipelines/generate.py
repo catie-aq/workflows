@@ -471,7 +471,7 @@ specs.append(
         "declenche": "pull request, push sur main, lancement manuel",
         "workflows": [
             ("pytest", "python-ci", "ci"),
-            ("pull-request", "version-python", "version"),
+            ("pull-request", "version-plan", "version"),
             ("package", "delivery-python", "delivery"),
             ("github", "version-publish", "publish"),
         ],
@@ -495,6 +495,79 @@ specs.append(
         ),
         "edges": r_edges,
         "nodes": r_nodes,
+    }
+)
+
+
+# Zephyr artifact-release: two lanes as for Python, ci (left column) and version
+# (right column). The release build is a second one, with the production key.
+DEV_BUILD = ("zephyr", "west build", "clé de développement")
+zr_nodes = (
+    node(PR, R0, "github", "Pull request", "commit ou label")
+    + node(PR_CI, R1, *PRECOMMIT)
+    + node(PR_V, R1, "tag", "Labels", "le plus fort gagne")
+    + node(PR_CI, R2, *DEV_BUILD)
+    + node(PR_V, R2, "tag", "Label patch", "ajouté à la PR")
+    + node(PR_CI, R4, "done", "Prête à fusionner", "rien n'est publié")
+    + node(MN, R0, "github", "Push sur main", "ou lancement manuel")
+    + node(MN_CI, R1, *PRECOMMIT)
+    + node(MN_V, R1, "pull-request", "tagpr", "lit les labels")
+    + node(MN_CI, R2, *DEV_BUILD)
+    + node(MN_V, R2, "github", "PR de release", "écrit VERSION")
+    + node(MN_CI, R3, "zephyr", "west build", "clé de production")
+    + node(MN_CI, R4, "pull-request", "tagpr", "pose le tag v1.3.0")
+    + node(MN_V, R4, "github", "Release GitHub", "fichiers .hex, .bin")
+)
+zr_edges = (
+    elbow(PR, R0, PR_CI, R1, R0 + 120)
+    + elbow(PR, R0, PR_V, R1, R0 + 120)
+    + down(PR_CI, R1, R2, "lint OK")
+    + down(PR_V, R1, R2, "sans niveau")
+    + down(PR_CI, R2, R4, "build OK")
+    + elbow(MN, R0, MN_CI, R1, R0 + 120)
+    + elbow(MN, R0, MN_V, R1, R0 + 120)
+    + down(MN_CI, R1, R2, "lint OK")
+    + down(MN_V, R1, R2, "commit normal")
+    + down(MN_CI, R2, R3, "si PR de release fusionnée")
+    + down(MN_CI, R3, R4, "build OK")
+    + side(MN_CI, R4, MN_V, "tag posé", "e")
+)
+specs.append(
+    {
+        "slug": "pipeline-zephyr-artifact-release",
+        "ref": "REF-027",
+        "title": "Pipeline Zephyr artifact-release",
+        "h1": 'Pipeline Zephyr <span style="white-space:nowrap">artifact-release</span>',
+        "H": r_h + 50,
+        "sub": "Pour le firmware d'une application Zephyr publié avec un numéro de version. Les labels des pull requests donnent le numéro&nbsp;; chaque commit de main met à jour la PR de release, et la fusion de cette PR publie le firmware.",
+        "pour": "application Zephyr versionnée",
+        "declenche": "pull request, push sur main, lancement manuel",
+        "workflows": [
+            ("zephyr", "zephyr-application-ci", "ci"),
+            ("pull-request", "version-plan", "version"),
+            ("zephyr", "delivery-zephyr", "delivery"),
+            ("github", "version-publish", "publish"),
+        ],
+        "lanes": lane(
+            "gb",
+            30,
+            20,
+            420,
+            r_h,
+            "Pull request",
+            "Construire le firmware, poser le label. Un nouveau commit annule la CI en cours.",
+        )
+        + lane(
+            "ga",
+            480,
+            20,
+            450,
+            r_h,
+            "Push sur main ou lancement manuel",
+            "Préparer la release, la publier à sa fusion. Un run à la fois.",
+        ),
+        "edges": zr_edges,
+        "nodes": zr_nodes,
     }
 )
 

@@ -29,6 +29,7 @@ PIPELINES = {
     "pipeline-doc-artifact-trunk": ("doc", "documents Markdown en PDF"),
     "pipeline-docker-artifact-trunk": ("docker", "image Docker"),
     "pipeline-python-artifact-release": ("python", "paquet Python versionné"),
+    "pipeline-zephyr-artifact-release": ("zephyr", "firmware Zephyr versionné"),
     "pipeline-service-trunk": ("helm", "service déployé"),
     "pipeline-python-service-trunk": ("python", "service Python déployé"),
 }
@@ -41,11 +42,12 @@ WORKFLOWS = {
     "zephyr-driver-ci": "zephyr",
     "ci-helm-chart": "helm",
     "ci-reject": "common",
-    "version-python": "version",
+    "version-plan": "version",
     "version-publish": "version",
     "delivery-doc": "doc",
     "delivery-docker": "docker",
     "delivery-python": "python",
+    "delivery-zephyr": "zephyr",
     "deploy-helm": "helm",
 }
 # Theme: color and icon.
