@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.17
+revision: 0.18
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -33,6 +33,7 @@ date: Décembre 2026
 | 0.15 | 22/12/2026 | Tests de zephyr/ dans la série de vérifications locales | Sébastien Delpeuch |
 | 0.16 | 22/12/2026 | `version-python` renommé `version-plan` ; tests unitaires de `version/tagpr` ; essais du dépôt séparé pour Zephyr | Sébastien Delpeuch |
 | 0.17 | 29/12/2026 | Action `zephyr/manifest-update` testée en chemin local | Sébastien Delpeuch |
+| 0.18 | 29/12/2026 | Propriétaires par domaine dans `.github/CODEOWNERS` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -106,7 +107,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
    ./compile.sh --src-dir=docs    # si un document de docs/ a changé
    ```
 
-7. Ouvrir une pull request. Le workflow `internal.yml` tourne sur le code de la branche, avec les seuls jobs concernés par la modification ; son job `internal` doit être vert. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`.
+7. Ouvrir une pull request. Le workflow `internal.yml` tourne sur le code de la branche, avec les seuls jobs concernés par la modification ; son job `internal` doit être vert. La revue revient aux propriétaires désignés par `.github/CODEOWNERS`, domaine par domaine : une pull request qui touche deux domaines a besoin d'un propriétaire de chacun. `docs/` et le `README.md` n'ont pas de propriétaire attitré, n'importe quel relecteur ayant l'accès en écriture suffit.
 
 8. Fusionner. Pendant le pilote, la fusion s'applique aussitôt aux appelants : surveiller le premier run de chaque appelant de REF-001 touché par le changement.
 

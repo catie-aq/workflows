@@ -1,2 +1,27 @@
-# Owners by theme. Team names to be defined; until then everything goes to the DevOps.
-*  @sedelpeuch
+# Owners by domain. The last matching line wins: keep the default first.
+# A domain covers its actions and its workflows. Owners need write access to
+# this repository, otherwise GitHub ignores them.
+
+# Shared base: versions, pre-commit, Docker, Helm, scripts, internal.yml
+*                                       @catie-aq/github-ci-cd
+
+# No dedicated owner: almost every change updates the catalogue and the index.
+/docs/
+/README.md
+
+# Zephyr
+/zephyr/                                @catie-aq/zephyr
+/.github/workflows/*zephyr*             @catie-aq/zephyr
+
+# ROS
+/ros/                                   @sedelpeuch
+/.github/workflows/*ros-*               @sedelpeuch
+
+# Python
+/python/                                @clementpinet @sedelpeuch
+/.github/workflows/*python*             @clementpinet @sedelpeuch
+
+# PDF documents
+/doc/                                   @Copper-Bot @sedelpeuch
+/.github/workflows/delivery-doc.yml     @Copper-Bot @sedelpeuch
+/.github/workflows/pipeline-doc-*       @Copper-Bot @sedelpeuch
