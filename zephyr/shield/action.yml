@@ -1,5 +1,5 @@
 name: zephyr-shield
-description: Build the blinky sample of Zephyr with each shield of a repository, except the *_alt ones.
+description: Build a sample, blinky by default, with each shield of a repository, except the *_alt ones.
 
 # Expects a west workspace (zephyr/init) made around the repository of the
 # shields, with the board (zephyr/manifest). The shields are found in the
@@ -13,6 +13,10 @@ inputs:
     description: Board to build for
     required: false
     default: zest_core_stm32l4a6rg
+  sample:
+    description: Sample to build, relative to the top directory of the workspace
+    required: false
+    default: zephyr/samples/basic/blinky
 
 runs:
   using: composite
@@ -22,5 +26,6 @@ runs:
       env:
         MANIFEST_DIR: ${{ inputs.manifest-dir }}
         BOARD: ${{ inputs.board }}
+        SAMPLE: ${{ inputs.sample }}
       # Not ${{ github.action_path }}: in a container job, it is the path on the runner.
       run: bash "$GITHUB_ACTION_PATH/shield.sh"
