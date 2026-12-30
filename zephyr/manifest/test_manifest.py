@@ -21,6 +21,8 @@ def run(module: Path, modules: str = "hal_stm32", boards: str = "", **env):
             "MANIFEST_DIR": str(module),
             "ZEPHYR_MODULES": modules,
             "BOARDS": boards,
+            "REVISION": "",
+            "DEPENDENCIES": "",
             **env,
         },
         check=False,
@@ -86,4 +88,47 @@ def test_an_image_without_a_valid_version_is_refused(module):
     result = run(module, WORKSPACE_VERSION="latest")
     assert result.returncode == 1
     assert "WORKSPACE_VERSION" in result.stdout
+    assert not (module / "west.yml").exists()
+
+
+def test_a_given_revision_replaces_the_one_of_zephyr_only(module):
+    result = run(module, REVISION="v4.5.0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    found = projects(module)
+    assert found["zephyr"]["revision"] == "v4.5.0"
+    assert found["6tron-manifest"]["revision"] == "v4.4.0+202605"
+
+
+def test_dependencies_are_fetched_at_main(module):
+    result = run(module, DEPENDENCIES="zephyr_b, zephyr_a,zephyr_b")
+    assert result.returncode == 0, result.stdout + result.stderr
+    found = projects(module)
+    assert list(found) == ["zephyr", "6tron-manifest", "zephyr_a", "zephyr_b"]
+    assert found["zephyr_a"] == {
+        "name": "zephyr_a",
+        "remote": "catie-6tron",
+        "revision": "main",
+        "path": "6tron/dependencies/zephyr_a",
+    }
+
+
+def test_without_option_nothing_is_added(module):
+    assert run(module).returncode == 0
+    assert list(projects(module)) == ["zephyr", "6tron-manifest"]
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("REVISION", 'main"\n    - name: other'),
+        ("REVISION", "--help"),
+        ("DEPENDENCIES", "zephyr_a,../other"),
+        ("DEPENDENCIES", "zephyr_a\n,b: c"),
+        ("DEPENDENCIES", "https://github.com/other/repository"),
+    ],
+)
+def test_an_unexpected_value_is_refused(module, name, value):
+    result = run(module, **{name: value})
+    assert result.returncode == 1
+    assert "::error title=zephyr-manifest::" in result.stdout
     assert not (module / "west.yml").exists()

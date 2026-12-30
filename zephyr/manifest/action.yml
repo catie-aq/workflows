@@ -6,10 +6,11 @@ description: Write the west.yml used to test a Zephyr module (driver, board or s
 # through its zephyr/module.yml, at the commit of the run. Never reads the
 # triggering event.
 #
-# The Zephyr and 6TRON revisions come from the container image, never from an
-# input: its WORKSPACE_VERSION (vX.Y.Z+YYYYMM) is the tag of
+# The Zephyr and 6TRON revisions come from the container image: its
+# WORKSPACE_VERSION (vX.Y.Z+YYYYMM) is the tag of
 # catie-aq/6tron_zephyr-workspace, which pins Zephyr vX.Y.Z and
-# catie-aq/zephyr_6tron-manifest vX.Y.Z+YYYYMM (naming convention).
+# catie-aq/zephyr_6tron-manifest vX.Y.Z+YYYYMM (naming convention). The input
+# zephyr-revision replaces the first one only.
 
 inputs:
   manifest-dir:
@@ -23,6 +24,14 @@ inputs:
     description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored); empty for none
     required: false
     default: zest_core_stm32l4a6rg
+  zephyr-revision:
+    description: Zephyr revision (tag or branch); empty for the one of the container image
+    required: false
+    default: ""
+  dependencies:
+    description: Other repositories of catie-aq to fetch at main, comma separated names; empty for none
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -33,6 +42,8 @@ runs:
         MANIFEST_DIR: ${{ inputs.manifest-dir }}
         ZEPHYR_MODULES: ${{ inputs.zephyr-modules }}
         BOARDS: ${{ inputs.boards }}
+        REVISION: ${{ inputs.zephyr-revision }}
+        DEPENDENCIES: ${{ inputs.dependencies }}
       run: |
         set -euo pipefail
         if [ ! -f "$MANIFEST_DIR/zephyr/module.yml" ]; then
@@ -50,6 +61,19 @@ runs:
         ZEPHYR_REVISION=${BASH_REMATCH[1]}
         SIXTRON_REVISION=$WORKSPACE_VERSION
         echo "Zephyr $ZEPHYR_REVISION and zephyr_6tron-manifest $SIXTRON_REVISION, from WORKSPACE_VERSION of the image."
+        if [ -n "$REVISION" ]; then
+          if [[ ! "$REVISION" =~ ^[A-Za-z0-9][A-Za-z0-9._/+-]*$ ]]; then
+            echo "::error title=zephyr-manifest::zephyr-revision must be a tag or a branch of Zephyr, got '$REVISION'. See zephyr/manifest/README.md in catie-aq/workflows."
+            exit 1
+          fi
+          echo "Zephyr $REVISION instead, from the input zephyr-revision."
+          ZEPHYR_REVISION=$REVISION
+        fi
+        dependencies=$(tr ',' '\n' <<<"$DEPENDENCIES" | sed -e 's/[[:space:]]//g' -e '/^$/d' | sort -u)
+        if grep -qvE '^[A-Za-z0-9][A-Za-z0-9._-]*$' <<<"${dependencies:-none}"; then
+          echo "::error title=zephyr-manifest::dependencies must be names of catie-aq repositories, comma separated, got '$DEPENDENCIES'. See zephyr/manifest/README.md in catie-aq/workflows."
+          exit 1
+        fi
         list() { tr ',' '\n' <<<"$1" | sed -e 's/[[:space:]]//g' -e 's#/.*##' -e '/^$/d' | sort -u; }
         # Large and useless for the boards of 6TRON (STM32 and nRF).
         other_hals="altera ambiq atmel espressif ethos_u gigadevice infineon intel microchip nuvoton nxp openisa quicklogic renesas rpi_pico silabs st telink ti wurthelektronik xtensa"
@@ -83,5 +107,11 @@ runs:
           echo "        name-allowlist:"
           echo "          - 6tron_connector"
           list "$BOARDS" | sed 's/^/          - /'
+          for dependency in $dependencies; do
+            echo "    - name: $dependency"
+            echo "      remote: catie-6tron"
+            echo "      revision: main"
+            echo "      path: 6tron/dependencies/$dependency"
+          done
         } > "$MANIFEST_DIR/west.yml"
         cat "$MANIFEST_DIR/west.yml"

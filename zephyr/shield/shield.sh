@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the blinky sample of Zephyr with each shield of a repository. A shield
-# is a file boards/shields/<directory>/<shield>.overlay. Those named *_alt are
+# Build a sample with each shield of a repository. A shield is a file
+# boards/shields/<directory>/<shield>.overlay. Those named *_alt are
 # left aside: their macro takes pins that only a project can choose. A 6TRON
 # shield defines a macro NAME(port): it is instantiated on port 1, so that its
 # nodes are compiled. A macro that takes other parameters cannot be: the shield
@@ -9,6 +9,7 @@
 # Environment:
 #   MANIFEST_DIR  repository of the shields, in a west workspace
 #   BOARD         board to build for
+#   SAMPLE        sample to build, relative to the workspace (default: blinky)
 #   RUNNER_TEMP   directory of the builds
 set -euo pipefail
 
@@ -29,7 +30,12 @@ if [ ${#overlays[@]} -eq 0 ]; then
   echo "::error title=zephyr-shield::No shield (boards/shields/*/*.overlay, *_alt excluded) in '$MANIFEST_DIR'. See zephyr/shield/README.md in catie-aq/workflows."
   exit 1
 fi
-sample="$(west topdir)/zephyr/samples/basic/blinky"
+SAMPLE=${SAMPLE:-zephyr/samples/basic/blinky}
+sample="$(west topdir)/$SAMPLE"
+if [ ! -f "$sample/CMakeLists.txt" ]; then
+  echo "::error title=zephyr-shield::No sample (CMakeLists.txt) in '$SAMPLE', relative to the west workspace. See zephyr/shield/README.md in catie-aq/workflows."
+  exit 1
+fi
 
 failed=()
 for overlay in "${overlays[@]}"; do
