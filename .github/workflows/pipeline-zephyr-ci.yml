@@ -18,10 +18,15 @@ on:
         required: false
         default: .
       zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the Zephyr and 6TRON revisions
+        description: Container image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the 6TRON revision, and the Zephyr one unless zephyr-revision is given
         type: string
         required: false
         default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      zephyr-revision:
+        description: "driver, board, shield: Zephyr revision (tag or branch); empty for the one of zephyr-image"
+        type: string
+        required: false
+        default: ""
       application:
         description: "application: directory of the application, relative to working-directory"
         type: string
@@ -52,6 +57,16 @@ on:
         type: string
         required: false
         default: samples
+      sample:
+        description: "shield: sample to build, relative to the west workspace"
+        type: string
+        required: false
+        default: zephyr/samples/basic/blinky
+      dependencies:
+        description: "shield: other repositories of catie-aq that the build needs, comma separated names, taken at main"
+        type: string
+        required: false
+        default: ""
     secrets:
       CI_6TRON_ZEPHYR_RO:
         description: Read-only token for the private catie-aq repositories of the west manifest
@@ -78,6 +93,7 @@ jobs:
     with:
       working-directory: ${{ inputs.working-directory }}
       zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-revision: ${{ inputs.zephyr-revision }}
       boards: ${{ inputs.boards }}
       zephyr-modules: ${{ inputs.zephyr-modules }}
       samples-path: ${{ inputs.samples-path }}
@@ -89,6 +105,7 @@ jobs:
     with:
       working-directory: ${{ inputs.working-directory }}
       zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-revision: ${{ inputs.zephyr-revision }}
     secrets: inherit
 
   shield:
@@ -97,6 +114,9 @@ jobs:
     with:
       working-directory: ${{ inputs.working-directory }}
       zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-revision: ${{ inputs.zephyr-revision }}
+      sample: ${{ inputs.sample }}
+      dependencies: ${{ inputs.dependencies }}
     secrets: inherit
 
   unknown-kind:

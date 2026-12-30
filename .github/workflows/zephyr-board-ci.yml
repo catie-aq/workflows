@@ -18,10 +18,15 @@ on:
         required: false
         default: .
       zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west); also sets the Zephyr and 6TRON revisions
+        description: Container image of the build job (Zephyr SDK and west); also sets the 6TRON revision, and the Zephyr one unless zephyr-revision is given
         type: string
         required: false
         default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      zephyr-revision:
+        description: Zephyr revision (tag or branch); empty for the one of zephyr-image
+        type: string
+        required: false
+        default: ""
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
@@ -78,6 +83,7 @@ jobs:
         uses: $/zephyr/manifest
         with:
           manifest-dir: ${{ env.PROJECT }}
+          zephyr-revision: ${{ inputs.zephyr-revision }}
           zephyr-modules: all
           boards: ""
 
