@@ -142,7 +142,9 @@ def test_the_tagpr_file_of_the_project_is_ignored():
     assert STEPS["Run tagpr"]["with"]["config"] == "/nonexistent/tagpr"
 
 
-@pytest.mark.parametrize(("tool", "directory"), [("uv", "."), ("zephyr", "app")])
+@pytest.mark.parametrize(
+    ("tool", "directory"), [("uv", "."), ("zephyr", "app"), ("actions", ".")]
+)
 def test_tagpr_has_no_setting_to_write_to_its_file(repo, tool, directory):
     # tagpr creates the file of `config` when one of these three is empty.
     env = STEPS["Run tagpr"]["env"]
@@ -199,3 +201,42 @@ def test_prepare_writes_the_version_of_a_zephyr_application(repo):
     )
     assert "VERSION_MINOR = 1\n" in (repo / "app" / "VERSION").read_text()
     assert (repo / ".github" / "release.yml").exists()
+
+
+def test_a_repository_of_actions_is_released_from_its_tags(repo):
+    for tag in ("v1", "v1.0.0"):
+        git(repo, "tag", tag)
+    (repo / "pyproject.toml").unlink()
+    result, outputs = settings(repo, "actions", ".")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert outputs["file"] == "-"
+    assert outputs["vprefix"] == "true"
+    assert outputs["last"] == "v1.0.0"
+    assert "lock" not in outputs
+    assert not (repo.parent / "pip.log").exists()
+    text = description(outputs)
+    assert "2. Le tag de la version majeure (`v1`, par exemple) est déplacé" in text
+    assert ".hex" not in text and "wheel" not in text
+
+
+def test_the_major_tag_only_moves_for_a_published_repository_of_actions():
+    step = STEPS["Move the major tag"]
+    assert step["if"] == "inputs.mode == 'apply' && inputs.tool == 'actions'"
+    names = list(STEPS)
+    assert names.index("Move the major tag") > names.index("Run tagpr")
+
+
+def test_prepare_changes_no_version_for_a_repository_of_actions(repo):
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    subprocess.run(
+        ["sh", str(HERE / "prepare.sh"), "actions", "."],
+        cwd=repo,
+        env={
+            "PATH": os.environ["PATH"],
+            "TAGPR_RELEASE_BRANCH": "main",
+            "TAGPR_CURRENT_VERSION": "v1.0.0",
+            "TAGPR_NEXT_VERSION": "v1.0.1",
+        },
+        check=True,
+    )
+    assert git(repo, "status", "--porcelain").split() == ["A", ".github/release.yml"]

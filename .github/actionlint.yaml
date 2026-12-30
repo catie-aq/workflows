@@ -15,7 +15,7 @@ paths:
       - 'specifying action "\$/[^"@]+" in invalid format because ref is missing'
   # actionlint carries the inputs of an older v3 of this action: `client-id`
   # exists and replaces `app-id`, which is optional and deprecated.
-  .github/workflows/version-*.yml:
+  .github/workflows/{version-*,internal}.yml:
     ignore:
       - 'missing input "app-id" which is required by action "actions/create-github-app-token@v3"'
       - 'input "client-id" is not defined in action "actions/create-github-app-token@v3"'

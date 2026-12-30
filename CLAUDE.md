@@ -43,6 +43,6 @@ Monorepo des pipelines, workflows et actions GitHub Actions partagés de `catie-
 ## Précautions
 
 - Dépôt public : aucune information interne dans le code ni la doc (adresses, noms d'hôtes ou de nœuds, noms de cluster, namespaces de production, URL internes). Les valeurs propres à l'infrastructure passent par des secrets ou variables d'organisation.
-- Les appelants sont sur `@v1` : déplacer ce tag s'applique aussitôt à tous, déploiements compris. Une fusion sur `main` ne touche que les appelants restés en `@main`.
+- Les appelants sont sur `@v1` : déplacer ce tag s'applique aussitôt à tous, déploiements compris. La CI le déplace à la fusion de la PR de release (MO-001, Publier une version) ; ne jamais fusionner cette PR sans accord explicite, ni déplacer un tag à la main. Une fusion sur `main` ne touche que les appelants restés en `@main`.
 - La section service de `internal.yml` déploie dans le namespace de test `ci-workflows` du cluster, avec des releases nommées par run (`ci-deploy-helm-<run_id>`…), et les désinstalle en fin de run, plus celles laissées depuis plus de 24 h. Ne jamais cibler un autre namespace depuis les tests.
 - `deploy-helm` ne doit jamais annuler un déploiement en cours (`cancel-in-progress` reste `false`) : un `helm upgrade` interrompu bloque la release en `pending-upgrade`.

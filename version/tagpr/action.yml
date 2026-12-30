@@ -1,5 +1,5 @@
 name: version-tagpr
-description: Keep the release pull request of a Python project or Zephyr application with tagpr, then tag and publish the release once it is built.
+description: Keep the release pull request of a Python project, a Zephyr application or a repository of actions with tagpr, then tag and publish the release once it is built.
 
 # Runs Songmu/tagpr, pinned, with the settings shared by every project. `plan`
 # updates the release pull request or, on the commit that merges it, gives the
@@ -16,7 +16,7 @@ inputs:
     description: plan or apply
     required: true
   tool:
-    description: Python project manager, uv or poetry, or zephyr for a Zephyr application
+    description: Python project manager, uv or poetry, zephyr for a Zephyr application, or actions for a repository of actions, without version file and with a major tag (v1)
     required: true
   working-directory:
     description: Directory of the Python project or Zephyr application, relative to the repository root
@@ -62,7 +62,7 @@ runs:
           exit 1
         }
         case "$MODE" in plan|apply) ;; *) fail "Input mode must be plan or apply, got '$MODE'." ;; esac
-        case "$TOOL" in uv|poetry|zephyr) ;; *) fail "Input tool must be uv, poetry or zephyr, got '$TOOL'." ;; esac
+        case "$TOOL" in uv|poetry|zephyr|actions) ;; *) fail "Input tool must be uv, poetry, zephyr or actions, got '$TOOL'." ;; esac
         DIRECTORY="${DIRECTORY#./}"
         DIRECTORY="${DIRECTORY%/}"
         DIRECTORY="${DIRECTORY:-.}"
@@ -71,7 +71,7 @@ runs:
         if [ "$TOOL" = zephyr ]; then
           # %0A is a new line in an annotation.
           [ -f "$DIRECTORY/VERSION" ] || fail "No VERSION in '$DIRECTORY'. Create $DIRECTORY/VERSION with these lines:%0AVERSION_MAJOR = 0%0AVERSION_MINOR = 0%0APATCHLEVEL = 0%0AVERSION_TWEAK = 0%0A"
-        else
+        elif [ "$TOOL" != actions ]; then
           [ -f "$DIRECTORY/pyproject.toml" ] || fail "No pyproject.toml in '$DIRECTORY'."
         fi
 
@@ -81,11 +81,11 @@ runs:
         git checkout --quiet -B "$BRANCH" "$COMMIT"
 
         # For the description of the release pull request.
-        if [ "$TOOL" = zephyr ]; then
+        if [ "$TOOL" = zephyr ] || [ "$TOOL" = actions ]; then
           name="${GITHUB_REPOSITORY##*/}"
           vprefix=true
           tag='v[0-9]+\.[0-9]+\.[0-9]+'
-          # "-": tagpr works from the tags alone, prepare.sh writes VERSION.
+          # "-": tagpr works from the tags alone; prepare.sh writes VERSION for zephyr.
           file=-
         else
           name=$(python3 - "$DIRECTORY/pyproject.toml" <<'EOF'
@@ -128,6 +128,9 @@ runs:
           if [ "$TOOL" = zephyr ]; then
             echo '1. Le firmware est construit, et signé si le projet utilise MCUboot.'
             echo '2. Le tag et la release GitHub sont créés, avec les fichiers `.hex` et `.bin`.'
+          elif [ "$TOOL" = actions ]; then
+            echo '1. La CI tourne sur le commit de la fusion, puis le tag `{{.NextVersion}}` et la release GitHub sont créés.'
+            echo '2. Le tag de la version majeure (`v1`, par exemple) est déplacé sur ce commit : les projets qui l’appellent prennent la nouvelle version à leur prochain run.'
           else
             echo '1. Le paquet est testé et construit.'
             echo '2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, avec la wheel et le sdist.'
@@ -186,6 +189,15 @@ runs:
           - Pour le baisser : corriger le label de la PR concernée, retirer `tagpr:minor` ou `tagpr:major` de cette PR, puis relancer le workflow.
 
           </details>
+
+    - name: Move the major tag
+      if: inputs.mode == 'apply' && inputs.tool == 'actions'
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        TAG: ${{ steps.tagpr.outputs.tag }}
+        COMMIT: ${{ inputs.commit }}
+      run: python3 "$GITHUB_ACTION_PATH/major_tag.py"
 
     - name: Translate the notes of GitHub
       shell: bash

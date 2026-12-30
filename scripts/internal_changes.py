@@ -168,8 +168,9 @@ def check(root: Path) -> list[str]:
                     f"{INTERNAL}: job {name} is gated but never needs changes"
                 )
     report = needs_of(jobs.get(REPORT_JOB) or {})
-    for name in jobs:
-        if name != REPORT_JOB and name not in report:
+    for name, job in jobs.items():
+        after = REPORT_JOB in needs_of(job)  # runs once internal has passed
+        if name != REPORT_JOB and not after and name not in report:
             errors.append(
                 f"{INTERNAL}: job {REPORT_JOB} does not need {name}, so its failure would block nothing"
             )
