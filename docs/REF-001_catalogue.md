@@ -81,7 +81,7 @@ Pour chaque pipeline, les workflows qu'il enchaîne, rangés par phase, et les a
 | [`pipeline-doc-artifact-trunk`](REF-021_pipeline-doc-artifact-trunk.md) | `artifact-trunk` | aucune | `ci-pre-commit`, `delivery-doc` | Sans appelant connu | `internal.yml` (section doc) |
 | [`pipeline-ros-ci`](REF-023_pipeline-ros-ci.md) | `ci` | ROS | `ros-ci` | Sans appelant connu | `internal.yml` (section ros) |
 
-Combinaisons prévues, pas encore construites : `pipeline-ros-artifact-release` (à confirmer). Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
+`pipeline-ros-artifact-release` est prévu, pas encore construit. Pas de pipeline `service-release` partagé tant qu'un seul projet en a besoin.
 
 # Workflows
 
@@ -165,9 +165,9 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | Runner `sonu-github-arc` | tous les jobs (runners auto-hébergés de l'organisation, Docker disponible hors conteneur) | 09/12/2026 |
 | Secret d'organisation `KUBECONFIG` | lu par `deploy-helm`, par `secrets: inherit` ou par la liste explicite d'un projet qui a des secrets applicatifs ; accessible à ce dépôt | 09/12/2026 |
 | `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
-| Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par les quatre workflows `zephyr-*-ci` et par `delivery-zephyr` (dépôts privés du manifeste west) | à vérifier au premier run |
+| Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par les quatre workflows `zephyr-*-ci` et par `delivery-zephyr` (dépôts privés du manifeste west) | 30/12/2026, par `internal.yml` |
 | App SONU PR Bot, variable d'organisation `SONU_PR_BOT_CLIENT_ID` et secret d'organisation `SONU_PR_BOT_PRIVATE_KEY` | jeton de `version-plan` et `version-publish` ; App installée sur chaque dépôt appelant, `contents` et `pull-requests` en écriture, `issues` en lecture | 16/12/2026, sur le dépôt d'essai |
-| Secret d'organisation `CI_ROS_RO` | lu par `ros-ci` via `secrets: inherit` (dépôts privés du fichier `.repos`) | à vérifier au premier run |
+| Secret d'organisation `CI_ROS_RO` | lu par `ros-ci` via `secrets: inherit` (dépôts privés du fichier `.repos`) | 30/12/2026, par `internal.yml` |
 | Secret de projet `MCUBOOT_SIGNATURE_KEY` | lu par `delivery-zephyr` pour signer une release (requis si l'application signe avec MCUboot), et par `zephyr-application-ci` quand `pipeline-zephyr-ci` le transmet | |
 
 # Points d'attention
@@ -178,11 +178,10 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 - Le namespace de test `ci-workflows` est écrit en dur dans `internal.yml`.
 - Les jobs tournent sur des runners auto-hébergés, dont certains ont accès au cluster. Une pull request de fork ne reçoit pas les secrets, mais peut modifier le workflow : ses runs attendent l'approbation d'un mainteneur, à donner seulement après lecture du diff.
 - `deploy/helm-setup` masque dans les logs l'adresse du cluster, que `kubectl` et `helm` écrivent dans leurs erreurs de connexion. Le diagnostic de `deploy-helm` affiche encore les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
-- `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats et ce qui reste à vérifier. Les modes `plan` et `apply` de tagpr sont expérimentaux.
-- `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats et ce qui reste à vérifier, dont un firmware installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
+- `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats. Les modes `plan` et `apply` de tagpr sont expérimentaux.
+- `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats. Aucun firmware publié n'a encore été installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
 - La clé privée de l'App est un secret d'organisation. Une personne qui peut pousser une branche dans un dépôt où ce secret est partagé peut la lire depuis un workflow, puis créer un jeton pour tous les dépôts où l'App est installée. Ne partager le secret et n'installer l'App que sur les dépôts qui publient.
-> À vérifier : le job `release` n'a pas encore tourné. Il demande l'App SONU PR Bot sur ce dépôt, et il reste à voir si ses droits suffisent pour ouvrir la PR de release et déplacer `v1` quand la version modifie des fichiers de `.github/workflows/`.
-
+- Le job `release` de `internal.yml` demande l'App SONU PR Bot sur ce dépôt. Sans elle, il échoue à la création du jeton et les versions se publient à la main. Les droits de l'App n'ont pas encore été essayés sur ce dépôt, en particulier pour déplacer `v1` quand une version modifie des fichiers de `.github/workflows/`.
 - Deux actions tierces reçoivent le jeton de l'App SONU PR Bot, en écriture sur le dépôt appelant : `Songmu/tagpr` et `softprops/action-gh-release`, figées par SHA.
 - `.github/actionlint.yaml` masque quatre messages d'actionlint 1.7.12, qui ne connaît ni la clé `queue` de `concurrency`, ni l'entrée `client-id` de `actions/create-github-app-token@v3` (constaté le 16/12/2026), ni la forme `$/<domaine>/<action>` (constaté le 29/12/2026). À retirer quand actionlint les connaîtra.
 - `actions/checkout@v4` tourne sur Node.js 20, déprécié par GitHub (avertissement dans les runs).

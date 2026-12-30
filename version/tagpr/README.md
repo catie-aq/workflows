@@ -115,4 +115,4 @@ En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag su
 
 Constaté le 16/12/2026 sur le dépôt d'essai : releases publiées avec un projet uv et avec un projet Poetry.
 
-> À vérifier : une release complète avec `actions`.
+Le mode `actions` est couvert par les tests unitaires, sans release complète à ce jour.
