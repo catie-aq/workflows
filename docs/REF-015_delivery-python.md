@@ -3,7 +3,7 @@ titre: Livraison Python
 projet_id: REF-015
 projet_name: Livraison Python
 confidentiel: Public
-revision: 0.3
+revision: 0.1
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,8 +17,6 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 16/12/2026 | Premier pipeline appelant : `pipeline-python-artifact-release` | Sébastien Delpeuch |
-| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 

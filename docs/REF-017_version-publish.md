@@ -3,7 +3,7 @@ titre: Publication d'une version
 projet_id: REF-017
 projet_name: Publication d'une version
 confidentiel: Public
-revision: 0.4
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,9 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 22/12/2026 | `version-plan` ; applications Zephyr (`tool: zephyr`), appelé par `pipeline-zephyr-artifact-release` ; fichiers téléchargés avant la pose du tag | Sébastien Delpeuch |
-| 0.3 | 29/12/2026 | Essais du 29/12 avec un firmware et un paquet Python | Sébastien Delpeuch |
-| 0.4 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | Applications Zephyr (`tool: zephyr`) ; fichiers téléchargés avant la pose du tag | Sébastien Delpeuch |
 
 ## Objet
 

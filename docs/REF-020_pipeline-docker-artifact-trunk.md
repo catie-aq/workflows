@@ -17,7 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 17/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.2 | 29/12/2026 | Projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 

@@ -3,7 +3,7 @@ titre: Numéro de version
 projet_id: REF-016
 projet_name: Numéro de version
 confidentiel: Public
-revision: 0.5
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,10 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 16/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 22/12/2026 | Renommé `version-plan` ; applications Zephyr (`tool: zephyr`) | Sébastien Delpeuch |
-| 0.3 | 22/12/2026 | `VERSION` modifié à la main sur la PR de release : release refusée ; appelé par `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
-| 0.4 | 29/12/2026 | Phase version d'une application Zephyr essayée sur un dépôt d'essai | Sébastien Delpeuch |
-| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | Renommé `version-plan` ; applications Zephyr (`tool: zephyr`), release refusée si `VERSION` est modifié à la main sur la PR de release | Sébastien Delpeuch |
 
 ## Objet
 

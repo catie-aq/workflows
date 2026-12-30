@@ -3,7 +3,7 @@ titre: Workflow zephyr-shield-ci
 projet_id: REF-026
 projet_name: Workflow zephyr-shield-ci
 confidentiel: Public
-revision: 0.3
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -18,7 +18,6 @@ date: Décembre 2026
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 22/12/2026 | Création | Sébastien Delpeuch |
 | 0.2 | 29/12/2026 | Variantes `_alt` laissées de côté | Sébastien Delpeuch |
-| 0.3 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 

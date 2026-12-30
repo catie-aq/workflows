@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.22
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,27 +17,10 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
-| 0.2 | 09/12/2026 | Doc regroupée dans docs/, fiches des pipelines et workflows en documents REF (gabarit G1) | Sébastien Delpeuch |
-| 0.3 | 09/12/2026 | Tests dans internal.yml | Sébastien Delpeuch |
-| 0.4 | 09/12/2026 | Jobs de internal.yml filtrés selon la modification | Sébastien Delpeuch |
-| 0.5 | 11/12/2026 | Schéma des pipelines (docs/img, skill schemas-pipelines) | Sébastien Delpeuch |
-| 0.6 | 11/12/2026 | Changements visibles des appelants : option désactivée par défaut, choix écrits revus avec les CODEOWNERS, test obligatoire | Sébastien Delpeuch |
-| 0.7 | 16/12/2026 | Tests de version/ dans la série de vérifications locales et dans internal.yml | Sébastien Delpeuch |
-| 0.8 | 16/12/2026 | Phase version : essais sur un dépôt séparé, montée de version de tagpr | Sébastien Delpeuch |
-| 0.9 | 16/12/2026 | Tests de deploy/ dans la série de vérifications locales | Sébastien Delpeuch |
-| 0.10 | 17/12/2026 | Jobs de internal.yml qui appellent une action en chemin local : version de la branche testée | Sébastien Delpeuch |
-| 0.11 | 17/12/2026 | Tests de doc/ dans la série de vérifications locales | Sébastien Delpeuch |
-| 0.12 | 22/12/2026 | Tests de ros/ dans la série de vérifications locales | Sébastien Delpeuch |
-| 0.13 | 22/12/2026 | Schéma d'ensemble du catalogue à régénérer | Sébastien Delpeuch |
-| 0.14 | 22/12/2026 | Pull requests de Renovate | Sébastien Delpeuch |
-| 0.15 | 22/12/2026 | Tests de zephyr/ dans la série de vérifications locales | Sébastien Delpeuch |
-| 0.16 | 22/12/2026 | `version-python` renommé `version-plan` ; tests unitaires de `version/tagpr` ; essais du dépôt séparé pour Zephyr | Sébastien Delpeuch |
-| 0.17 | 29/12/2026 | Action `zephyr/manifest-update` testée en chemin local | Sébastien Delpeuch |
-| 0.18 | 29/12/2026 | Propriétaires par domaine dans `.github/CODEOWNERS` | Sébastien Delpeuch |
-| 0.19 | 29/12/2026 | Protection de `main`, fusion par rebase, `.github/CODEOWNERS` retiré jusqu'à la `v1` | Sébastien Delpeuch |
-| 0.20 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
-| 0.21 | 30/12/2026 | Publier une version : PR de release, tag `v1` déplacé par la CI | Sébastien Delpeuch |
-| 0.22 | 30/12/2026 | Révision réservée aux refontes et aux changements de fond, documentation dans un commit à part, ni brouillon ni statut | Sébastien Delpeuch |
+| 0.2 | 11/12/2026 | Doc regroupée dans `docs/`, tests dans `internal.yml` filtrés selon la modification, schéma des pipelines, règles pour les changements visibles des appelants | Sébastien Delpeuch |
+| 0.3 | 22/12/2026 | Phase version : essais sur un dépôt séparé, montée de version de tagpr ; pull requests de Renovate ; schéma d'ensemble du catalogue ; tests locaux de chaque domaine | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Protection de `main`, fusion par rebase ; appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.5 | 30/12/2026 | Publier une version par la PR de release ; révision des documents réservée aux refontes et aux changements de fond, ni brouillon ni statut | Sébastien Delpeuch |
 
 ## Objet
 
