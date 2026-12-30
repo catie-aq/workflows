@@ -3,7 +3,7 @@ titre: CI Python
 projet_id: REF-008
 projet_name: CI Python
 confidentiel: Public
-revision: 0.5
+revision: 0.2
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,10 +17,7 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
-| 0.2 | 09/12/2026 | Renvoi vers REF-002 au lieu d'une section disparue du README | Sébastien Delpeuch |
-| 0.3 | 16/12/2026 | Entrée `locked` | Sébastien Delpeuch |
-| 0.4 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
-| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.2 | 16/12/2026 | Entrée `locked` | Sébastien Delpeuch |
 
 ## Objet
 

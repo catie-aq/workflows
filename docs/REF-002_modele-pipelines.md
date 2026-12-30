@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.18
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,23 +17,10 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
-| 0.2 | 09/12/2026 | Doc regroupée dans docs/ | Sébastien Delpeuch |
-| 0.3 | 09/12/2026 | Variantes d'une thématique : aiguillage par le pipeline, nommage `<thématique>-<variante>-<phase>`, `ci-reject` | Sébastien Delpeuch |
-| 0.4 | 09/12/2026 | CI interne : un seul fichier, internal.yml | Sébastien Delpeuch |
-| 0.5 | 14/12/2026 | Types décrits par les quatre phases : `ci-only` renommé `ci`, type `artifact-trunk`, livraison facultative des types `service` | Sébastien Delpeuch |
-| 0.6 | 16/12/2026 | Phase version construite (PR de release tenue par tagpr), concurrence de `artifact-release`, jeton de l'App SONU PR Bot | Sébastien Delpeuch |
-| 0.7 | 16/12/2026 | `service-trunk` : livraison facultative construite, job `chart`, secrets applicatifs | Sébastien Delpeuch |
-| 0.8 | 17/12/2026 | Type `artifact-trunk` construit pour les images Docker, concurrence par run | Sébastien Delpeuch |
-| 0.9 | 17/12/2026 | Domaine d'actions `doc` | Sébastien Delpeuch |
-| 0.10 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : PDF dans le type `artifact-trunk`, thématique `doc`, concurrence | Sébastien Delpeuch |
-| 0.11 | 22/12/2026 | Domaine d'actions `ros` construit | Sébastien Delpeuch |
-| 0.12 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
-| 0.13 | 22/12/2026 | Pipeline `pipeline-ros-ci` : thématique `ros`, concurrence, jeton `CI_ROS_RO` | Sébastien Delpeuch |
-| 0.14 | 22/12/2026 | Variantes Zephyr `board` et `shield` | Sébastien Delpeuch |
-| 0.15 | 22/12/2026 | `version-python` renommé `version-plan`, commun à Python et Zephyr ; pipeline `pipeline-zephyr-artifact-release` et ses secrets | Sébastien Delpeuch |
-| 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
-| 0.17 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
-| 0.18 | 30/12/2026 | Versions du dépôt tenues par tagpr, runs de `internal.yml` sur `main` l’un après l’autre | Sébastien Delpeuch |
+| 0.2 | 14/12/2026 | Variantes d'une thématique et `ci-reject` ; CI interne dans un seul fichier ; types décrits par les quatre phases, `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.3 | 17/12/2026 | Phase version construite, jeton de l'App SONU PR Bot ; `service-trunk` : livraison facultative, secrets applicatifs ; type `artifact-trunk` pour les images Docker | Sébastien Delpeuch |
+| 0.4 | 22/12/2026 | Thématiques `doc` et `ros` ; variantes Zephyr `board` et `shield` ; `version-plan` commun à Python et Zephyr | Sébastien Delpeuch |
+| 0.5 | 30/12/2026 | Préparation de la `v1` : appels des actions au commit du workflow, projets en `@v1` ; versions du dépôt tenues par tagpr | Sébastien Delpeuch |
 
 ## Objet
 

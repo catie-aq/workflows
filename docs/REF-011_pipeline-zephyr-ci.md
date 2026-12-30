@@ -3,7 +3,7 @@ titre: Pipeline Zephyr ci
 projet_id: REF-011
 projet_name: Pipeline Zephyr ci
 confidentiel: Public
-revision: 0.5
+revision: 0.3
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -16,11 +16,9 @@ date: Décembre 2026
 
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
-| 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
-| 0.2 | 11/12/2026 | Schéma du pipeline en tête de Fonctionnement | Sébastien Delpeuch |
-| 0.3 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
-| 0.4 | 22/12/2026 | Variantes `board` et `shield` | Sébastien Delpeuch |
-| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
+| 0.2 | 22/12/2026 | Variantes `board` et `shield` | Sébastien Delpeuch |
+| 0.3 | 29/12/2026 | Projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 

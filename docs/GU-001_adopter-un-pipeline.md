@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.17
+revision: 0.4
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,22 +17,9 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
-| 0.2 | 09/12/2026 | Fiches des pipelines en REF-003 à REF-006 | Sébastien Delpeuch |
-| 0.3 | 09/12/2026 | Pipeline Zephyr ci-only | Sébastien Delpeuch |
-| 0.4 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
-| 0.5 | 16/12/2026 | Pipeline `pipeline-python-artifact-release` : mise en place, usage au quotidien, dépannage | Sébastien Delpeuch |
-| 0.6 | 16/12/2026 | `service-trunk` : chart tiers sans image, vérification du chart, secrets applicatifs, dépannage du job `chart` | Sébastien Delpeuch |
-| 0.7 | 17/12/2026 | `service-trunk` : dépôt qui ne contient qu'un chart, configuration pre-commit de départ | Sébastien Delpeuch |
-| 0.8 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk` : publier une image sans la déployer, test de démarrage, dépannage | Sébastien Delpeuch |
-| 0.9 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk` : compiler des documents en PDF, dépannage | Sébastien Delpeuch |
-| 0.10 | 22/12/2026 | PDF gardés 7 jours | Sébastien Delpeuch |
-| 0.11 | 22/12/2026 | Pipeline `pipeline-ros-ci` : projets ROS 2, dépannage | Sébastien Delpeuch |
-| 0.12 | 22/12/2026 | ROS : pytest toujours utilisé, paquet sans test accepté | Sébastien Delpeuch |
-| 0.13 | 22/12/2026 | Cartes et shields Zephyr | Sébastien Delpeuch |
-| 0.14 | 22/12/2026 | Pipeline `pipeline-zephyr-artifact-release` : publier un firmware Zephyr, dépannage | Sébastien Delpeuch |
-| 0.15 | 29/12/2026 | Firmware Zephyr : labels lus quand le dépôt n'a pas de tag | Sébastien Delpeuch |
-| 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
-| 0.17 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.2 | 17/12/2026 | Pipelines `pipeline-zephyr-ci` et `pipeline-python-artifact-release` ; `service-trunk` : chart tiers sans image, secrets applicatifs, dépôt qui ne contient qu'un chart | Sébastien Delpeuch |
+| 0.3 | 22/12/2026 | Pipelines `pipeline-docker-artifact-trunk`, `pipeline-doc-artifact-trunk`, `pipeline-ros-ci` et `pipeline-zephyr-artifact-release` ; cartes et shields Zephyr | Sébastien Delpeuch |
+| 0.4 | 29/12/2026 | Préparation de la `v1` : appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 
 ## Objet
 

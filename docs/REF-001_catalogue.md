@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.27
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -17,32 +17,10 @@ date: Décembre 2026
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
 | 0.1 | 09/12/2026 | Création (pilote du monorepo) | Sébastien Delpeuch |
-| 0.2 | 09/12/2026 | Fiches des pipelines et workflows en REF-003 à REF-010 | Sébastien Delpeuch |
-| 0.3 | 09/12/2026 | Pipeline Zephyr ci-only, workflows zephyr-application-ci, zephyr-driver-ci et ci-reject, actions zephyr/* | Sébastien Delpeuch |
-| 0.4 | 09/12/2026 | CI interne regroupée dans internal.yml | Sébastien Delpeuch |
-| 0.5 | 09/12/2026 | CI interne : jobs filtrés selon la modification, run hebdomadaire | Sébastien Delpeuch |
-| 0.6 | 11/12/2026 | Premier appelant réel de pipeline-python-service-trunk : sonu_kiosk | Sébastien Delpeuch |
-| 0.7 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
-| 0.8 | 16/12/2026 | Workflow `delivery-python`, action `python/build`, entrée `locked` de `python-ci` ; test d'échec de `python/build` | Sébastien Delpeuch |
-| 0.9 | 16/12/2026 | Pipeline `pipeline-python-artifact-release`, workflows `version-python` et `version-publish`, actions `version/tagpr` et `version/prerelease`, App SONU PR Bot | Sébastien Delpeuch |
-| 0.10 | 16/12/2026 | Actions `deploy` : charts distants, secrets applicatifs, action `deploy/helm-template`, tests de `deploy/` | Sébastien Delpeuch |
-| 0.11 | 16/12/2026 | `service-trunk` : livraison facultative, charts distants, secrets applicatifs ; workflow `ci-helm-chart`, tests de la section service | Sébastien Delpeuch |
-| 0.12 | 17/12/2026 | Nouveaux appelants : helm_speedtest, sonu_top-contributors, sonu_documentation-pdf | Sébastien Delpeuch |
-| 0.13 | 17/12/2026 | Action `delivery/docker-test`, entrée `load` de `delivery/docker-build`, essais de la section docker (code et message de chaque refus, image absente, `--pull missing`), image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
-| 0.14 | 17/12/2026 | Pipeline `pipeline-docker-artifact-trunk`, entrée `test-file` de `delivery-docker`, essais de la section docker | Sébastien Delpeuch |
-| 0.15 | 17/12/2026 | Action `doc/build` et section doc de internal.yml, tests de `doc/` | Sébastien Delpeuch |
-| 0.16 | 21/12/2026 | Pipeline `pipeline-doc-artifact-trunk`, workflow `delivery-doc`, essai `doc-pipeline` | Sébastien Delpeuch |
-| 0.17 | 22/12/2026 | Actions `ros/setup`, `ros/lint`, `ros/build` et `ros/test`, section ros de internal.yml, tests de `ros/` | Sébastien Delpeuch |
-| 0.18 | 22/12/2026 | Pipeline `pipeline-ros-ci`, workflow `ros-ci`, secret `CI_ROS_RO`, essais de la section ros | Sébastien Delpeuch |
-| 0.19 | 22/12/2026 | Schéma d'ensemble du catalogue | Sébastien Delpeuch |
-| 0.20 | 22/12/2026 | Cartes et shields Zephyr : workflows `zephyr-board-ci` et `zephyr-shield-ci`, actions `zephyr/board` et `zephyr/shield`, tests de `zephyr/` | Sébastien Delpeuch |
-| 0.21 | 22/12/2026 | `version-python` renommé `version-plan` ; phase version des applications Zephyr ; `pipeline-zephyr-artifact-release`, workflow `delivery-zephyr`, action `zephyr/collect`, contrôles de release de `zephyr/build`, essais de la section zephyr | Sébastien Delpeuch |
-| 0.22 | 29/12/2026 | Résultats des essais de `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
-| 0.23 | 29/12/2026 | Action `zephyr/manifest-update` et son essai dans la section zephyr | Sébastien Delpeuch |
-| 0.24 | 29/12/2026 | `zephyr/shield` : variantes `_alt` laissées de côté | Sébastien Delpeuch |
-| 0.25 | 29/12/2026 | Adresse du cluster masquée dans les logs | Sébastien Delpeuch |
-| 0.26 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
-| 0.27 | 30/12/2026 | Versions du dépôt tenues par tagpr : job `release` de internal.yml, `tool: actions` de `version/tagpr` | Sébastien Delpeuch |
+| 0.2 | 14/12/2026 | Pipeline Zephyr ; CI interne regroupée dans `internal.yml`, jobs filtrés selon la modification, run hebdomadaire ; premier appelant réel ; type `ci-only` renommé `ci` | Sébastien Delpeuch |
+| 0.3 | 17/12/2026 | Pipelines `pipeline-python-artifact-release` et `pipeline-docker-artifact-trunk` ; `service-trunk` : livraison facultative, charts distants, secrets applicatifs | Sébastien Delpeuch |
+| 0.4 | 22/12/2026 | Pipelines `pipeline-doc-artifact-trunk`, `pipeline-ros-ci` et `pipeline-zephyr-artifact-release` ; cartes et shields Zephyr ; `version-python` renommé `version-plan` ; schéma d'ensemble | Sébastien Delpeuch |
+| 0.5 | 30/12/2026 | Action `zephyr/manifest-update`, variantes `_alt` des shields laissées de côté, adresse du cluster masquée dans les logs ; appels des actions au commit du workflow, projets en `@v1` ; versions du dépôt tenues par tagpr | Sébastien Delpeuch |
 
 ## Objet
 

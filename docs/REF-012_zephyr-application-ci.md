@@ -3,7 +3,7 @@ titre: Workflow zephyr-application-ci
 projet_id: REF-012
 projet_name: Workflow zephyr-application-ci
 confidentiel: Public
-revision: 0.5
+revision: 0.1
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -16,11 +16,7 @@ date: Décembre 2026
 
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
-| 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
-| 0.2 | 14/12/2026 | Type `ci-only` renommé `ci` | Sébastien Delpeuch |
-| 0.3 | 17/12/2026 | Image pre-commit fixée à 3.14.1 par défaut | Sébastien Delpeuch |
-| 0.4 | 22/12/2026 | Appelé aussi par `pipeline-zephyr-artifact-release` | Sébastien Delpeuch |
-| 0.5 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 
 ## Objet
 

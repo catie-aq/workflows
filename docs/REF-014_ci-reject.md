@@ -16,7 +16,7 @@ date: Décembre 2026
 
 | Version | Date | Motif | Auteur |
 | -------- | ---------------- | ------------------------------------------- | -------------------- |
-| 0.1 | 09/12/2026 | Création (pilote Zephyr ci-only) | Sébastien Delpeuch |
+| 0.1 | 09/12/2026 | Création | Sébastien Delpeuch |
 
 ## Objet
 
