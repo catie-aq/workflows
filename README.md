@@ -100,7 +100,12 @@ CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, av
 - Fichier `docs/<CODE>_<slug>.md`, compilé en `out/<CODE>_<slug>.pdf`. Révision dans le frontmatter, jamais dans le nom. La fiche d'un pipeline ou d'un workflow est un REF dont le slug est le nom du `.yml` sans extension.
 - Types : REF (référence), GU (guide d'utilisation), MO (mode opératoire, une procédure).
 - Images dans `docs/img/` : le schéma de chaque pipeline (`<pipeline>.png`), la vue d'ensemble du catalogue (`overview.png`) et leurs sources HTML autonomes, générés par le skill `.claude/skills/schemas-pipelines`.
-- Chaque modification d'un document incrémente `revision` de 0.1, ajoute une ligne à son historique des versions et met à jour ce tableau. Statut : « Brouillon (points « À vérifier » restants) » tant qu'il reste un `> À vérifier`, « En vigueur » sinon.
+- Un document est mis à jour dans la même pull request que le code, le plus souvent sans changer sa révision (`MAJEUR.MINEUR`) :
+  - majeur (+1.0) : refonte du document ou de sa structure ;
+  - mineur (+0.1) : changement de fond, qui modifie ce que le lecteur fait ou comprend (procédure, règle, partie ajoutée ou retirée) ;
+  - pas de nouvelle révision pour le reste : entrée ajoutée à un tableau, fait mis à jour, correction, reformulation. L'historique git suffit.
+- Une nouvelle révision ajoute une ligne à l'historique des versions du document et met à jour l'index ci-dessus.
+- Statut dans l'index : « Brouillon (points « À vérifier » restants) » tant qu'il reste un `> À vérifier`, « En vigueur » sinon.
 
 Compilation PDF (moteur `catie-aq/doc_latex-template_config`, accès restreint aux membres de l'organisation, cloné dans `.config/`) : `./compile.sh --src-dir=docs`, PDF dans `out/` (non versionné). Prérequis : pandoc 3.9 ou plus, xelatex, mermaid-cli, ou l'image du `Dockerfile` que le moteur écrit à la racine (ignoré par git).
 
