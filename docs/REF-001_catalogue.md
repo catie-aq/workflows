@@ -3,7 +3,7 @@ titre: Catalogue des pipelines, workflows et actions
 projet_id: REF-001
 projet_name: Catalogue des pipelines et workflows
 confidentiel: Public
-revision: 0.26
+revision: 0.27
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -42,6 +42,7 @@ date: Décembre 2026
 | 0.24 | 29/12/2026 | `zephyr/shield` : variantes `_alt` laissées de côté | Sébastien Delpeuch |
 | 0.25 | 29/12/2026 | Adresse du cluster masquée dans les logs | Sébastien Delpeuch |
 | 0.26 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.27 | 30/12/2026 | Versions du dépôt tenues par tagpr : job `release` de internal.yml, `tool: actions` de `version/tagpr` | Sébastien Delpeuch |
 
 ## Objet
 
@@ -111,7 +112,7 @@ Combinaisons prévues, pas encore construites : `pipeline-ros-artifact-release` 
 | [`python/setup`](../python/setup/README.md) | installe uv ou poetry et les dépendances | `python-ci` | Pilote |
 | [`python/test`](../python/test/README.md) | lance pytest, seuil de couverture optionnel | `python-ci` | Pilote |
 | [`python/build`](../python/build/README.md) | construit la wheel et le sdist, vérifie la version si elle est donnée | `delivery-python` | Pilote |
-| [`version/tagpr`](../version/tagpr/README.md) | tient la PR de release à jour avec tagpr, puis pose le tag et crée la release GitHub | `version-plan`, `version-publish` | Pilote |
+| [`version/tagpr`](../version/tagpr/README.md) | tient la PR de release à jour avec tagpr, puis pose le tag et crée la release GitHub ; déplace aussi le tag majeur pour ce dépôt | `version-plan`, `version-publish`, job `release` de `internal.yml` | Pilote |
 | [`version/prerelease`](../version/prerelease/README.md) | pose le label `patch` sur une PR sans niveau, calcule sa pré-version, crée les labels manquants, supprime les pré-versions remplacées | `version-plan`, `version-publish` | Pilote |
 | [`delivery/docker-build`](../delivery/docker-build/README.md) | construit l'image, la pousse sur GHCR avec le tag `sha-<commit>`, ou la charge dans le Docker du runner (`load`) | `delivery-docker` | Pilote |
 | [`delivery/docker-test`](../delivery/docker-test/README.md) | démarre une image chargée avec un fichier Compose du dépôt et attend son `healthcheck` ; refuse une image qui s'arrête, un `healthcheck` en échec ou absent, un fichier pour une autre image | `delivery-docker` | Pilote |
@@ -152,6 +153,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, section doc | `doc-build`, dans le conteneur de l'image du moteur de documents, action en chemin local : compile `doc/fixtures/accepted` (un document avec un schéma Mermaid) avec `doc/build` et vérifie le PDF, le cache des schémas et le nom d'artefact ; puis appelle `build.sh` directement sur trois documents d'essai pour vérifier qu'ils sont refusés avec le code 1 et leur message (commande LaTeX inconnue, schéma Mermaid invalide, image absente) ; `doc-pipeline` lance `pipeline-doc-artifact-trunk` comme un projet, sur les documents de `docs/` : leur compilation, REF-021 et REF-022 compris, est vérifiée à chaque run |
 | `internal.yml`, section ros | `ros-actions`, dans le conteneur `ros:jazzy-ros-base`, actions en chemin local : `ros/setup` (avec un fichier `.repos` qui importe `example_interfaces`), `ros/lint`, `ros/build` et `ros/test` sur `ros/fixtures/workspace`, puis `ros/setup`, `ros/build` et `ros/test` sur `ros/fixtures/no_pytest` (un paquet qui ne déclare pas pytest, un paquet sans test), puis contrôle des rapports JUnit et de couverture et de l'arbre ignoré ; appelle les scripts directement pour vérifier quatre refus, chacun avec le code 1 et son message (`package.xml` sans version, dépendance sans clé rosdep, test en échec, dossier sans paquet) ; `ros-pipeline` et `ros-pipeline-minimal` appellent `pipeline-ros-ci` comme un projet, deux fois dans le même run, sur `ros/fixtures/workspace` (avec son `.repos`) et sur `ros/fixtures/minimal` ; `ros-pipeline-check` télécharge leurs deux artefacts de rapports et vérifie que chacun contient les tests de son dossier et pas ceux de l'autre ; `ros-token` vérifie que `CI_ROS_RO` ouvre un dépôt privé |
 | `internal.yml`, section zephyr | lance `pipeline-zephyr-ci` sur `zephyr/fixtures/application` (application, puis application signée avec la clé de développement), `zephyr/fixtures/driver`, `zephyr/fixtures/board` et `zephyr/fixtures/shield` ; lance les actions `zephyr/manifest`, `zephyr/init`, `zephyr/board` et `zephyr/shield` de la branche sur la même carte et le même shield, et vérifie qu'un shield qui ne compile pas est refusé ; `zephyr-delivery` appelle `delivery-zephyr` sur l'application simple en version `v1.2.3`, et `zephyr-delivery-check` vérifie les deux fichiers de l'artefact ; `zephyr-release-actions` lance `zephyr/init`, `zephyr/build` et `zephyr/collect` de la branche sur l'application signée avec une clé créée pendant le job, vérifie les fichiers et la version de l'image (`imgtool verify`), puis le refus d'une release sans clé et avec une autre version ; `zephyr-manifest-update` lance l'action de la branche sur un manifeste dont une révision est ancienne, puis sur le manifeste 6TRON complet, et vérifie que seules les révisions changent ; vérifie que `CI_6TRON_ZEPHYR_RO` ouvre un dépôt privé |
+| `internal.yml`, job `release` | sur `main`, une fois `internal` vert (push ou lancement à la main) : tient la PR de release de ce dépôt avec `version/tagpr` ou, à sa fusion, pose `vX.Y.Z`, crée la release GitHub et déplace `v1` |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
 `internal.yml` n'appelle pas `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, ni `version-plan` et `version-publish` : ils poseraient des tags et ouvriraient des PR dans ce dépôt. Un dépôt d'essai séparé les remplace (REF-018 et REF-027, Tests). Les scripts de `version/` ont des tests unitaires.
@@ -179,6 +181,8 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 - `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats et ce qui reste à vérifier. Les modes `plan` et `apply` de tagpr sont expérimentaux.
 - `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats et ce qui reste à vérifier, dont un firmware installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
 - La clé privée de l'App est un secret d'organisation. Une personne qui peut pousser une branche dans un dépôt où ce secret est partagé peut la lire depuis un workflow, puis créer un jeton pour tous les dépôts où l'App est installée. Ne partager le secret et n'installer l'App que sur les dépôts qui publient.
+> À vérifier : le job `release` n'a pas encore tourné. Il demande l'App SONU PR Bot sur ce dépôt, et il reste à voir si ses droits suffisent pour ouvrir la PR de release et déplacer `v1` quand la version modifie des fichiers de `.github/workflows/`.
+
 - Deux actions tierces reçoivent le jeton de l'App SONU PR Bot, en écriture sur le dépôt appelant : `Songmu/tagpr` et `softprops/action-gh-release`, figées par SHA.
 - `.github/actionlint.yaml` masque quatre messages d'actionlint 1.7.12, qui ne connaît ni la clé `queue` de `concurrency`, ni l'entrée `client-id` de `actions/create-github-app-token@v3` (constaté le 16/12/2026), ni la forme `$/<domaine>/<action>` (constaté le 29/12/2026). À retirer quand actionlint les connaîtra.
 - `actions/checkout@v4` tourne sur Node.js 20, déprécié par GitHub (avertissement dans les runs).

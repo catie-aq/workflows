@@ -8,8 +8,9 @@
 # Without any tag the file is left alone: its version is the first release.
 # For a Zephyr application, tagpr has no version file: the next version is written
 # in VERSION, even without any tag.
+# A repository of actions has no version file: nothing else to prepare.
 #
-# Usage: prepare.sh <uv|poetry|zephyr> <directory>; tagpr sets TAGPR_CURRENT_VERSION
+# Usage: prepare.sh <uv|poetry|zephyr|actions> <directory>; tagpr sets TAGPR_CURRENT_VERSION
 # and TAGPR_NEXT_VERSION, and passes TAGPR_RELEASE_BRANCH. It runs this only
 # outside of a release.
 set -eu
@@ -26,6 +27,7 @@ fi
 if [ "$1" = zephyr ]; then
   exec python3 -I "$(dirname "$0")/write_version.py" "$2"
 fi
+[ "$1" != actions ] || exit 0
 [ "$TAGPR_CURRENT_VERSION" != 0.0.0 ] || exit 0
 cd "$2"
 case "$1" in

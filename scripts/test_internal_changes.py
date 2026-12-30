@@ -183,3 +183,9 @@ def test_check_requires_a_gated_job_to_need_changes(tmp_path):
     internal["jobs"]["zephyr-driver"].pop("needs")
     errors = internal_changes.check(make_repo(tmp_path, internal))
     assert any("zephyr-driver" in e and "needs changes" in e for e in errors)
+
+
+def test_check_accepts_a_job_that_runs_after_internal(tmp_path):
+    internal = yaml.safe_load(yaml.safe_dump(INTERNAL))
+    internal["jobs"]["release"] = {"needs": ["internal"], "runs-on": "x"}
+    assert internal_changes.check(make_repo(tmp_path, internal)) == []

@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.17
+revision: 0.18
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -33,6 +33,7 @@ date: Décembre 2026
 | 0.15 | 22/12/2026 | `version-python` renommé `version-plan`, commun à Python et Zephyr ; pipeline `pipeline-zephyr-artifact-release` et ses secrets | Sébastien Delpeuch |
 | 0.16 | 29/12/2026 | Préparation de la `v1` | Sébastien Delpeuch |
 | 0.17 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.18 | 30/12/2026 | Versions du dépôt tenues par tagpr, runs de `internal.yml` sur `main` l’un après l’autre | Sébastien Delpeuch |
 
 ## Objet
 
@@ -132,6 +133,8 @@ Un workflow appelle les actions en `$/<domaine>/<action>`. Cette forme désigne 
 
 Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus un tag `v1` déplacé à chaque version compatible. Les projets appellent `@v1` : une fusion sur `main` ne les touche pas, le déplacement de `v1` si.
 
+Il n'y a pas de fichier de version : le numéro vient du dernier tag et des labels des PR (`patch` par défaut). Le job `release` de `internal.yml` tient une PR de release avec tagpr, comme la phase version des projets ; sa seule modification est `CHANGELOG.md`. À sa fusion, une fois `internal` vert, il pose `vX.Y.Z`, crée la release GitHub et déplace le tag majeur. Une version majeure crée `v2` et laisse `v1` où il est : les projets y passent quand ils le décident.
+
 # Concurrence
 
 | Niveau | Groupe | Comportement |
@@ -146,6 +149,7 @@ Versions : une seule version pour tout le dépôt, tags `vX.Y.Z` immuables plus 
 | Pipeline `service-trunk`, sur une branche | par workflow appelant, release et branche | `ci`, `chart` et `delivery` traitent un commit à la fois, chacun dans son groupe ; un commit encore en attente quand un plus récent arrive est sauté |
 | Pipeline `artifact-release`, sur une pull request | par workflow appelant et PR, pour le seul job `ci` | un nouveau run annule la CI du précédent |
 | Pipeline `artifact-release`, sur une branche | par dépôt et branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) |
+| `internal.yml`, sur `main` | par branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) ; sur une pull request, les runs sont indépendants |
 | `deploy-helm` | par namespace et release | un déploiement attend la fin du précédent ; jamais d'annulation d'un déploiement en cours |
 
 Un `helm upgrade` interrompu laisse la release en `pending-upgrade`, et les déploiements suivants échouent jusqu'à un `helm rollback` manuel. C'est pourquoi la protection vit dans `deploy-helm`, quel que soit le pipeline qui l'appelle.

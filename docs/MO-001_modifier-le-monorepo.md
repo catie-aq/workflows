@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.20
+revision: 0.21
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -36,6 +36,7 @@ date: Décembre 2026
 | 0.18 | 29/12/2026 | Propriétaires par domaine dans `.github/CODEOWNERS` | Sébastien Delpeuch |
 | 0.19 | 29/12/2026 | Protection de `main`, fusion par rebase, `.github/CODEOWNERS` retiré jusqu'à la `v1` | Sébastien Delpeuch |
 | 0.20 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.21 | 30/12/2026 | Publier une version : PR de release, tag `v1` déplacé par la CI | Sébastien Delpeuch |
 
 ## Objet
 
@@ -78,7 +79,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Un changement de comportement d'un élément existant (entrée, tag, étape) a aussi son test dans `internal.yml` : un appel qui l'active et une vérification de son effet. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
 
-   Exception : la phase version. `internal.yml` n'appelle ni `pipeline-python-artifact-release`, ni `pipeline-zephyr-artifact-release`, ni `version-plan`, ni `version-publish`, car ils poseraient des tags et ouvriraient des PR dans ce dépôt. Les scripts de `version/prerelease` et de `version/tagpr` ont leurs tests unitaires à côté d'eux. Toute modification de `version/` ou de ces workflows se teste sur un dépôt d'essai séparé, qui appelle le pipeline comme un projet : PR sans label, PR qui passe de `patch` à `minor`, PR de Dependabot, création des labels, pré-version, release, release qui ne se construit pas, relance d'un run. Une modification de `tool: zephyr`, de `delivery-zephyr` ou de `pipeline-zephyr-artifact-release` se teste aussi sur un dépôt d'essai Zephyr, avec une application signée par MCUboot et une clé créée pour ce dépôt :
+   Exception : la phase version. `internal.yml` n'appelle ni `pipeline-python-artifact-release`, ni `pipeline-zephyr-artifact-release`, ni `version-plan`, ni `version-publish`, car ils poseraient des tags et ouvriraient des PR dans ce dépôt. Seul son job `release` utilise `version/tagpr`, sur `main`, pour les versions du dépôt lui-même : une pull request ne le teste pas. Les scripts de `version/prerelease` et de `version/tagpr` ont leurs tests unitaires à côté d'eux. Toute modification de `version/` ou de ces workflows se teste sur un dépôt d'essai séparé, qui appelle le pipeline comme un projet : PR sans label, PR qui passe de `patch` à `minor`, PR de Dependabot, création des labels, pré-version, release, release qui ne se construit pas, relance d'un run. Une modification de `tool: zephyr`, de `delivery-zephyr` ou de `pipeline-zephyr-artifact-release` se teste aussi sur un dépôt d'essai Zephyr, avec une application signée par MCUboot et une clé créée pour ce dépôt :
 
    - PR sans label, puis PR qui passe de `patch` à `minor` ;
    - PR de release ouverte avec le numéro écrit dans `VERSION`, puis fusionnée : tag `vX.Y.Z`, release publiée, fichiers nommés et image signée avec la clé du dépôt ;
@@ -111,7 +112,23 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 7. Ouvrir une pull request. Le workflow `internal.yml` tourne sur le code de la branche, avec les seuls jobs concernés par la modification ; son job `internal` doit être vert. GitHub ne demande de revue à personne automatiquement : choisir un relecteur qui connaît le domaine et a l'accès en écriture. `main` est protégée : pas de push direct, `internal` vert, une approbation, le dernier push approuvé par quelqu'un d'autre que son auteur, et les discussions résolues. L'équipe `github-ci-cd` peut passer outre, pour ne pas rester bloquée.
 
-8. Fusionner, par rebase, seule méthode permise. Jusqu'à la `v1`, la fusion s'applique aussitôt aux appelants : surveiller le premier run de chaque appelant de REF-001 touché par le changement.
+8. Poser le label `minor` pour une nouveauté ou `major` pour une rupture de compatibilité ; sans label, le changement compte comme `patch`. Puis fusionner, par rebase, seule méthode permise. Les appelants en `@v1` ne reçoivent rien avant la version suivante ; ceux restés en `@main` reçoivent la fusion aussitôt.
+
+# Publier une version
+
+Après chaque fusion, le job `release` de `internal.yml` ouvre ou met à jour la PR « Release vX.Y.Z », qui n'ajoute qu'une section à `CHANGELOG.md`. Elle peut rester ouverte tant que rien ne presse. Pour publier :
+
+1. Attendre que le dernier run de `main` soit terminé, puis relire la PR de release : le numéro et la liste des changements. Pour changer le numéro, corriger le label de la PR concernée et relancer `internal.yml` sur `main` (Actions, Run workflow). La description de la PR de release détaille les cas.
+2. L'approuver et la fusionner. Le run de `main` rejoue toute la CI, puis pose le tag `vX.Y.Z`, crée la release GitHub et déplace `v1`. Si une section échoue, rien n'est publié : relancer le run si la panne est passagère, sinon fusionner un correctif, et une nouvelle PR de release s'ouvre.
+3. Vérifier que `v1` et `vX.Y.Z` sont sur le même commit, puis surveiller le premier run des appelants de REF-001 touchés par le changement :
+
+   ```bash
+   git ls-remote --tags origin 'v1*'
+   ```
+
+Si le job `release` échoue après avoir créé le tag, le relancer suffit : il complète ce qui manque. Le relancer sur une ancienne version ne fait pas reculer `v1`.
+
+Avec le label `major`, la version crée `v2` et `v1` reste en place. Le passage des projets en `@v2` se fait projet par projet.
 
 # Pull requests de Renovate
 
@@ -136,6 +153,7 @@ Renovate change aussi la valeur par défaut écrite dans les fiches, mais pas le
 # Retour arrière
 
 - Revenir sur le commit fautif (`git revert`) par une pull request, puis vérifier que le run `internal.yml` repasse au vert.
+- Si la version fautive est déjà publiée, publier ensuite la version qui contient le retour arrière. En urgence, un membre de `github-ci-cd` remet `v1` sur la version précédente (`git push --force origin 'vX.Y.Z^{}:refs/tags/v1'`) : les projets la reprennent à leur prochain run. Ne jamais déplacer ni supprimer un tag `vX.Y.Z`.
 - Si un déploiement est resté bloqué en `pending-upgrade` ou `pending-rollback` : `helm rollback <release> <révision> -n <namespace>` vers la dernière révision `deployed`.
 
 # Annexe : gabarits des fiches

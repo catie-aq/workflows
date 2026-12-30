@@ -52,6 +52,11 @@ name: internal
 # - result: one job, internal, that fails if any section failed (the check to
 #   require on pull requests) and explains each failure in the run summary and
 #   in a comment on the pull request
+# - release: on main, once internal has passed: keeps the release pull request
+#   of this repository up to date with version/tagpr or, on its merge, creates
+#   the tag vX.Y.Z and the GitHub release, then moves the major tag (v1) that
+#   the projects call. A failure here publishes nothing or is fixed by running
+#   the job again
 
 on:
   pull_request:
@@ -65,6 +70,15 @@ on:
 
 permissions:
   contents: read
+
+# On main, the runs go one after the other: a run that started while a release
+# is being tested would see no tag yet, and open a second pull request for the
+# same release. queue: max keeps every run waiting; without it, a new merge would
+# cancel the waiting run of a release. Runs of pull requests are independent.
+concurrency:
+  group: internal-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+  queue: max
 
 # A container job runs steps with sh by default; the scripts below need bash.
 defaults:
@@ -1384,3 +1398,66 @@ jobs:
         run: |
           echo "::error title=internal::At least one section failed: see the run summary or the comment on the pull request."
           exit 1
+
+  # --- release ---------------------------------------------------------------
+
+  release:
+    name: release
+    needs: internal
+    # Not success(): it would also want no skipped job behind internal.
+    if: >-
+      !cancelled() && needs.internal.result == 'success'
+      && contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name)
+      && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: sonu-github-arc
+    timeout-minutes: 15
+    container:
+      image: python:3.12
+    steps:
+      - name: Create the token of the App
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.SONU_PR_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: read
+
+      - name: Explain a refused token
+        if: failure() && steps.app.outcome == 'failure'
+        run: |
+          echo "::error title=version::No token for the App SONU PR Bot: check that it is installed on this repository, and that the variable SONU_PR_BOT_CLIENT_ID and the secret SONU_PR_BOT_PRIVATE_KEY are shared with it."
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Create the missing labels
+        uses: ./version/prerelease
+        with:
+          mode: labels
+          prereleases: false
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Update the release pull request or plan the release
+        id: plan
+        uses: ./version/tagpr
+        with:
+          mode: plan
+          tool: actions
+          default-branch: ${{ github.event.repository.default_branch }}
+          commit: ${{ github.sha }}
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Tag the release and move the major tag
+        if: steps.plan.outputs.plan != ''
+        uses: ./version/tagpr
+        with:
+          mode: apply
+          plan: ${{ steps.plan.outputs.plan }}
+          tool: actions
+          default-branch: ${{ github.event.repository.default_branch }}
+          commit: ${{ github.sha }}
+          token: ${{ steps.app.outputs.token }}
