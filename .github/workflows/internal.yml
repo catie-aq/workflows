@@ -272,6 +272,20 @@ jobs:
       working-directory: zephyr/fixtures/shield
     secrets: inherit
 
+  # The sample of the fixture only builds with the Zephyr revision and the
+  # dependency given here, so the three options are checked by its build.
+  zephyr-shield-options:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-shield-options')
+    uses: ./.github/workflows/pipeline-zephyr-ci.yml
+    with:
+      kind: shield
+      working-directory: zephyr/fixtures/shield
+      zephyr-revision: v4.4.1
+      sample: shield/samples/options  # the workspace is zephyr/fixtures
+      dependencies: zephyr_omron-2smpb-02e
+    secrets: inherit
+
   # Release of a Zephyr application. delivery-zephyr is called on the unsigned
   # application: a key made during the run cannot be passed to a workflow as a
   # secret, so the signature is tested by zephyr-release-actions.
@@ -1281,6 +1295,7 @@ jobs:
       - zephyr-driver
       - zephyr-board
       - zephyr-shield
+      - zephyr-shield-options
       - zephyr-delivery
       - zephyr-delivery-check
       - zephyr-release-actions

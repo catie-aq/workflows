@@ -132,3 +132,15 @@ def test_an_unexpected_value_is_refused(module, name, value):
     assert result.returncode == 1
     assert "::error title=zephyr-manifest::" in result.stdout
     assert not (module / "west.yml").exists()
+
+
+@pytest.mark.parametrize("kind", ["board", "driver", "shield"])
+def test_the_revision_of_the_pipeline_reaches_the_manifest(kind):
+    workflows = Path(__file__).parents[2] / ".github" / "workflows"
+    pipeline = yaml.safe_load((workflows / "pipeline-zephyr-ci.yml").read_text())
+    variant = yaml.safe_load((workflows / f"zephyr-{kind}-ci.yml").read_text())
+    steps = variant["jobs"]["build"]["steps"]
+    manifest = next(s for s in steps if s.get("uses") == "$/zephyr/manifest")
+    expected = "${{ inputs.zephyr-revision }}"
+    assert pipeline["jobs"][kind]["with"]["zephyr-revision"] == expected
+    assert manifest["with"]["zephyr-revision"] == expected

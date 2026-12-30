@@ -1,8 +1,8 @@
 name: zephyr-shield-ci
 
 # Workflow, phase ci, theme zephyr, variant shield: lint (pre-commit), then
-# the blinky sample of Zephyr built with each shield of the repository, inside a
-# test west.yml written around it.
+# a sample (blinky of Zephyr by default) built with each shield of the
+# repository, inside a test west.yml written around it.
 # Called by pipeline-zephyr-ci, which picks the variant from its input
 # kind. Never reads the triggering event: everything comes from inputs.
 #
@@ -18,15 +18,30 @@ on:
         required: false
         default: .
       zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west); also sets the Zephyr and 6TRON revisions
+        description: Container image of the build job (Zephyr SDK and west); also sets the 6TRON revision, and the Zephyr one unless zephyr-revision is given
         type: string
         required: false
         default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      zephyr-revision:
+        description: Zephyr revision (tag or branch); empty for the one of zephyr-image
+        type: string
+        required: false
+        default: ""
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
         required: false
         default: "3.14.1"
+      sample:
+        description: Sample to build, relative to the west workspace
+        type: string
+        required: false
+        default: zephyr/samples/basic/blinky
+      dependencies:
+        description: Other repositories of catie-aq that the build needs, comma separated names, taken at main
+        type: string
+        required: false
+        default: ""
     secrets:
       CI_6TRON_ZEPHYR_RO:
         description: Read-only token for the private catie-aq repositories of the west manifest
@@ -77,6 +92,8 @@ jobs:
         uses: $/zephyr/manifest
         with:
           manifest-dir: ${{ env.PROJECT }}
+          zephyr-revision: ${{ inputs.zephyr-revision }}
+          dependencies: ${{ inputs.dependencies }}
 
       - name: Create the west workspace
         uses: $/zephyr/init
@@ -84,7 +101,8 @@ jobs:
           manifest-dir: ${{ env.PROJECT }}
           token: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
 
-      - name: Build blinky with each shield
+      - name: Build the sample with each shield
         uses: $/zephyr/shield
         with:
           manifest-dir: ${{ env.PROJECT }}
+          sample: ${{ inputs.sample }}
