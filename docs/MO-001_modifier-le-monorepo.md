@@ -89,16 +89,16 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
    Une montée de version de tagpr ou de `softprops/action-gh-release` change le SHA et le commentaire de version, après lecture des changements : ces actions reçoivent un jeton en écriture.
 
-5. Documenter, dans le même commit que le code :
+5. Documenter, dans la même pull request que le code, si possible dans un commit à part pour faciliter la relecture :
    - fiche du workflow ou du pipeline : nouveau document `docs/REF-<NNN>_<nom du .yml sans extension>.md` (numéro suivant, jamais réutilisé), gabarit G1 (annexe), ajouté à l'index du `README.md` ;
    - schéma d'un pipeline : `docs/img/<pipeline>.png` et sa source `docs/img/<pipeline>.html`, générés par le skill `.claude/skills/schemas-pipelines` (`uv run .claude/skills/schemas-pipelines/generate.py <pipeline>`, après avoir ajouté ou modifié la spec du pipeline dans `generate.py`), intégrés en tête de « Fonctionnement » de la fiche ;
    - schéma d'ensemble du catalogue : `docs/img/overview.png` et sa source, à régénérer (`uv run .claude/skills/schemas-pipelines/overview.py`) quand un pipeline ou un workflow est ajouté ou retiré, ou quand ce qu'il appelle change ; un nouveau pipeline ou workflow s'ajoute d'abord aux listes en tête du script ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
-   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, révision et statut dans l'index ;
+   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, statut dans l'index ;
    - GU-001 si l'usage change, et toujours pour une nouvelle thématique (GU-001 dit quelles thématiques ont un pipeline) ; REF-002 si le modèle change.
 
-   Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md` : `revision` augmentée de 0.1, ligne dans l'historique des versions, révision et statut reportés dans l'index. Les fiches d'actions n'ont ni révision ni historique. Un workflow supprimé garde sa fiche, qui passe en statut « Obsolète » avec le commit de suppression.
+   Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md`. Sa révision ne monte que pour une refonte ou un changement de fond, avec une ligne dans l'historique des versions et le numéro reporté dans l'index ; une entrée ajoutée ou une correction ne la change pas. Les fiches d'actions n'ont ni révision ni historique. Un workflow supprimé garde sa fiche, qui passe en statut « Obsolète » avec le commit de suppression.
 
 6. Vérifier en local :
 
@@ -141,7 +141,7 @@ Renovate propose les montées de version, le premier lundi du mois. Sa configura
 | yq | ajouter les sommes SHA-256 de la version dans `deploy/helm-setup/action.yml`, sans quoi la CI reste rouge |
 | Image Zephyr | accord de l'équipe Zephyr |
 
-Renovate change aussi la valeur par défaut écrite dans les fiches, mais pas leur révision ni leur historique : les compléter sur la branche de la pull request (étape 5). Les images des jobs (`python`, `ros`, `ubuntu`), kubectl et l'image du moteur de documents se changent à la main.
+Renovate change aussi la valeur par défaut écrite dans les fiches, dont la révision ne change pas. Les images des jobs (`python`, `ros`, `ubuntu`), kubectl et l'image du moteur de documents se changent à la main.
 
 # Vérification
 
