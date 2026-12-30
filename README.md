@@ -55,38 +55,38 @@ Un pipeline lit l'événement (pull request, push) et enchaîne des workflows, u
 
 Toute la doc est dans `docs/`, un document par fichier, au format des documents CATIE.
 
-| Code | Document | Révision | Statut |
-| ------- | ---------------------------------------- | ----- | -------------------- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.17 | En vigueur |
-| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.21 | En vigueur |
-| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.27 | Brouillon (points « À vérifier » restants) |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.18 | En vigueur |
-| [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.5 | En vigueur |
-| [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.4 | En vigueur |
-| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.5 | En vigueur |
-| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.5 | En vigueur |
-| [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.6 | En vigueur |
-| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.5 | En vigueur |
-| [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.3 | En vigueur |
-| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.3 | En vigueur |
-| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.5 | En vigueur |
-| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.5 | En vigueur |
-| [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.4 | Brouillon (points « À vérifier » restants) |
-| [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 | En vigueur |
-| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.3 | En vigueur |
-| [REF-016](docs/REF-016_version-plan.md) | Workflow `version-plan` | 0.5 | En vigueur |
-| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.4 | En vigueur |
-| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.5 | Brouillon (points « À vérifier » restants) |
-| [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.2 | En vigueur |
-| [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.2 | En vigueur |
-| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.3 | En vigueur |
-| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.3 | En vigueur |
-| [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.2 | En vigueur |
-| [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.2 | En vigueur |
-| [REF-025](docs/REF-025_zephyr-board-ci.md) | Workflow `zephyr-board-ci` | 0.2 | En vigueur |
-| [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.3 | En vigueur |
-| [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.3 | Brouillon (points « À vérifier » restants) |
-| [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.3 | En vigueur |
+| Code | Document | Révision |
+| ------- | ---------------------------------------- | ----- |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.17 |
+| [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.22 |
+| [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.27 |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.18 |
+| [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.5 |
+| [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.4 |
+| [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.5 |
+| [REF-006](docs/REF-006_pipeline-python-service-trunk.md) | Pipeline Python service-trunk | 0.5 |
+| [REF-007](docs/REF-007_ci-pre-commit.md) | Workflow `ci-pre-commit` | 0.6 |
+| [REF-008](docs/REF-008_python-ci.md) | Workflow `python-ci` | 0.5 |
+| [REF-009](docs/REF-009_delivery-docker.md) | Workflow `delivery-docker` | 0.3 |
+| [REF-010](docs/REF-010_deploy-helm.md) | Workflow `deploy-helm` | 0.3 |
+| [REF-011](docs/REF-011_pipeline-zephyr-ci.md) | Pipeline Zephyr ci | 0.5 |
+| [REF-012](docs/REF-012_zephyr-application-ci.md) | Workflow `zephyr-application-ci` | 0.5 |
+| [REF-013](docs/REF-013_zephyr-driver-ci.md) | Workflow `zephyr-driver-ci` | 0.4 |
+| [REF-014](docs/REF-014_ci-reject.md) | Workflow `ci-reject` | 0.1 |
+| [REF-015](docs/REF-015_delivery-python.md) | Workflow `delivery-python` | 0.3 |
+| [REF-016](docs/REF-016_version-plan.md) | Workflow `version-plan` | 0.5 |
+| [REF-017](docs/REF-017_version-publish.md) | Workflow `version-publish` | 0.4 |
+| [REF-018](docs/REF-018_pipeline-python-artifact-release.md) | Pipeline Python artifact-release | 0.5 |
+| [REF-019](docs/REF-019_ci-helm-chart.md) | Workflow `ci-helm-chart` | 0.2 |
+| [REF-020](docs/REF-020_pipeline-docker-artifact-trunk.md) | Pipeline docker-artifact-trunk | 0.2 |
+| [REF-021](docs/REF-021_pipeline-doc-artifact-trunk.md) | Pipeline doc-artifact-trunk | 0.3 |
+| [REF-022](docs/REF-022_delivery-doc.md) | Workflow `delivery-doc` | 0.3 |
+| [REF-023](docs/REF-023_pipeline-ros-ci.md) | Pipeline ROS ci | 0.2 |
+| [REF-024](docs/REF-024_ros-ci.md) | Workflow `ros-ci` | 0.2 |
+| [REF-025](docs/REF-025_zephyr-board-ci.md) | Workflow `zephyr-board-ci` | 0.2 |
+| [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.3 |
+| [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.3 |
+| [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.3 |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 
@@ -96,7 +96,7 @@ CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, av
 
 ## Convention des documents
 
-- Code `<TYPE>-<NNN>`, numéro séquentiel par type, jamais réutilisé ; un document retiré garde son code et passe en « Obsolète ».
+- Code `<TYPE>-<NNN>`, numéro séquentiel par type, jamais réutilisé.
 - Fichier `docs/<CODE>_<slug>.md`, compilé en `out/<CODE>_<slug>.pdf`. Révision dans le frontmatter, jamais dans le nom. La fiche d'un pipeline ou d'un workflow est un REF dont le slug est le nom du `.yml` sans extension.
 - Types : REF (référence), GU (guide d'utilisation), MO (mode opératoire, une procédure).
 - Images dans `docs/img/` : le schéma de chaque pipeline (`<pipeline>.png`), la vue d'ensemble du catalogue (`overview.png`) et leurs sources HTML autonomes, générés par le skill `.claude/skills/schemas-pipelines`.
@@ -105,7 +105,7 @@ CI de ce dépôt, détaillée dans REF-001 : un seul fichier, `internal.yml`, av
   - mineur (+0.1) : changement de fond, qui modifie ce que le lecteur fait ou comprend (procédure, règle, partie ajoutée ou retirée) ;
   - pas de nouvelle révision pour le reste : entrée ajoutée à un tableau, fait mis à jour, correction, reformulation. L'historique git suffit.
 - Une nouvelle révision ajoute une ligne à l'historique des versions du document et met à jour l'index ci-dessus.
-- Statut dans l'index : « Brouillon (points « À vérifier » restants) » tant qu'il reste un `> À vérifier`, « En vigueur » sinon.
+- Un document de `docs/` est toujours en vigueur : ni brouillon, ni statut, ni point « À vérifier ». Un fait se vérifie avant d'être écrit ; une limite connue s'écrit comme un fait (« Points d'attention »). Un document qui ne sert plus est supprimé, git le garde.
 
 Compilation PDF (moteur `catie-aq/doc_latex-template_config`, accès restreint aux membres de l'organisation, cloné dans `.config/`) : `./compile.sh --src-dir=docs`, PDF dans `out/` (non versionné). Prérequis : pandoc 3.9 ou plus, xelatex, mermaid-cli, ou l'image du `Dockerfile` que le moteur écrit à la racine (ignoré par git).
 

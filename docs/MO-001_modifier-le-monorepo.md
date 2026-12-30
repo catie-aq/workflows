@@ -3,7 +3,7 @@ titre: Modifier le dépôt des workflows
 projet_id: MO-001
 projet_name: Modifier le dépôt des workflows
 confidentiel: Public
-revision: 0.21
+revision: 0.22
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -37,6 +37,7 @@ date: Décembre 2026
 | 0.19 | 29/12/2026 | Protection de `main`, fusion par rebase, `.github/CODEOWNERS` retiré jusqu'à la `v1` | Sébastien Delpeuch |
 | 0.20 | 29/12/2026 | Appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
 | 0.21 | 30/12/2026 | Publier une version : PR de release, tag `v1` déplacé par la CI | Sébastien Delpeuch |
+| 0.22 | 30/12/2026 | Révision réservée aux refontes et aux changements de fond, documentation dans un commit à part, ni brouillon ni statut | Sébastien Delpeuch |
 
 ## Objet
 
@@ -95,10 +96,10 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
    - schéma d'ensemble du catalogue : `docs/img/overview.png` et sa source, à régénérer (`uv run .claude/skills/schemas-pipelines/overview.py`) quand un pipeline ou un workflow est ajouté ou retiré, ou quand ce qu'il appelle change ; un nouveau pipeline ou workflow s'ajoute d'abord aux listes en tête du script ;
    - fiche de l'action : `<domaine>/<action>/README.md`, gabarit G2 (annexe) ;
    - REF-001 : ligne de l'élément, statut, appelants ;
-   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté, statut dans l'index ;
+   - `README.md` : tableau « Choisir son pipeline » si un pipeline est ajouté ;
    - GU-001 si l'usage change, et toujours pour une nouvelle thématique (GU-001 dit quelles thématiques ont un pipeline) ; REF-002 si le modèle change.
 
-   Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md`. Sa révision ne monte que pour une refonte ou un changement de fond, avec une ligne dans l'historique des versions et le numéro reporté dans l'index ; une entrée ajoutée ou une correction ne la change pas. Les fiches d'actions n'ont ni révision ni historique. Un workflow supprimé garde sa fiche, qui passe en statut « Obsolète » avec le commit de suppression.
+   Chaque document de `docs/` modifié, fiche comprise, suit la convention du `README.md`. Sa révision ne monte que pour une refonte ou un changement de fond, avec une ligne dans l'historique des versions et le numéro reporté dans l'index ; une entrée ajoutée ou une correction ne la change pas. Les fiches d'actions n'ont ni révision ni historique. La fiche d'un workflow supprimé est supprimée avec lui ; REF-001 garde sa ligne en « Retiré » avec le commit de suppression.
 
 6. Vérifier en local :
 

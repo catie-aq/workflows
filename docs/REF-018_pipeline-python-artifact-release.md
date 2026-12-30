@@ -148,8 +148,6 @@ Constaté le 29/12/2026, sur le même dépôt, après le passage à `version-pla
 | Label `prerelease` sur une PR `patch`, après `1.1.1` | `1.1.2.dev110` publiée avec la wheel et le sdist |
 | PR de release fusionnée, avec une PR `minor` parmi les changements | `1.2.0` publiée avec la wheel et le sdist, `1.1.2.dev110` supprimée |
 
-> À vérifier : la notice sur une PR de fork ou de Dependabot.
-
 # Points d'attention
 
 - Les modes `plan` et `apply` de tagpr sont expérimentaux. Sa version est figée par SHA dans `version/tagpr` ; toute montée de version se teste d'abord sur le dépôt d'essai.
@@ -157,7 +155,7 @@ Constaté le 29/12/2026, sur le même dépôt, après le passage à `version-pla
 - Numéro trop bas : si la PR de release est fusionnée avant que le run d'une autre fusion l'ait mise à jour, la release contient ce changement sans en tenir compte dans le numéro. La règle de branche « Require branches to be up to date before merging » l'empêche, à condition de laisser tagpr mettre la PR à jour : le bouton « Update branch » la met à jour sans recalculer le numéro.
 - Après une release qui n'a pas pu être construite, la PR de release suivante a une section en double dans `CHANGELOG.md`. La retirer à la main, juste avant de fusionner.
 - Un `minor` ou un `major` oublié ne bloque rien : le numéro est trop bas. Il se voit dans le titre de la PR de release. Corriger le label de la PR fusionnée, lancer Run workflow sur la branche par défaut, et vérifier le numéro avant de fusionner.
-- Une PR de Dependabot compte comme `patch` dans une release, quels que soient ses labels. Sur une PR de Dependabot ou de fork, le pipeline n'a qu'un jeton en lecture : le label n'est pas écrit et une notice le dit. Pour qu'une de ces mises à jour compte davantage, poser `tagpr:minor` ou `tagpr:major` sur la PR de release.
+- Une PR de Dependabot compte comme `patch` dans une release, quels que soient ses labels. Sur une PR de Dependabot ou de fork, le pipeline n'a qu'un jeton en lecture : le label n'est pas écrit et une notice le dit (test unitaire de `version/prerelease`). Pour qu'une de ces mises à jour compte davantage, poser `tagpr:minor` ou `tagpr:major` sur la PR de release.
 - Une pré-version est calculée avec le label de sa seule PR, sans les PR déjà fusionnées et pas encore publiées. Son numéro peut être plus bas que celui de la release suivante.
 - Dans un dépôt sans tag `X.Y.Z`, les pré-versions partent de `0.0.0` et non de la version de `pyproject.toml`.
 - Le N de `.devN` est le numéro du run. Il repart de 1 si le fichier appelant est renommé : une nouvelle pré-version peut alors se classer avant les anciennes, ou tomber sur un tag déjà pris, et le contrôle demande dans ce cas un nouveau commit.

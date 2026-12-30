@@ -184,9 +184,7 @@ Constaté les 22 et 29/12/2026, sur un dépôt d'essai privé qui appelle ce pip
 | Secret `MCUBOOT_SIGNATURE_KEY` absent | livraison refusée, pas de tag ; secret créé et jobs en échec relancés, `v1.0.2` publiée |
 | `VERSION` passé à 1.0.9 sur la PR de release `v1.0.4` | livraison refusée, pas de tag ; correctif fusionné, nouvelle PR de release avec le bon numéro, `v1.0.4` publiée |
 
-> À vérifier : un firmware signé avec la clé d'un projet, accepté par un MCUboot déjà installé sur une carte.
-
-> À vérifier : les fichiers d'un build avec un cœur radio ou un fichier fusionné, couverts par les seuls tests unitaires de `zephyr/collect`.
+Les essais s'arrêtent aux fichiers publiés : aucun n'a été installé sur une carte. Les fichiers d'un cœur radio et les fichiers fusionnés sont couverts par les tests unitaires de `zephyr/collect`.
 
 # À faire à la migration d'un projet
 
@@ -194,6 +192,7 @@ Constaté les 22 et 29/12/2026, sur un dépôt d'essai privé qui appelle ce pip
 - Créer le secret `MCUBOOT_SIGNATURE_KEY`, au moment du passage à ce pipeline et pas avant, avec la clé que le projet utilise aujourd'hui pour signer.
 - Ajouter le fichier `VERSION` s'il manque. S'il est en retard sur le dernier tag, la première PR de release le remet à jour.
 - Avec un cœur radio, ajouter un `sysbuild.conf` s'il manque : sans lui, `zephyr/build` n'active pas sysbuild et ce cœur n'est pas construit.
+- Installer le premier firmware publié sur une carte qui a déjà le MCUboot du projet, avant de le livrer : l'image doit être acceptée et démarrer.
 - Publier ou supprimer les brouillons de release restants : tagpr part du dernier tag, même si sa release est un brouillon.
 
 # Dépendances
