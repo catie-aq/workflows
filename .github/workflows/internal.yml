@@ -281,7 +281,7 @@ jobs:
     with:
       kind: shield
       working-directory: zephyr/fixtures/shield
-      zephyr-revision: v4.4.1
+      zephyr-revision: v4.5.1
       sample: shield/samples/options  # the workspace is zephyr/fixtures
       dependencies: zephyr_omron-2smpb-02e
     secrets: inherit
