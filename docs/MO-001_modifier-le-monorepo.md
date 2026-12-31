@@ -63,12 +63,20 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 
 4. Tester. Chaque pipeline est appelé par un job de `internal.yml` comme le ferait un projet, sur un projet de test de `<domaine>/fixtures/`. Un nouveau pipeline ajoute un job dans la section de sa thématique ; une nouvelle thématique ajoute une section. Un test qui touche le cluster va dans la section service : il déploie dans le namespace de test, sous des noms de release qui contiennent le numéro du run (deux runs ne se gênent jamais), et désinstalle ses releases en fin de run. Un changement de comportement d'un élément existant (entrée, tag, étape) a aussi son test dans `internal.yml` : un appel qui l'active et une vérification de son effet. Tout nouveau job est ajouté à la liste `needs` du job `internal`, sinon son échec ne bloque rien. Un job coûteux est filtré : il reçoit `needs: changes` et `if: contains(fromJSON(needs.changes.outputs.run), '<id du job>')`, et ne tourne alors sur une pull request que si la modification touche ce qu'il utilise ou sa propre définition. `scripts/internal_changes.py --check`, lancé par le lint, refuse une porte au mauvais nom et un job absent des `needs` de `internal`.
 
-   Exception : la phase version. `internal.yml` n'appelle ni `pipeline-python-artifact-release`, ni `pipeline-zephyr-artifact-release`, ni `version-plan`, ni `version-publish`, car ils poseraient des tags et ouvriraient des PR dans ce dépôt. Seul son job `release` utilise `version/tagpr`, sur `main`, pour les versions du dépôt lui-même : une pull request ne le teste pas. Les scripts de `version/prerelease` et de `version/tagpr` ont leurs tests unitaires à côté d'eux. Toute modification de `version/` ou de ces workflows se teste sur un dépôt d'essai séparé, qui appelle le pipeline comme un projet : PR sans label, PR qui passe de `patch` à `minor`, PR de Dependabot, création des labels, pré-version, release, release qui ne se construit pas, relance d'un run. Une modification de `tool: zephyr`, de `delivery-zephyr` ou de `pipeline-zephyr-artifact-release` se teste aussi sur un dépôt d'essai Zephyr, avec une application signée par MCUboot et une clé créée pour ce dépôt :
+   Exception : la phase version. `internal.yml` n'appelle ni `pipeline-python-artifact-release`, ni `pipeline-zephyr-artifact-release`, ni `pipeline-docker-artifact-release`, ni `version-plan`, ni `version-publish`, car ils poseraient des tags et ouvriraient des PR dans ce dépôt. Seul son job `release` utilise `version/tagpr`, sur `main`, pour les versions du dépôt lui-même : une pull request ne le teste pas. Les scripts de `version/prerelease` et de `version/tagpr` ont leurs tests unitaires à côté d'eux. Toute modification de `version/` ou de ces workflows se teste sur un dépôt d'essai séparé, qui appelle le pipeline comme un projet : PR sans label, PR qui passe de `patch` à `minor`, PR de Dependabot, création des labels, pré-version, release, release qui ne se construit pas, relance d'un run. Une modification de `tool: zephyr`, de `delivery-zephyr` ou de `pipeline-zephyr-artifact-release` se teste aussi sur un dépôt d'essai Zephyr, avec une application signée par MCUboot et une clé créée pour ce dépôt :
 
    - PR sans label, puis PR qui passe de `patch` à `minor` ;
    - PR de release ouverte avec le numéro écrit dans `VERSION`, puis fusionnée : tag `vX.Y.Z`, release publiée, fichiers nommés et image signée avec la clé du dépôt ;
    - release sans le secret `MCUBOOT_SIGNATURE_KEY`, et `VERSION` modifié à la main sur la PR de release : les deux sont refusées, sans tag ;
    - relance d'un run de release ;
+   - un passage d'un projet Python sur le même commit des workflows, pour vérifier que rien n'a changé.
+
+   Une modification de `tool: docker`, de `delivery-docker-version` ou de `pipeline-docker-artifact-release` se teste sur un dépôt d'essai dont le produit est une image Docker :
+
+   - PR sans label, puis PR qui passe de `patch` à `minor` ;
+   - PR de release ouverte avec le bon numéro, puis fusionnée : tag git `X.Y.Z`, release GitHub, et image `X.Y.Z` de même empreinte que `sha-<commit>` ;
+   - relance de tous les jobs de ce run : l'image `X.Y.Z` ne change pas ;
+   - dépôt qui a aussi un tag incomplet, comme `3.14` à côté de `3.14.1` : le numéro proposé part de `3.14.1` ;
    - un passage d'un projet Python sur le même commit des workflows, pour vérifier que rien n'a changé.
 
    Une montée de version de tagpr ou de `softprops/action-gh-release` change le SHA et le commentaire de version, après lecture des changements : ces actions reçoivent un jeton en écriture.
@@ -131,7 +139,7 @@ Renovate change aussi la valeur par défaut écrite dans les fiches, dont la ré
 
 - Le run `internal.yml` du commit de fusion sur `main` est vert.
 - Pour un changement d'action : le run `internal.yml` de `main` après fusion est vert. La pull request a déjà testé les actions de sa branche, mais seulement dans les jobs concernés ; sur `main`, tout tourne.
-- Pour un changement de la phase version : les essais du dépôt séparé donnent le résultat attendu, et la section Tests de REF-018 (REF-027 pour Zephyr) est à jour.
+- Pour un changement de la phase version : les essais du dépôt séparé donnent le résultat attendu, et la section Tests de REF-018 (REF-027 pour Zephyr, REF-030 pour Docker) est à jour.
 - REF-001 et les fiches décrivent le code fusionné ; aucune fiche ne manque (le lint le refuse).
 
 # Retour arrière

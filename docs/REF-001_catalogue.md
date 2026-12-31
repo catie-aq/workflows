@@ -55,6 +55,7 @@ Pour chaque pipeline, les workflows qu'il enchaîne, rangés par phase, et les a
 | [`pipeline-zephyr-ci`](REF-011_pipeline-zephyr-ci.md) | `ci` | Zephyr | `zephyr-application-ci`, `zephyr-driver-ci`, `zephyr-board-ci` ou `zephyr-shield-ci` selon `kind`, `ci-reject` si `kind` est inconnu | Pilote | `internal.yml` (section zephyr) |
 | [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) | `artifact-release` | Python | `python-ci`, `version-plan`, `delivery-python`, `version-publish` | Pilote | aucun ; essais sur un dépôt séparé |
 | [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md) | `artifact-release` | Zephyr | `zephyr-application-ci`, `version-plan`, `delivery-zephyr`, `version-publish` | Pilote | aucun ; essais sur un dépôt séparé |
+| [`pipeline-docker-artifact-release`](REF-030_pipeline-docker-artifact-release.md) | `artifact-release` | aucune | `ci-pre-commit`, `version-plan`, `delivery-docker`, `version-publish`, `delivery-docker-version` | Sans appelant connu | aucun ; aucune release complète à ce jour |
 | [`pipeline-docker-artifact-trunk`](REF-020_pipeline-docker-artifact-trunk.md) | `artifact-trunk` | aucune | `ci-pre-commit`, `delivery-docker` | Sans appelant connu | `internal.yml` (section docker) |
 | [`pipeline-doc-artifact-trunk`](REF-021_pipeline-doc-artifact-trunk.md) | `artifact-trunk` | aucune | `ci-pre-commit`, `delivery-doc` | Sans appelant connu | `internal.yml` (section doc) |
 | [`pipeline-ros-ci`](REF-023_pipeline-ros-ci.md) | `ci` | ROS | `ros-ci` | Sans appelant connu | `internal.yml` (section ros) |
@@ -70,8 +71,8 @@ Pour chaque pipeline, les workflows qu'il enchaîne, rangés par phase, et les a
 | [`ros-ci`](REF-024_ros-ci.md) | `ci` | ROS | `sonu-github-arc` | `pre-commit_docker` (pre-commit), `ros:<distribution>-ros-base` ou `image` (lint, build-test) | `ci/pre-commit`, `ros/lint`, `ros/setup`, `ros/build`, `ros/test` | Sans appelant connu |
 | [`delivery-python`](REF-015_delivery-python.md) | `delivery` | Python | `sonu-github-arc` | `python-image` | `python/build` | Pilote |
 | [`delivery-zephyr`](REF-028_delivery-zephyr.md) | `delivery` | Zephyr | `sonu-github-arc` | `zephyr_docker` | `zephyr/init`, `zephyr/build`, `zephyr/collect` | Sans appelant connu |
-| [`version-plan`](REF-016_version-plan.md) | `version` | Python, Zephyr | `sonu-github-arc` | `python:3.12` | `version/prerelease`, `version/tagpr` | Pilote |
-| [`version-publish`](REF-017_version-publish.md) | `version` | Python, Zephyr | `sonu-github-arc` | `python:3.12` | `version/tagpr`, `version/prerelease` | Pilote |
+| [`version-plan`](REF-016_version-plan.md) | `version` | Python, Zephyr, Docker | `sonu-github-arc` | `python:3.12` | `version/prerelease`, `version/tagpr` | Pilote |
+| [`version-publish`](REF-017_version-publish.md) | `version` | Python, Zephyr, Docker | `sonu-github-arc` | `python:3.12` | `version/tagpr`, `version/prerelease` | Pilote |
 | [`ci-helm-chart`](REF-019_ci-helm-chart.md) | `ci` | aucune | `sonu-github-arc` | `ubuntu:24.04` | `deploy/helm-setup`, `deploy/helm-template` | Pilote |
 | [`delivery-docker`](REF-009_delivery-docker.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-build`, `delivery/docker-test` (avec `test-file`) | Pilote |
 | [`delivery-docker-version`](REF-029_delivery-docker-version.md) | `delivery` | aucune | `sonu-github-arc` | aucun (Docker du runner) | `delivery/docker-tag` | Sans appelant connu |
@@ -136,7 +137,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | `internal.yml`, job `release` | sur `main`, une fois `internal` vert (push ou lancement à la main) : tient la PR de release de ce dépôt avec `version/tagpr` ou, à sa fusion, pose `vX.Y.Z`, crée la release GitHub et déplace `v1` |
 | `internal.yml`, job `internal` | échoue si une section a échoué ou a été annulée : le check à exiger sur les pull requests. `scripts/internal_report.py` explique chaque échec (étape, messages `::error`, fin du log) dans le résumé du run et dans un commentaire de la pull request, mis à jour à chaque run (action `marocchino/sticky-pull-request-comment`, épinglée sur son commit ; pas de commentaire sur une PR de fork, dont le jeton est en lecture seule) |
 
-`internal.yml` n'appelle pas `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, ni `version-plan` et `version-publish` : ils poseraient des tags et ouvriraient des PR dans ce dépôt. Un dépôt d'essai séparé les remplace (REF-018 et REF-027, Tests). Les scripts de `version/` ont des tests unitaires.
+`internal.yml` n'appelle pas `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-docker-artifact-release`, ni `version-plan` et `version-publish` : ils poseraient des tags et ouvriraient des PR dans ce dépôt. Un dépôt d'essai séparé les remplace (REF-018, REF-027 et REF-030, Tests). Les scripts de `version/` ont des tests unitaires.
 
 # Runners et secrets
 
@@ -144,7 +145,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 | -------------------- | ---------------------------------------- | -------------------- |
 | Runner `sonu-github-arc` | tous les jobs (runners auto-hébergés de l'organisation, Docker disponible hors conteneur) | 09/12/2026 |
 | Secret d'organisation `KUBECONFIG` | lu par `deploy-helm`, par `secrets: inherit` ou par la liste explicite d'un projet qui a des secrets applicatifs ; accessible à ce dépôt | 09/12/2026 |
-| `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker` | 09/12/2026 |
+| `GITHUB_TOKEN` avec `packages: write` | poussée des images sur `ghcr.io/<dépôt>` par `delivery-docker`, ajout de leur version par `delivery-docker-version` | 09/12/2026 |
 | Secret d'organisation `CI_6TRON_ZEPHYR_RO` | lu par les quatre workflows `zephyr-*-ci` et par `delivery-zephyr` (dépôts privés du manifeste west) | 30/12/2026, par `internal.yml` |
 | App SONU PR Bot, variable d'organisation `SONU_PR_BOT_CLIENT_ID` et secret d'organisation `SONU_PR_BOT_PRIVATE_KEY` | jeton de `version-plan` et `version-publish` ; App installée sur chaque dépôt appelant, `contents` et `pull-requests` en écriture, `issues` en lecture | 16/12/2026, sur le dépôt d'essai |
 | Secret d'organisation `CI_ROS_RO` | lu par `ros-ci` via `secrets: inherit` (dépôts privés du fichier `.repos`) | 30/12/2026, par `internal.yml` |
@@ -160,6 +161,7 @@ Sur une pull request, le job `changes` (`scripts/internal_changes.py`) ne lance 
 - `deploy/helm-setup` masque dans les logs l'adresse du cluster, que `kubectl` et `helm` écrivent dans leurs erreurs de connexion. Le diagnostic de `deploy-helm` affiche encore les noms de nœuds et les événements du namespace, quel que soit `show-pod-logs`.
 - `pipeline-python-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-018 donne les résultats. Les modes `plan` et `apply` de tagpr sont expérimentaux.
 - `pipeline-zephyr-artifact-release` a été essayé en entier depuis un dépôt d'essai, pas encore depuis un projet réel ; REF-027 donne les résultats. Aucun firmware publié n'a encore été installé sur une carte. Une modification à la main de `VERSION` sur la PR de release est rejouée par tagpr après son script, et la release est alors refusée.
+- `pipeline-docker-artifact-release` n'a pas encore publié de release complète. Ses workflows de livraison sont testés par `internal.yml`, et sa phase version par des tests unitaires (REF-030).
 - La clé privée de l'App est un secret d'organisation. Une personne qui peut pousser une branche dans un dépôt où ce secret est partagé peut la lire depuis un workflow, puis créer un jeton pour tous les dépôts où l'App est installée. Ne partager le secret et n'installer l'App que sur les dépôts qui publient.
 - Le job `release` de `internal.yml` demande l'App SONU PR Bot sur ce dépôt. Sans elle, il échoue à la création du jeton et les versions se publient à la main. Les droits de l'App n'ont pas encore été essayés sur ce dépôt, en particulier pour déplacer `v1` quand une version modifie des fichiers de `.github/workflows/`.
 - Deux actions tierces reçoivent le jeton de l'App SONU PR Bot, en écriture sur le dépôt appelant : `Songmu/tagpr` et `softprops/action-gh-release`, figées par SHA.

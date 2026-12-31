@@ -23,7 +23,7 @@ date: Décembre 2026
 
 Workflow de la phase `version`, appelé après la livraison : pose le tag sur le commit construit et publie la release GitHub, avec ses fichiers s'il y en a. Une release est taguée par [tagpr](https://github.com/Songmu/tagpr), à partir du plan de [`version-plan`](REF-016_version-plan.md), puis, pour un projet Python, les pré-versions qu'elle remplace sont supprimées. Une pré-version est créée directement. Une image Docker (`tool: docker`) a une release sans fichier joint.
 
-Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) et [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md). Un pipeline libre (REF-002) peut l'appeler après sa propre livraison.
+Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md), [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md) et [`pipeline-docker-artifact-release`](REF-030_pipeline-docker-artifact-release.md). Dans ce dernier, l'image reçoit son numéro après ce workflow. Un pipeline libre (REF-002) peut l'appeler après sa propre livraison.
 
 Fichier : `.github/workflows/version-publish.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 

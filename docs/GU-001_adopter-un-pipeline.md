@@ -3,7 +3,7 @@ titre: Adopter un pipeline dans un projet
 projet_id: GU-001
 projet_name: Adopter un pipeline
 confidentiel: Public
-revision: 0.4
+revision: 0.5
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -20,12 +20,13 @@ date: Décembre 2026
 | 0.2 | 17/12/2026 | Pipelines `pipeline-zephyr-ci` et `pipeline-python-artifact-release` ; `service-trunk` : chart tiers sans image, secrets applicatifs, dépôt qui ne contient qu'un chart | Sébastien Delpeuch |
 | 0.3 | 22/12/2026 | Pipelines `pipeline-docker-artifact-trunk`, `pipeline-doc-artifact-trunk`, `pipeline-ros-ci` et `pipeline-zephyr-artifact-release` ; cartes et shields Zephyr | Sébastien Delpeuch |
 | 0.4 | 29/12/2026 | Préparation de la `v1` : appels des actions au commit du workflow, projets en `@v1` | Sébastien Delpeuch |
+| 0.5 | 31/12/2026 | Pipeline `pipeline-docker-artifact-release` : publier des versions d'une image Docker | Sébastien Delpeuch |
 
 ## Objet
 
 Ce guide s'adresse au développeur d'un projet `catie-aq` qui veut sa CI, et le cas échéant sa livraison et son déploiement, sans écrire ses propres workflows. À la fin, le projet a un seul fichier, `.github/workflows/pipeline.yml`, qui appelle un pipeline de ce dépôt.
 
-Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023, REF-027). Pour comprendre comment un pipeline est construit, lire REF-002.
+Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaque pipeline (REF-003 à REF-006, REF-011, REF-018, REF-020, REF-021, REF-023, REF-027, REF-030). Pour comprendre comment un pipeline est construit, lire REF-002.
 
 > Les pipelines s'appellent en `@v1` : les corrections et les ajouts compatibles arrivent sans rien changer au projet, un changement incompatible sort en `v2`. REF-001 donne le statut de chaque pipeline. Prévenir les mainteneurs du dépôt avant d'en adopter un.
 
@@ -38,7 +39,8 @@ Le guide ne détaille pas toutes les entrées : elles sont dans la fiche de chaq
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | `pipeline-python-service-trunk` |
 | un service en conteneur d'une autre technologie, déployé avec Helm à chaque commit de `main` | `pipeline-service-trunk` |
 | un logiciel tiers installé par un chart Helm, sans image à construire | `pipeline-service-trunk` avec `build-image: false` (REF-005) |
-| une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas | `pipeline-docker-artifact-trunk` (REF-020) |
+| une image Docker utilisée par d'autres projets, que ce dépôt ne déploie pas, publiée à chaque push sur `main` | `pipeline-docker-artifact-trunk` (REF-020) |
+| une image Docker publiée avec un numéro de version | `pipeline-docker-artifact-release` (REF-030) |
 | une application, un driver, une carte ou un shield Zephyr, sans livraison | `pipeline-zephyr-ci` (REF-011) |
 | une application Zephyr dont le firmware est publié avec un numéro de version | `pipeline-zephyr-artifact-release` (REF-027) |
 | un dépôt de documents Markdown à compiler en PDF | `pipeline-doc-artifact-trunk` (REF-021) |
@@ -128,7 +130,7 @@ Les values du chart (`values.yaml`) sont lues sans `values-file`. Un tel dépôt
 
 `packages: write` reste demandé sans image, car GitHub contrôle les permissions de la livraison même quand elle est sautée. `chart` peut aussi être une adresse `oci://` : `chart-repository` est alors vide. Un chart distant exige toujours `chart-version`. Un projet qui a des secrets applicatifs ne peut pas écrire `secrets: inherit` : voir « Passer des secrets à l'application ».
 
-Paquet Python versionné : voir « Publier des versions d'un paquet Python ». Firmware Zephyr versionné : voir « Publier un firmware Zephyr ». Image Docker utilisée par d'autres projets : voir « Publier une image sans la déployer ».
+Paquet Python versionné : voir « Publier des versions d'un paquet Python ». Firmware Zephyr versionné : voir « Publier un firmware Zephyr ». Image Docker utilisée par d'autres projets : voir « Publier une image sans la déployer ». Image Docker versionnée : voir « Publier des versions d'une image Docker ».
 
 Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a ni condition `if:` ni bloc `concurrency` à écrire. Les anciens fichiers de CI du projet (pre-commit, tests, livraison) sont supprimés dans la même pull request.
 
@@ -143,6 +145,7 @@ Le pipeline lit l'événement et décide seul de ce qui tourne : le projet n'a n
 | `service-trunk` sans image (`build-image: false`) | un chart du dépôt, ou un chart distant (`chart-repository` et `chart-version`, ou `oci://` et `chart-version`) ; l'accès au secret d'organisation `KUBECONFIG` ; `packages: write` dans les permissions |
 | `service-trunk` avec secrets applicatifs | un `templates/secret.yaml` dans le chart, un secret GitHub du dépôt par valeur, et la liste explicite `KUBECONFIG` et `values` dans le fichier du projet |
 | `pipeline-docker-artifact-trunk` | un Dockerfile (racine par défaut, entrées `context` et `file` sinon) ; `packages: write` dans les permissions ; pour tester l'image, un fichier Compose avec un `healthcheck` |
+| `pipeline-docker-artifact-release` | en plus, `pull-requests: write` dans les permissions, et les réglages de « Publier des versions d'une image Docker » |
 | `pipeline-doc-artifact-trunk` | des fichiers `.md` placés directement dans un dossier (`src` par défaut, entrée `source-directory` sinon), chacun avec le frontmatter du modèle de documents CATIE ; le `.pre-commit-config.yaml` commun à tous les pipelines |
 | Pipeline Zephyr | application : un `west.yml` qui fixe la version de Zephyr, la clé de signature jamais dans le dépôt (secret `MCUBOOT_SIGNATURE_KEY` facultatif) ; driver : un `zephyr/module.yml` et des samples décrits par `sample.yaml` ; carte ou shield : un `zephyr/module.yml` qui déclare `board_root`, et les fichiers habituels dans `boards/` ; l'accès au secret d'organisation `CI_6TRON_ZEPHYR_RO` si le manifeste a des dépôts privés |
 | `pipeline-zephyr-artifact-release` | en plus d'une application Zephyr, un fichier `VERSION` dans son dossier, le secret `MCUBOOT_SIGNATURE_KEY` si elle signe avec MCUboot, et les réglages de « Publier un firmware Zephyr » |
@@ -180,7 +183,7 @@ La vérification du chart est le job `chart` : il rend le chart avec `helm templ
 
 Une CI ou un chart rouge sur `main` bloque la livraison et le déploiement.
 
-`pipeline-docker-artifact-trunk` lance la CI, construit l'image et la démarre si le projet a un fichier de test. Sur `main`, il la publie ensuite. Un nouveau commit sur une pull request annule le run précédent. Sur `main`, aucun run n'est annulé ni sauté : chaque push donne son image.
+`pipeline-docker-artifact-trunk` lance la CI, construit l'image et la démarre si le projet a un fichier de test. Sur `main`, il la publie ensuite. Un nouveau commit sur une pull request annule le run précédent. Sur `main`, aucun run n'est annulé ni sauté : chaque push donne son image. `pipeline-docker-artifact-release` fait de même, et tient en plus une PR de release. Ses runs sur `main` passent l'un après l'autre.
 
 # Passer des secrets à l'application
 
@@ -479,7 +482,7 @@ Si la CI ou la livraison échoue, aucun tag n'est posé. Après une panne passag
 
 # Publier une image sans la déployer
 
-Certains dépôts produisent une image Docker que d'autres projets utilisent : une image de base, un outil, un composant déployé par un autre dépôt. `pipeline-docker-artifact-trunk` publie cette image à chaque push sur `main`. Il sait aussi vérifier qu'elle démarre avant de la publier.
+Certains dépôts produisent une image Docker que d'autres projets utilisent : une image de base, un outil, un composant déployé par un autre dépôt. `pipeline-docker-artifact-trunk` publie cette image à chaque push sur `main`. Il sait aussi vérifier qu'elle démarre avant de la publier. Ses images n'ont pas de numéro de version : pour en avoir un, voir « Publier des versions d'une image Docker ».
 
 ## Poser le pipeline
 
@@ -585,7 +588,7 @@ image: ghcr.io/catie-aq/mon-image:sha-0123456789abcdef0123456789abcdef01234567
 
 Ce tag correspond toujours au code du même commit. L'image, elle, peut changer : si quelqu'un relance le run de ce commit, elle est reconstruite et remplacée sous le même tag, parfois avec une image de base plus récente.
 
-Pour passer à une image plus récente, remplacer le tag à la main : Renovate ne propose pas de mise à jour pour un tag `sha-<commit>`.
+Pour passer à une image plus récente, remplacer le tag à la main : Renovate ne propose pas de mise à jour pour un tag `sha-<commit>`. Il en propose pour une image publiée avec des versions.
 
 Le tag doit être celui d'un commit publié. Quand un push contient plusieurs commits, comme une fusion par rebase, seul le dernier a son image.
 
@@ -599,6 +602,94 @@ Un ancien workflow publiait souvent l'image sous le tag `main`, déplacé à cha
 2. Vérifier que le dépôt a le droit d'écrire dans le paquet, surtout si l'image a d'abord été publiée avec un jeton personnel. GitHub refuse la poussée d'un workflow dont le dépôt n'a pas ce droit. Il se donne dans les réglages du paquet, section « Manage Actions access » : ajouter le dépôt avec le rôle « Write ».
 3. Poser le pipeline et supprimer l'ancien workflow dans la même pull request.
 4. Après la fusion, remplacer le tag `main` par un tag `sha-<commit>` dans chacun de ces projets. La migration est finie quand tous l'ont fait.
+
+# Publier des versions d'une image Docker
+
+Avec `pipeline-docker-artifact-release`, une image Docker reçoit un numéro de version quand l'équipe fusionne la PR de release. Les labels des PR donnent le numéro. L'image est construite et testée, publiée sous `sha-<commit>`, puis reçoit le tag `X.Y.Z` sans être reconstruite. La fiche REF-030 décrit les jobs et les cas limites.
+
+## Choisir entre les deux pipelines
+
+| Besoin | Pipeline |
+| ------------------------------------------------------------ | ------------------------------ |
+| Les projets qui utilisent l'image la mettent à jour avec Renovate, ou veulent savoir ce qui a changé d'une version à l'autre | `pipeline-docker-artifact-release` |
+| L'image change rarement ou a peu d'utilisateurs, et un tag de commit leur suffit | `pipeline-docker-artifact-trunk` |
+| Un Dockerfile donne plusieurs images | `pipeline-docker-artifact-trunk`, appelé une fois par `target` |
+
+Les versions demandent plus de travail : l'App à installer, un label à choisir sur les PR, et une PR de release à fusionner pour chaque version.
+
+## Mettre en place
+
+À faire une fois par dépôt.
+
+1. Demander à un propriétaire de l'organisation d'installer l'App SONU PR Bot sur le dépôt et de partager avec lui la variable `SONU_PR_BOT_CLIENT_ID` et le secret `SONU_PR_BOT_PRIVATE_KEY`, comme pour un paquet Python (« Publier des versions d'un paquet Python », étape 1).
+
+2. Si l'image existe déjà sur GHCR, vérifier que le dépôt a le droit d'écrire dans le paquet (« Remplacer un ancien workflow », étape 2).
+
+3. Si le projet a déjà publié des versions, vérifier que la dernière a un tag git `X.Y.Z`, sans `v`. Les numéros partent de ce tag. Aucun tag incomplet, comme `3.14`, ne doit être plus haut que lui : tagpr le lirait comme `3.14.0` et partirait de ce numéro. Sans aucun tag, la première version est `0.0.1`, `0.1.0` avec un label `minor` ou `1.0.0` avec `major`.
+
+4. Sur une branche, poser ce fichier dans `.github/workflows/pipeline.yml`, avec la branche par défaut du dépôt dans `branches`, et supprimer les anciens workflows de CI et de publication :
+
+   ```yaml
+   name: pipeline
+   on:
+     pull_request:
+       types: [opened, synchronize, reopened, labeled, unlabeled]
+     push:
+       branches: [main]
+     workflow_dispatch:
+   permissions:
+     contents: read
+     packages: write
+     pull-requests: write
+   jobs:
+     pipeline:
+       uses: catie-aq/workflows/.github/workflows/pipeline-docker-artifact-release.yml@v1
+       with:
+         test-file: compose.test.yml
+       secrets: inherit
+   ```
+
+   Le fichier `compose.test.yml` s'écrit comme dans « Vérifier que l'image démarre ». Pour publier sans tester, retirer `with:` et `test-file`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois.
+
+5. Ouvrir la PR. Le pipeline lui donne le label `patch`.
+
+6. Protéger la branche par défaut : « Require status checks to pass before merging » et « Require branches to be up to date before merging », en exigeant les checks des jobs `pre-commit`, `docker` et `labels`.
+
+7. Fusionner. Le premier run de la branche par défaut crée les labels `major`, `minor` et `patch` qui manquent, puis tagpr ouvre la première PR de release.
+
+## Choisir le label
+
+| Label | Quand | Après `1.6.0` |
+| -------------- | ---------------------------------------- | ------------ |
+| `major` | le changement casse l'usage actuel de l'image | `2.0.0` |
+| `minor` | une fonctionnalité ou un outil s'ajoute | `1.7.0` |
+| `patch`, par défaut | un défaut est corrigé, ou rien ne change pour l'utilisateur | `1.6.1` |
+
+Le label le plus fort des PR fusionnées depuis la dernière release l'emporte. Pour monter, ajouter `minor` ou `major` ; pour baisser, retirer d'abord le label le plus haut. Un mauvais label se corrige comme pour un paquet Python (« Corriger un mauvais label »).
+
+Il n'y a pas de pré-version. Pour essayer une image avant de sortir sa version, utiliser son tag `sha-<commit>`, publié à chaque push sur la branche par défaut.
+
+## Sortir une version
+
+1. Attendre la fin du dernier run de la branche par défaut. Ne pas utiliser le bouton « Update branch » de la PR de release : il ne recalcule pas le numéro.
+2. Ouvrir la PR de release (`Release X.Y.Z`, label `tagpr`), vérifier le numéro dans son titre et relire la liste des changements.
+3. Fusionner. Le run construit et teste l'image, pose le tag git, crée la release GitHub, puis ajoute le numéro à l'image.
+
+Les autres projets écrivent ensuite ce numéro :
+
+```yaml
+image: ghcr.io/catie-aq/mon-image:1.7.0
+```
+
+Le pipeline ne publie ni `latest`, ni tag court comme `1.7`. Si un ancien workflow publiait `latest`, ce tag reste sur la dernière image qu'il a publiée.
+
+## Quand une version de l'image ne sort pas
+
+Si la CI, la construction ou le test échoue, rien n'est tagué. Après une panne passagère, relancer les jobs en échec (« Re-run failed jobs »). Pour un défaut du code, fusionner un correctif : la PR de release se rouvre, avec une section en double dans `CHANGELOG.md`, à retirer juste avant de fusionner.
+
+Si seul le job `number` échoue, le tag git et la release existent, mais l'image n'a pas encore son numéro. Relancer les jobs en échec suffit.
+
+Les messages de la phase version sont ceux du tableau de « Quand une release ne sort pas », plus haut.
 
 # Compiler des documents
 
@@ -678,7 +769,9 @@ Après le run, le résumé donne les tests et la couverture par paquet. Les rapp
 | ---------------------------------- | ---------------------------------- | -------------------------------------------- |
 | `ci / lint` (hors ROS) ou `ci / pre-commit` | diff affiché par pre-commit | fichier non formaté, fin de ligne, hook mis à jour ; lancer `pre-commit run --all-files` en local |
 | `ci / test` | sortie de pytest | test rouge, pytest absent des dépendances de développement, `tool` ne correspond pas au lockfile |
-| `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » et, pour un firmware, « Quand une release Zephyr ne sort pas » |
+| `version / …`, `delivery / build`, `publish / publish` | message d'erreur du job | voir « Quand une release ne sort pas » et, pour un firmware, « Quand une release Zephyr ne sort pas », ou pour une image, « Quand une version de l'image ne sort pas » |
+| `number / docker-version`, « Could not read … » ou « Could not add the tag … » | erreur de Docker citée dans le message ou affichée au-dessus | registre injoignable, ou dépôt sans le droit d'écrire dans le paquet ; corriger, puis relancer les jobs en échec |
+| `number / docker-version`, « is already published from another commit » | message du job | ce numéro est déjà pris sur GHCR par une autre image, qui n'est pas remplacée ; fusionner une PR pour sortir le numéro suivant |
 | `delivery / build`, « VERSION holds … » | message du job | `VERSION` modifié à la main sur la PR de release, ou label changé juste avant la fusion (voir « Publier un firmware Zephyr ») |
 | `delivery / build`, « not signed with the MCUboot development key » | message du job | secret `MCUBOOT_SIGNATURE_KEY` absent, ou `secrets: inherit` oublié |
 | `delivery / build`, « is not signed with MCUBOOT_SIGNATURE_KEY » | image nommée dans le message | MCUboot activé ailleurs que dans le `sysbuild.conf` de l'application, ou secret `MCUBOOT_SIGNATURE_KEY` absent |

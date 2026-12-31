@@ -23,7 +23,7 @@ date: Décembre 2026
 
 Workflow de la phase `version`, pour un projet Python, une application Zephyr ou une image Docker : dit quelle version le run doit construire. Sur une PR, il pose le label `patch` s'il n'y a pas de label de niveau, et donne une pré-version d'un projet Python si le label `prerelease` est posé. Sur la branche par défaut, il crée les labels qui manquent et tient à jour la PR de release avec [tagpr](https://github.com/Songmu/tagpr), ou donne la version à publier quand le commit est la fusion de cette PR. Il ne pose aucun tag et ne publie rien : [`version-publish`](REF-017_version-publish.md) le fait après la construction.
 
-Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) et [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md), ce dernier avec `tool: zephyr`. Un pipeline libre (REF-002) peut l'appeler autour de sa propre livraison.
+Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md), par [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md) avec `tool: zephyr` et par [`pipeline-docker-artifact-release`](REF-030_pipeline-docker-artifact-release.md) avec `tool: docker`. Un pipeline libre (REF-002) peut l'appeler autour de sa propre livraison.
 
 Fichier : `.github/workflows/version-plan.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 

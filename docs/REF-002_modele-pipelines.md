@@ -3,7 +3,7 @@ titre: Modèle pipeline, workflow, action
 projet_id: REF-002
 projet_name: Modèle pipeline, workflow, action
 confidentiel: Public
-revision: 0.5
+revision: 0.6
 authors:
   - nom: Sébastien Delpeuch
     email: s.delpeuch@catie.fr
@@ -21,6 +21,7 @@ date: Décembre 2026
 | 0.3 | 17/12/2026 | Phase version construite, jeton de l'App SONU PR Bot ; `service-trunk` : livraison facultative, secrets applicatifs ; type `artifact-trunk` pour les images Docker | Sébastien Delpeuch |
 | 0.4 | 22/12/2026 | Thématiques `doc` et `ros` ; variantes Zephyr `board` et `shield` ; `version-plan` commun à Python et Zephyr | Sébastien Delpeuch |
 | 0.5 | 30/12/2026 | Préparation de la `v1` : appels des actions au commit du workflow, projets en `@v1` ; versions du dépôt tenues par tagpr | Sébastien Delpeuch |
+| 0.6 | 31/12/2026 | Images Docker avec versions (`artifact-release`) ; exception à la règle des deux projets | Sébastien Delpeuch |
 
 ## Objet
 
@@ -64,21 +65,21 @@ Un pipeline enchaîne au plus quatre phases : CI, version, livraison, déploieme
 | ------------ | ---------------------------------------- | -------------------- | ---------------------------------------- |
 | `ci` | dépôt de recherche, script, doc, configuration, ou code vérifié sans rien produire | CI | rien |
 | `artifact-trunk` | artefact sans version, désigné par son commit (image Docker utilisée par d'autres projets, image de dev, firmware de banc, PDF de documents) | CI, livraison | un artefact à chaque commit, identifié par le sha ; pour des documents, des PDF gardés comme artefact du run, sans publication |
-| `artifact-release` | artefact consommé par d'autres projets : bibliothèque, paquet, binaire, firmware | CI, version, livraison | un artefact par version |
+| `artifact-release` | artefact consommé par d'autres projets : bibliothèque, paquet, binaire, firmware, image Docker versionnée | CI, version, livraison | un artefact par version |
 | `service-trunk` | service déployé en continu | CI, livraison facultative, déploiement | chaque commit, identifié par le sha, déployé dans un seul environnement |
 | `service-release` | service avec versions et plusieurs environnements | CI, version, livraison facultative, déploiement | chaque version, déployée en test, staging puis production |
 
-La livraison d'un type `service` est vide quand le projet ne construit pas l'image qu'il déploie : un chart qui installe un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle dans un fichier versionné (version dans un manifeste, par exemple) est un `artifact-release` : un sha ne dit pas à celui qui met à jour ce qui a changé. Les images Docker font exception : un seul projet aurait besoin de versions numérotées, et un pipeline en demande deux. Elles sortent donc en `artifact-trunk`, et leurs utilisateurs fixent le tag `sha-<commit>`. Les combinaisons sans CI, et la version sans rien livrer, ne sont pas des types.
+La livraison d'un type `service` est vide quand le projet ne construit pas l'image qu'il déploie : un chart qui installe un logiciel tiers est un `service-trunk` sans livraison. Un artefact qu'un autre projet épingle dans un fichier versionné (version dans un manifeste, par exemple) est un `artifact-release` : un sha ne dit pas à celui qui met à jour ce qui a changé. Une image Docker a le choix entre les deux types. En `artifact-trunk`, ses utilisateurs fixent le tag `sha-<commit>`, que Renovate ne sait pas mettre à jour. En `artifact-release`, ils fixent un numéro `X.Y.Z`, que Renovate sait suivre, et l'équipe fusionne une PR pour chaque version. Les combinaisons sans CI, et la version sans rien livrer, ne sont pas des types.
 
 `pipeline-service-trunk` sait sauter la livraison : l'entrée `build-image` à `false` déploie un chart sans image construite, local ou distant, et le déploiement part sans elle. `pipeline-python-service-trunk` livre toujours une image. `pipeline-docker-artifact-trunk` est le premier pipeline du type `artifact-trunk` (REF-020). `pipeline-doc-artifact-trunk` (REF-021) en est le second : l'artefact n'est pas publié, c'est un PDF gardé avec le run, que GitHub supprime après 7 jours. Il n'a ni version ni destinataire qui l'épingle, et chaque commit a le sien.
 
-La phase version encadre la livraison : `version-plan` donne le numéro avant, `version-publish` pose le tag après. Un tag n'existe donc que si l'artefact a été construit. Le numéro vient des labels des PR (`patch` par défaut), et une version sort à la fusion d'une PR de release tenue à jour par tagpr, un outil tiers figé par SHA. `pipeline-python-artifact-release` est le premier pipeline qui a cette phase (REF-018), `pipeline-zephyr-artifact-release` le second (REF-027).
+La phase version encadre la livraison : `version-plan` donne le numéro avant, `version-publish` pose le tag après. Un tag n'existe donc que si l'artefact a été construit. Le numéro vient des labels des PR (`patch` par défaut), et une version sort à la fusion d'une PR de release tenue à jour par tagpr, un outil tiers figé par SHA. `pipeline-python-artifact-release` est le premier pipeline qui a cette phase (REF-018), `pipeline-zephyr-artifact-release` le second (REF-027), `pipeline-docker-artifact-release` le troisième (REF-030). Pour une image Docker, la livraison se fait en deux temps : l'image est construite, testée et poussée sous `sha-<commit>` avant le tag git, puis elle reçoit son numéro après lui, sans être reconstruite.
 
 Thématiques : Python, Zephyr, ROS, et `doc` pour les dépôts de documents compilés en PDF (`pipeline-doc-artifact-trunk`) : leurs documents sont compilés par le moteur CATIE, ce qui vaut test. `pipeline-ros-ci` (REF-023), du type `ci`, est le pipeline de la thématique `ros` : lint, compilation et tests des paquets ROS 2. Un projet hors de ces thématiques prend le pipeline sans thématique, qui lance seulement pre-commit en CI. Un pipeline n'existe que pour les combinaisons réellement utilisées ; REF-001 donne celles qui existent aujourd'hui.
 
 Une thématique peut couvrir des projets de philosophies différentes, testés autrement : en Zephyr, une application a son propre `west.yml` et se compile telle quelle, alors qu'un driver, une carte ou un shield se teste dans un manifeste écrit autour de lui. Ce sont des variantes. Le pipeline reçoit la variante dans l'entrée `kind` et aiguille, avec un job par variante (`if: inputs.kind == '…'`), vers un workflow par variante qui n'a que ses entrées. Le pipeline décide ce qui tourne, le workflow fait la phase : la recette d'une variante ne vit jamais dans un workflow qui aiguille ses propres étapes. Une valeur inconnue appelle `ci-reject`, qui fait échouer le run ; sinon tous les jobs seraient sautés et le run finirait vert sans rien tester.
 
-Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-doc-artifact-trunk`, `pipeline-ros-ci`. Dans `pipeline-docker-artifact-trunk`, `docker` n'est pas une thématique : il dit quel artefact sort, là où une thématique dit comment le projet est testé. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
+Le nom d'un pipeline suit le motif `pipeline-<thématique>-<type>`, sans thématique pour le cas générique : `pipeline-ci`, `pipeline-python-ci`, `pipeline-service-trunk`, `pipeline-python-service-trunk`, `pipeline-python-artifact-release`, `pipeline-zephyr-artifact-release`, `pipeline-doc-artifact-trunk`, `pipeline-ros-ci`. Dans `pipeline-docker-artifact-trunk` et `pipeline-docker-artifact-release`, `docker` n'est pas une thématique : il dit quel artefact sort, là où une thématique dit comment le projet est testé. Le préfixe distingue le pipeline `pipeline-python-ci` du workflow `python-ci`, qui fait sa phase CI.
 
 # Règles de frontière
 
@@ -94,7 +95,7 @@ Vérifiées à chaque pull request par `scripts/lint_structure.py` (section lint
 
 # Règles de croissance
 
-- Un pipeline partagé n'existe que s'il sert tel quel à au moins deux projets.
+- Un pipeline partagé n'existe que s'il sert tel quel à au moins deux projets. Une exception : `pipeline-docker-artifact-release` n'a qu'un utilisateur prévu au départ, `pre-commit_docker`. L'image de ce dépôt sert à tous les pipelines qui lancent pre-commit, et `zephyr_docker` a le même besoin de versions.
 - Une entrée ne s'ajoute que si au moins deux projets en ont besoin, et jamais sous forme de commande libre à exécuter.
 - Un projet qui s'écarte d'un pipeline passe en pipeline libre, plutôt que d'ajouter une option pour lui seul.
 - Si beaucoup de projets quittent un même type, c'est le type qui est à revoir.
@@ -134,7 +135,7 @@ Il n'y a pas de fichier de version : le numéro vient du dernier tag et des labe
 | Pipeline `ros-ci`, sur une pull request | par workflow appelant, distribution, `working-directory` et PR | un nouveau commit annule le run précédent |
 | Pipeline `ros-ci`, hors pull request | par run | les runs sont indépendants, aucun n'est sauté |
 | Pipeline `service-trunk`, sur une branche | par workflow appelant, release et branche | `ci`, `chart` et `delivery` traitent un commit à la fois, chacun dans son groupe ; un commit encore en attente quand un plus récent arrive est sauté |
-| Pipeline `artifact-release`, sur une pull request | par workflow appelant et PR, pour le seul job `ci` | un nouveau run annule la CI du précédent |
+| Pipeline `artifact-release`, sur une pull request | par workflow appelant et PR, pour le seul job `ci`, et aussi `delivery` dans `docker-artifact-release` | un nouveau run annule ces jobs du précédent |
 | Pipeline `artifact-release`, sur une branche | par dépôt et branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) |
 | `internal.yml`, sur `main` | par branche, pour le run entier | un run à la fois, tous les autres attendent (`queue: max`) ; sur une pull request, les runs sont indépendants |
 | `deploy-helm` | par namespace et release | un déploiement attend la fin du précédent ; jamais d'annulation d'un déploiement en cours |
@@ -147,9 +148,10 @@ Sans `queue: max`, GitHub ne garde qu'un run en attente par groupe et l'annule q
 
 - Les secrets passent par `secrets: inherit` (même organisation seulement). Un secret d'infrastructure, comme le kubeconfig, est un secret d'organisation lu par le workflow qui en a besoin ; le projet ne le déclare pas.
 - `pipeline-zephyr-artifact-release` ne construit pas le code d'une pull request avec la clé de production : il nomme les secrets qu'il passe à sa CI (`CI_6TRON_ZEPHYR_RO` seul), à sa livraison (avec `MCUBOOT_SIGNATURE_KEY`) et à sa phase version (`SONU_PR_BOT_PRIVATE_KEY` seul). Cette règle ne vaut que pour lui : `pipeline-zephyr-ci` transmet `MCUBOOT_SIGNATURE_KEY` à sa CI quand le projet a ce secret, sur une pull request aussi.
+- `pipeline-docker-artifact-release` nomme aussi son secret : `SONU_PR_BOT_PRIVATE_KEY` va à sa phase version seulement. Sa livraison, qui démarre l'image du projet, ne reçoit aucun secret.
 - `CI_ROS_RO`, secret d'organisation en lecture seule, sert à importer les dépôts privés d'un fichier `.repos`. `pipeline-ros-ci` et `ros-ci` ne demandent que `contents: read`.
-- Un projet qui a des secrets applicatifs remplace `secrets: inherit` par une liste explicite : `KUBECONFIG` et `values`, le bloc de values que le chart transforme en `Secret` Kubernetes (GU-001, « Passer des secrets à l'application »). GitHub n'accepte pas `inherit` avec une liste. Entre un pipeline et ses workflows, la règle reste `secrets: inherit` (sauf le cas ci-dessus), et seuls `ci-helm-chart` et `deploy-helm` lisent `values`. `pipeline-docker-artifact-trunk` ne transmet rien : ses workflows ne lisent aucun secret, et il démarre l'image du projet. `pipeline-doc-artifact-trunk` ne transmet rien non plus, et ne demande que `contents: read`.
+- Un projet qui a des secrets applicatifs remplace `secrets: inherit` par une liste explicite : `KUBECONFIG` et `values`, le bloc de values que le chart transforme en `Secret` Kubernetes (GU-001, « Passer des secrets à l'application »). GitHub n'accepte pas `inherit` avec une liste. Entre un pipeline et ses workflows, la règle reste `secrets: inherit` (sauf les deux cas ci-dessus), et seuls `ci-helm-chart` et `deploy-helm` lisent `values`. `pipeline-docker-artifact-trunk` ne transmet rien : ses workflows ne lisent aucun secret, et il démarre l'image du projet. `pipeline-doc-artifact-trunk` ne transmet rien non plus, et ne demande que `contents: read`.
 - Les permissions du jeton GitHub sont accordées par le fichier du projet et ne peuvent que se réduire en descendant. Un pipeline `service-trunk` ou `docker-artifact-trunk` demande `contents: read` et `packages: write` ; les workflows de CI se limitent à `contents: read`, si bien que les hooks et les tests d'une pull request tournent sans le droit d'écrire dans le registre. Le job de livraison garde `packages: write` sur une pull request, alors qu'il construit le Dockerfile du projet et, avec `test-file`, lance son fichier Compose. REF-009 décrit les précautions prises pour ce test et leurs limites.
-- La phase version écrit avec le jeton de l'App SONU PR Bot, créé dans le job à partir de la variable `SONU_PR_BOT_CLIENT_ID` et du secret `SONU_PR_BOT_PRIVATE_KEY`, et limité au dépôt appelant. Un pipeline `artifact-release` demande `contents: read`, et `pull-requests: write` pour les labels : il les écrit avec le jeton du workflow, car un label posé par l'App lancerait un second run. Une PR ouverte avec ce jeton déclenche la CI, ce que le `GITHUB_TOKEN` ne permet pas.
+- La phase version écrit avec le jeton de l'App SONU PR Bot, créé dans le job à partir de la variable `SONU_PR_BOT_CLIENT_ID` et du secret `SONU_PR_BOT_PRIVATE_KEY`, et limité au dépôt appelant. Un pipeline `artifact-release` demande `contents: read`, et `pull-requests: write` pour les labels : il les écrit avec le jeton du workflow, car un label posé par l'App lancerait un second run. Une PR ouverte avec le jeton de l'App déclenche la CI, ce que le `GITHUB_TOKEN` ne permet pas. `pipeline-docker-artifact-release` demande en plus `packages: write`, pour pousser l'image et y ajouter le numéro.
 - Avec l'entrée `environment` de `deploy-helm`, un secret défini dans cet environment GitHub remplace celui de l'organisation, et ses règles de protection s'appliquent au déploiement.
 - Les logs des conteneurs ne sont affichés en cas d'échec de déploiement que si le dépôt appelant est privé, car les logs Actions d'un dépôt public sont publics.

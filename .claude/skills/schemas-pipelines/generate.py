@@ -650,6 +650,88 @@ specs.append(
     }
 )
 
+# Docker artifact-release: two lanes as for Python, delivery (left column) and
+# version (right column). The image is built once; its number comes last.
+DR = [100, 240, 370, 500, 630, 760, 890]
+DR_BUILD = ("docker", "Docker", "build de l'image")
+DR_TEST = ("docker", "Docker Compose", "si test-file")
+dr_nodes = (
+    node(PR, DR[0], "github", "Pull request", "commit ou label")
+    + node(PR_CI, DR[1], *PRECOMMIT)
+    + node(PR_V, DR[1], "tag", "Labels", "le plus fort gagne")
+    + node(PR_CI, DR[2], *DR_BUILD)
+    + node(PR_V, DR[2], "tag", "Label patch", "ajouté à la PR")
+    + node(PR_CI, DR[3], *DR_TEST)
+    + node(PR_CI, DR[4], "done", "Prête à fusionner", "rien n'est publié")
+    + node(MN, DR[0], "github", "Push sur main", "ou lancement manuel")
+    + node(MN_CI, DR[1], *PRECOMMIT)
+    + node(MN_V, DR[1], "pull-request", "tagpr", "lit les labels")
+    + node(MN_CI, DR[2], *DR_BUILD)
+    + node(MN_V, DR[2], "github", "PR de release", "créée ou à jour")
+    + node(MN_CI, DR[3], *DR_TEST)
+    + node(MN_CI, DR[4], "github", "GHCR", "push sha-&lt;commit&gt;")
+    + node(MN_CI, DR[5], "pull-request", "tagpr", "pose le tag 1.7.0")
+    + node(MN_V, DR[5], "github", "Release GitHub", "notes de version")
+    + node(MN_V, DR[6], "github", "GHCR", "ajoute le tag 1.7.0")
+)
+dr_edges = (
+    elbow(PR, DR[0], PR_CI, DR[1], DR[0] + 120)
+    + elbow(PR, DR[0], PR_V, DR[1], DR[0] + 120)
+    + down(PR_CI, DR[1], DR[2], "lint OK")
+    + down(PR_V, DR[1], DR[2], "sans niveau")
+    + down(PR_CI, DR[2], DR[3], "build OK")
+    + down(PR_CI, DR[3], DR[4], "image saine")
+    + elbow(MN, DR[0], MN_CI, DR[1], DR[0] + 120)
+    + elbow(MN, DR[0], MN_V, DR[1], DR[0] + 120)
+    + down(MN_CI, DR[1], DR[2], "lint OK")
+    + down(MN_V, DR[1], DR[2], "commit normal")
+    + down(MN_CI, DR[2], DR[3], "build OK")
+    + down(MN_CI, DR[3], DR[4], "image saine")
+    + down(MN_CI, DR[4], DR[5], "si PR de release fusionnée")
+    + side(MN_CI, DR[5], MN_V, "tag posé", "e")
+    + down(MN_V, DR[5], DR[6], "release créée")
+)
+dr_pr_h, dr_mn_h = DR[4] + 130 - 20, DR[6] + 130 - 20
+specs.append(
+    {
+        "slug": "pipeline-docker-artifact-release",
+        "ref": "REF-030",
+        "title": "Pipeline docker-artifact-release",
+        "h1": 'Pipeline <span style="white-space:nowrap">docker-artifact-release</span>',
+        "H": dr_mn_h + 50,
+        "sub": "Pour une image Docker dont d'autres projets utilisent les versions. Les labels des pull requests donnent le numéro&nbsp;; chaque push sur main publie une image et met à jour la PR de release, et la fusion de cette PR donne son numéro à l'image.",
+        "pour": "image Docker versionnée",
+        "declenche": "pull request, push sur main, lancement manuel",
+        "workflows": [
+            ("precommit", "ci-pre-commit", "ci"),
+            ("pull-request", "version-plan", "version"),
+            ("docker", "delivery-docker", "delivery"),
+            ("github", "version-publish", "publish"),
+            ("docker", "delivery-docker-version", "number"),
+        ],
+        "lanes": lane(
+            "gb",
+            30,
+            20,
+            420,
+            dr_pr_h,
+            "Pull request",
+            "Tester l'image, poser le label. Un nouveau commit annule la CI et la construction en cours.",
+        )
+        + lane(
+            "ga",
+            480,
+            20,
+            450,
+            dr_mn_h,
+            "Push sur main ou lancement manuel",
+            "Publier l'image, la numéroter à la release. Un run à la fois.",
+        ),
+        "edges": dr_edges,
+        "nodes": dr_nodes,
+    }
+)
+
 # Doc artifact-trunk: one lane, the same steps on every event, nothing published.
 doc_n, doc_e = column(
     480,

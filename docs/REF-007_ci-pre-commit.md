@@ -20,7 +20,7 @@ date: Décembre 2026
 
 ## Objet
 
-Workflow de la phase `ci`, sans thématique : lance les hooks pre-commit du dépôt appelant. Il n'est pas appelé directement par les projets, mais par les pipelines `pipeline-ci`, `pipeline-service-trunk` et `pipeline-docker-artifact-trunk`.
+Workflow de la phase `ci`, sans thématique : lance les hooks pre-commit du dépôt appelant. Il n'est pas appelé directement par les projets, mais par les pipelines `pipeline-ci`, `pipeline-service-trunk`, `pipeline-docker-artifact-trunk`, `pipeline-docker-artifact-release` et `pipeline-doc-artifact-trunk`.
 
 Fichier : `.github/workflows/ci-pre-commit.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
