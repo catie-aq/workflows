@@ -11,7 +11,9 @@ name: pipeline-docker-artifact-release
 #   with the tag sha-<commit> and the release pull request is updated; when the
 #   commit is the merge of that pull request, the git tag and the GitHub release
 #   are created, then the image gets the tag X.Y.Z;
-# - any other branch: pre-commit, image built and tested.
+# - any other branch: pre-commit, image built and tested;
+# - any other event on the default branch, such as schedule: the release pull request
+#   is updated, but no image nor version is published.
 # The image is built once: the version is a second tag on the image that was tested.
 #
 # The job number comes after publish. If it fails, a release exists without its
@@ -101,7 +103,9 @@ jobs:
 
   publish:
     needs: [version, delivery]
-    if: ${{ needs.version.outputs.kind == 'release' }}
+    # Only on the events that push the image (see delivery): on a schedule, a release
+    # that had failed would get its tag without an image.
+    if: ${{ needs.version.outputs.kind == 'release' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     uses: ./.github/workflows/version-publish.yml
     with:
       kind: ${{ needs.version.outputs.kind }}

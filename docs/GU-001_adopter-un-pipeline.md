@@ -672,7 +672,7 @@ Il n'y a pas de pré-version. Pour essayer une image avant de sortir sa version,
 ## Sortir une version
 
 1. Attendre la fin du dernier run de la branche par défaut. Ne pas utiliser le bouton « Update branch » de la PR de release : il ne recalcule pas le numéro.
-2. Ouvrir la PR de release (`Release X.Y.Z`, label `tagpr`), vérifier le numéro dans son titre et relire la liste des changements.
+2. Ouvrir la PR de release (`Release X.Y.Z`, label `tagpr`), vérifier le numéro dans son titre et relire la liste des changements. Après avoir ajouté ou retiré un label `tagpr:minor` ou `tagpr:major` sur cette PR, lancer Run workflow sur la branche par défaut, puis vérifier de nouveau le titre. Sinon, le numéro publié peut différer de celui du titre et de `CHANGELOG.md`, car tagpr le calcule à la fusion.
 3. Fusionner. Le run construit et teste l'image, pose le tag git, crée la release GitHub, puis ajoute le numéro à l'image.
 
 Les autres projets écrivent ensuite ce numéro :
@@ -687,7 +687,9 @@ Le pipeline ne publie ni `latest`, ni tag court comme `1.7`. Si un ancien workfl
 
 Si la CI, la construction ou le test échoue, rien n'est tagué. Après une panne passagère, relancer les jobs en échec (« Re-run failed jobs »). Pour un défaut du code, fusionner un correctif : la PR de release se rouvre, avec une section en double dans `CHANGELOG.md`, à retirer juste avant de fusionner.
 
-Si seul le job `number` échoue, le tag git et la release existent, mais l'image n'a pas encore son numéro. Relancer les jobs en échec suffit.
+Un échec peut aussi arriver après la pose du tag git : la release GitHub manque si `publish` a échoué, ou l'image n'a pas son numéro si `number` a échoué. Dans les deux cas, relancer les jobs en échec complète la version. Après un échec de `publish`, le faire avant de sortir une autre version.
+
+Ne pas utiliser « Re-run all jobs » pour une ancienne version : ce choix ne réussit que pour la dernière. Sur une version plus ancienne, le job `publish` échoue, et l'image déjà publiée sous ce numéro ne change pas. Si une ancienne version n'a pas son image numérotée, seul « Re-run failed jobs » peut la compléter.
 
 Les messages de la phase version sont ceux du tableau de « Quand une release ne sort pas », plus haut.
 

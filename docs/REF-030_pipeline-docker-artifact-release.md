@@ -93,12 +93,12 @@ Aucune.
 | `ci` | [`ci-pre-commit`](REF-007_ci-pre-commit.md) | toujours |
 | `version` | [`version-plan`](REF-016_version-plan.md), `tool: docker` | sur une PR et sur la branche par défaut ; en parallèle de `ci` |
 | `delivery` | [`delivery-docker`](REF-009_delivery-docker.md) | après `ci` ; pousse l'image seulement sur la branche par défaut |
-| `publish` | [`version-publish`](REF-017_version-publish.md), `tool: docker` | après `version` et `delivery`, s'il y a une release |
-| `number` | [`delivery-docker-version`](REF-029_delivery-docker-version.md) | après `publish`, s'il y a une release |
+| `publish` | [`version-publish`](REF-017_version-publish.md), `tool: docker` | après `version` et `delivery`, s'il y a une release, sur un push ou un lancement manuel |
+| `number` | [`delivery-docker-version`](REF-029_delivery-docker-version.md) | après `publish`, s'il a réussi |
 
 | Événement | Ce qui se passe |
 | ------------------------------ | ------------------------------------------------------------ |
-| PR | pre-commit, image construite, et démarrée si `test-file` est renseigné, label `patch` posé s'il n'y a pas de niveau ; rien n'est publié |
+| PR | pre-commit, image construite, et démarrée si `test-file` est renseigné, label `patch` posé s'il n'y a pas de niveau (sauf sur une PR de fork ou de Dependabot, voir REF-018) ; rien n'est publié |
 | Push ou lancement manuel sur la branche par défaut | pre-commit, image construite et testée, puis poussée sous `sha-<commit>` ; labels manquants créés, PR de release ouverte ou mise à jour |
 | Fusion de la PR de release | pre-commit, image construite, testée et poussée sous `sha-<commit>`, puis tag git `X.Y.Z`, release GitHub, et tag `X.Y.Z` ajouté à l'image |
 | Autre branche | pre-commit, image construite et testée |
@@ -113,7 +113,12 @@ Seul `X.Y.Z` est publié. Il n'y a ni `latest`, ni tag court comme `3.14`, car u
 
 ## Ordre des jobs à la release
 
-Le tag git est posé avant celui de l'image. À ce moment, l'image est déjà construite, testée et poussée sous `sha-<commit>` : seul l'ajout du numéro peut encore échouer. La release existe alors sans image numérotée, et relancer le job `number` la complète.
+Le tag git est posé avant celui de l'image. À ce moment, l'image est déjà construite, testée et poussée sous `sha-<commit>`. Deux échecs restent possibles après la pose du tag git :
+
+- `publish` s'arrête avant de créer la release GitHub ;
+- `number` n'ajoute pas le numéro à l'image.
+
+Dans les deux cas, relancer les jobs en échec (« Re-run failed jobs ») complète la release.
 
 Dans l'ordre inverse, un échec de `publish` laisserait une image numérotée sans tag git. La PR de release suivante proposerait le même numéro, déjà pris, et la publication serait refusée.
 
@@ -129,12 +134,16 @@ La raison est celle de [REF-018](REF-018_pipeline-python-artifact-release.md) : 
 
 # Cas limites
 
-- Job `number` en échec : le tag git et la release existent, mais l'image n'a pas son numéro. Relancer les jobs en échec (« Re-run failed jobs »). L'image `sha-<commit>` est déjà sur GHCR, et rien n'est reconstruit.
+- Job `number` en échec : le tag git et la release existent, mais l'image n'a pas son numéro. Relancer les jobs en échec (« Re-run failed jobs »). L'image `sha-<commit>` est déjà sur GHCR, et rien n'est reconstruit. Cela marche aussi quand une version plus récente est sortie entre-temps.
+- Job `publish` en échec après la pose du tag git : la release GitHub manque et `number` n'a pas tourné. Relancer les jobs en échec, avant de sortir une autre version : le tag déjà posé est accepté, la release est créée et l'image reçoit son numéro.
 - CI, construction ou test en échec sur la release : ni tag, ni release, ni image numérotée. Après une panne passagère, relancer les jobs en échec. Pour un défaut du code, fusionner un correctif : une nouvelle PR de release s'ouvre.
-- Tous les jobs d'une release relancés : l'image `sha-<commit>` est reconstruite et remplacée. L'image numérotée reste celle de la première publication, et le job `number` réussit sans rien changer.
+- Tous les jobs d'une release relancés (« Re-run all jobs ») : l'image `sha-<commit>` est reconstruite et remplacée. L'image numérotée reste celle de la première publication.
+  - Pour la dernière release, le run réussit et le job `number` ne change rien.
+  - Pour une release plus ancienne, tagpr refuse (`base tag changed from`) : `publish` échoue et `number` est sauté. Si l'image d'une ancienne release n'a pas son numéro, seul « Re-run failed jobs » peut la compléter.
 - Version déjà publiée sur GHCR depuis un autre commit : le job `number` échoue et l'image publiée n'est pas touchée. Le tag git et la release existent déjà : fusionner une PR pour sortir le numéro suivant.
 - Registre injoignable : le job `number` échoue. Il ne prend jamais ce cas pour une version absente.
 - Mauvais label : rien ne vérifie que le niveau correspond au changement. Le numéro se lit dans le titre de la PR de release, avant de la fusionner.
+- Label `tagpr:minor` ou `tagpr:major` ajouté ou retiré sur la PR de release : tagpr calcule le numéro à la fusion, à partir des labels. Avant de fusionner, lancer Run workflow sur la branche par défaut et vérifier le titre. Sinon, le numéro publié peut différer de celui du titre et de `CHANGELOG.md`.
 - Tags git incomplets, comme `3.14` : tagpr les lit comme `3.14.0`. Un tel tag plus haut que la dernière version `X.Y.Z` sert de base au numéro suivant (fiche de [`version/tagpr`](../version/tagpr/README.md)).
 
 # Tests
@@ -152,7 +161,7 @@ Aucune release complète n'a été faite avec ce pipeline à ce jour.
 
 - Chaque push sur la branche par défaut laisse une image `sha-<commit>` sur GHCR. Le pipeline n'en supprime aucune.
 - Sur GHCR, supprimer un tag supprime l'image avec tous ses tags. Supprimer `sha-<commit>` peut donc supprimer aussi une version.
-- Le pipeline est prévu pour les trois événements de l'exemple. Avec un autre événement, comme `schedule`, la phase version tourne sur la branche par défaut mais l'image n'est pas poussée : une release qui n'avait pas abouti pourrait être taguée sans image.
+- Le pipeline est prévu pour les trois événements de l'exemple. Avec un autre événement, comme `schedule`, l'image est construite et testée, et la PR de release est mise à jour si le run porte sur la branche par défaut. Rien n'est publié : ni image, ni tag git, ni release.
 - Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
 - Le test de démarrage ne vérifie que ce que le `healthcheck` interroge. Ses limites sont dans la fiche de [`delivery-docker`](REF-009_delivery-docker.md).
 - Une personne qui peut pousser une branche dans le dépôt peut lire la clé de l'App depuis un workflow (REF-018, Points d'attention).
