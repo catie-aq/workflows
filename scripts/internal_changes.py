@@ -13,9 +13,11 @@ On a pull request, a gated job runs if a changed file is one of its
 dependencies: the workflow it calls, every workflow and action reached from
 there (./<path> and $/<path>), the local actions of
 its steps, and the repository paths given in its with: values (fixtures,
-charts). Jobs linked by needs run together. A change of internal.yml runs
-every gated job, and so does any other event (push on main, schedule, manual
-run): the filter only shortens pull requests.
+charts). Jobs linked by needs run together. internal.yml itself is compared
+with its version on the base, job by job: a gated job runs if its own
+definition changed. A change outside the jobs (triggers, permissions, env) or
+of the changes job runs every gated job, and so does any other event (push on
+main, schedule, manual run): the filter only shortens pull requests.
 
 Usage:
   uv run scripts/internal_changes.py          # writes run=<json list> to GITHUB_OUTPUT
@@ -129,14 +131,31 @@ def touched(deps: set[str], changed: list[str]) -> bool:
     return any(f == d or f.startswith(d + "/") for f in changed for d in deps)
 
 
-def select(root: Path, changed: list[str], event: str) -> list[str]:
-    """Sorted ids of the gated jobs to run."""
-    jobs = load(root / INTERNAL)["jobs"]
+def changed_jobs(new: dict, base: dict | None) -> set[str] | None:
+    """Jobs whose definition differs from the base; None if any job may be affected."""
+    if not base:
+        return None
+    if {**new, "jobs": None} != {**base, "jobs": None}:
+        return None
+    old = base.get("jobs") or {}
+    names = {name for name, job in new["jobs"].items() if job != old.get(name)}
+    return None if CHANGES_JOB in names else names
+
+
+def select(
+    root: Path, changed: list[str], event: str, base: dict | None = None
+) -> list[str]:
+    """Sorted ids of the gated jobs to run; base is internal.yml before the change."""
+    internal = load(root / INTERNAL)
+    jobs = internal["jobs"]
     gated = {name for name, job in jobs.items() if is_gated(job)}
-    if event != "pull_request" or INTERNAL in changed:
+    edited = changed_jobs(internal, base) if INTERNAL in changed else set()
+    if event != "pull_request" or edited is None:
         return sorted(gated)
     hit = {
-        n for n in gated if touched(closure(root, direct_deps(root, jobs[n])), changed)
+        n
+        for n in gated
+        if n in edited or touched(closure(root, direct_deps(root, jobs[n])), changed)
     }
     # Jobs linked by needs run together: one may need the output of another,
     # and a cleanup job must run with the jobs it cleans up after.
@@ -177,20 +196,28 @@ def check(root: Path) -> list[str]:
     return errors
 
 
-def changed_files() -> list[str] | None:
+def git(*args: str) -> str | None:
     try:
-        out = subprocess.run(
-            ["git", "-c", "safe.directory=*", "diff", "--name-only", "HEAD^1", "HEAD"],
+        return subprocess.run(
+            ["git", "-c", "safe.directory=*", *args],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
     except (OSError, subprocess.CalledProcessError) as error:
-        print(
-            f"::warning title=internal::Could not list the changed files, running every job: {error}"
-        )
+        print(f"::warning title=internal::git failed, running every job: {error}")
         return None
-    return [line for line in out.splitlines() if line]
+
+
+def changed_files() -> list[str] | None:
+    out = git("diff", "--name-only", "HEAD^1", "HEAD")
+    return None if out is None else [line for line in out.splitlines() if line]
+
+
+def base_internal() -> dict | None:
+    """internal.yml on the base of the pull request."""
+    out = git("show", f"HEAD^1:{INTERNAL}")
+    return None if out is None else yaml.safe_load(out)
 
 
 def main(argv: list[str]) -> int:
@@ -201,7 +228,8 @@ def main(argv: list[str]) -> int:
         return 1 if errors else 0
     event = os.environ.get("EVENT", "")
     changed = changed_files() if event == "pull_request" else []
-    run = select(root, changed or [], event if changed is not None else "unknown")
+    base = base_internal() if INTERNAL in (changed or []) else None
+    run = select(root, changed or [], event if changed is not None else "unknown", base)
     print(
         f"Event {event}, {len(changed or [])} changed file(s). Jobs to run: {', '.join(run) or 'none'}."
     )

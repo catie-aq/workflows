@@ -110,8 +110,17 @@ def make_repo(tmp_path: Path, internal: dict = INTERNAL) -> Path:
     return tmp_path
 
 
-def select(root: Path, changed: list[str], event: str = "pull_request") -> list[str]:
-    return internal_changes.select(root, changed, event)
+def select(
+    root: Path,
+    changed: list[str],
+    event: str = "pull_request",
+    base: dict | None = None,
+) -> list[str]:
+    return internal_changes.select(root, changed, event, base)
+
+
+def copy_of_internal() -> dict:
+    return yaml.safe_load(yaml.safe_dump(INTERNAL))
 
 
 ALL = ["service-cleanup", "service-deploy", "zephyr-app", "zephyr-driver"]
@@ -149,8 +158,57 @@ def test_a_job_drags_the_jobs_it_is_linked_to_by_needs(tmp_path):
     ]
 
 
-def test_a_change_of_internal_yml_runs_everything(tmp_path):
-    assert select(make_repo(tmp_path), [".github/workflows/internal.yml"]) == ALL
+YML = ".github/workflows/internal.yml"
+
+
+def test_internal_yml_without_its_base_runs_everything(tmp_path):
+    assert select(make_repo(tmp_path), [YML]) == ALL
+
+
+def test_a_comment_in_internal_yml_runs_no_gated_job(tmp_path):
+    assert select(make_repo(tmp_path), [YML], base=copy_of_internal()) == []
+
+
+def test_a_changed_job_of_internal_yml_runs_alone(tmp_path):
+    base = copy_of_internal()
+    base["jobs"]["zephyr-app"]["with"]["board"] = "other"
+    assert select(make_repo(tmp_path), [YML], base=base) == ["zephyr-app"]
+
+
+def test_a_new_job_of_internal_yml_runs_with_the_jobs_it_needs(tmp_path):
+    base = copy_of_internal()
+    del base["jobs"]["service-cleanup"]
+    assert select(make_repo(tmp_path), [YML], base=base) == [
+        "service-cleanup",
+        "service-deploy",
+    ]
+
+
+def test_the_other_changed_files_still_count(tmp_path):
+    base = copy_of_internal()
+    base["jobs"]["zephyr-app"]["with"]["board"] = "other"
+    changed = [YML, "zephyr/fixtures/driver/west.yml"]
+    assert select(make_repo(tmp_path), changed, base=base) == [
+        "zephyr-app",
+        "zephyr-driver",
+    ]
+
+
+def test_a_change_outside_the_gated_jobs_that_can_affect_them_runs_everything(
+    tmp_path,
+):
+    root = make_repo(tmp_path)
+    for key, value in (("permissions", {"contents": "read"}), ("env", {"A": "b"})):
+        assert select(root, [YML], base={**copy_of_internal(), key: value}) == ALL
+    base = copy_of_internal()
+    base["jobs"]["changes"]["steps"] = [{"run": "other"}]
+    assert select(root, [YML], base=base) == ALL
+
+
+def test_a_change_of_a_job_without_gate_runs_no_gated_job(tmp_path):
+    base = copy_of_internal()
+    base["jobs"]["lint"]["steps"] = [{"run": "other"}]
+    assert select(make_repo(tmp_path), [YML], base=base) == []
 
 
 def test_outside_a_pull_request_everything_runs(tmp_path):
