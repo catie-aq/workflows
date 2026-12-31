@@ -116,7 +116,7 @@ Avec le label `major`, la version crée `v2` et `v1` reste en place. Le passage 
 
 # Pull requests de Renovate
 
-Renovate passe toutes les heures et ouvre ses pull requests au fil des sorties : dans l'heure pour les images Zephyr et pre-commit, trois jours après leur sortie pour le reste. Sa configuration n'est pas dans ce dépôt. Il ne fusionne seul que les hooks pre-commit, si `internal.yml` est vert ; le reste attend une revue, parce qu'une fusion touche tous les appelants.
+Renovate passe toutes les heures et ouvre ses pull requests au fil des sorties : dans l'heure pour les images Zephyr et pre-commit, trois jours après leur sortie pour le reste. Ses règles sont dans `renovate.json`, à la racine. Il ne fusionne seul que les hooks pre-commit, si `internal.yml` est vert ; le reste attend une revue, parce qu'une fusion touche tous les appelants.
 
 | Pull request | À faire avant de fusionner |
 | ------------------------------ | ---------------------------------------------------------- |

@@ -1,0 +1,109 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Every project calls these workflows at @v1: nothing is merged here without a review, except the pre-commit hooks.",
+    "Added to the general configuration (catie-aq/helm_renovate), which it overrides. Renovate runs every hour on this repository."
+  ],
+  "schedule": ["at any time"],
+  "ignoreTests": false,
+  "enabledManagers": ["github-actions", "pre-commit", "custom.regex"],
+  "pre-commit": { "enabled": true },
+  "ignorePaths": ["**/fixtures/**"],
+  "ignoreDeps": ["podinfo", "ghcr.io/stefanprodan/charts/podinfo"],
+  "customManagers": [
+    {
+      "description": "Default of the input helm-version, in the code then in its documentation",
+      "customType": "regex",
+      "managerFilePatterns": ["**/*.{yml,md}"],
+      "matchStrings": [
+        " helm-version:\\n(?: +[a-z]+:.*\\n){0,4}? +default: (?<currentValue>v[\\d.]+)\\s",
+        "\\| `helm-version` \\|.*\\| `(?<currentValue>v[\\d.]+)` \\|"
+      ],
+      "depNameTemplate": "helm/helm",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "Same for yq-version",
+      "customType": "regex",
+      "managerFilePatterns": ["**/*.{yml,md}"],
+      "matchStrings": [
+        " yq-version:\\n(?: +[a-z]+:.*\\n){0,4}? +default: (?<currentValue>v[\\d.]+)\\s",
+        "\\| `yq-version` \\|.*\\| `(?<currentValue>v[\\d.]+)` \\|"
+      ],
+      "depNameTemplate": "mikefarah/yq",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "Same for pre-commit-image-tag",
+      "customType": "regex",
+      "managerFilePatterns": ["**/*.{yml,md}"],
+      "matchStrings": [
+        " pre-commit-image-tag:\\n(?: +[a-z]+:.*\\n){0,4}? +default: \"?(?<currentValue>[\\d.]+)\"?\\s",
+        "\\| `pre-commit-image-tag` \\|.*\\| `(?<currentValue>[\\d.]+)` \\|"
+      ],
+      "depNameTemplate": "ghcr.io/catie-aq/pre-commit_docker",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "description": "Same for the image of the Zephyr builds",
+      "customType": "regex",
+      "managerFilePatterns": ["**/*.{yml,md}"],
+      "matchStrings": [
+        "default: (?:ghcr\\.io/catie-aq/zephyr_docker:)?(?<currentValue>v[\\d.]+-\\d{6}-ci)\\s",
+        "\\| `zephyr-image(?:-tag)?` \\|.*\\| `(?:ghcr\\.io/catie-aq/zephyr_docker:)?(?<currentValue>v[\\d.]+-\\d{6}-ci)` \\|"
+      ],
+      "depNameTemplate": "ghcr.io/catie-aq/zephyr_docker",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One pull request for everything, merged by hand",
+      "matchPackageNames": ["*"],
+      "automerge": false,
+      "dependencyDashboardApproval": false,
+      "groupName": "workflows"
+    },
+    {
+      "description": "Majors of the actions join that pull request",
+      "matchManagers": ["github-actions", "pre-commit"],
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Images and runners of the jobs are chosen by hand",
+      "matchManagers": ["github-actions"],
+      "matchDatasources": ["docker", "github-runners"],
+      "enabled": false
+    },
+    {
+      "description": "Our images: GHCR gives no release date, the usual wait would never end",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["ghcr.io/catie-aq/pre-commit_docker", "ghcr.io/catie-aq/zephyr_docker"],
+      "enabled": true,
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "One pull request each: actions that receive a write token (MO-001), yq (its SHA-256 sums are added by hand), Zephyr (approved by its team)",
+      "matchPackageNames": ["Songmu/tagpr", "softprops/action-gh-release", "marocchino/sticky-pull-request-comment", "mikefarah/yq", "ghcr.io/catie-aq/zephyr_docker"],
+      "groupName": null
+    },
+    {
+      "description": "Tags of the Zephyr image: v4.5.0-202611-ci",
+      "matchPackageNames": ["ghcr.io/catie-aq/zephyr_docker"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d{6})-(?<compatibility>ci)$"
+    },
+    {
+      "description": "A major of Helm waits for an approval in the dashboard",
+      "matchPackageNames": ["helm/helm"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "groupName": null
+    },
+    {
+      "description": "The hooks only serve this repository: merged alone on a green CI",
+      "matchManagers": ["pre-commit"],
+      "automerge": true,
+      "groupName": "pre-commit hooks"
+    }
+  ]
+}
