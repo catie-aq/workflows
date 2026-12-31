@@ -70,6 +70,18 @@ def test_a_version_of_the_same_commit_is_kept(run):
     assert "already published from this commit" in result.stdout
 
 
+def test_the_revision_of_an_index_is_read(run):
+    result, calls = run(stdout='{"linux/amd64": ' + IMAGE_JSON % "abc" + "}")
+    assert result.returncode == 0 and CREATE not in calls
+    assert "already published from this commit" in result.stdout
+
+
+def test_another_missing_reference_is_not_a_missing_version(run):
+    result, calls = run(stderr="ERROR: ghcr.io/o/r@sha256:abc: not found", code=1)
+    assert result.returncode == 1 and CREATE not in calls
+    assert "Could not read" in result.stdout
+
+
 @pytest.mark.parametrize(
     "stdout",
     [
@@ -113,7 +125,9 @@ def test_a_missing_jq_is_not_another_commit(run):
 
 
 def test_a_failed_tag_is_reported(run):
-    result, _ = run(stderr="ERROR: x: not found", code=1, create_code=2)
+    result, _ = run(
+        stderr="ERROR: ghcr.io/o/r:3.14.2: not found", code=1, create_code=2
+    )
     assert result.returncode == 1
     assert "::error title=docker-tag::Could not add" in result.stdout
     assert "published as" not in result.stdout

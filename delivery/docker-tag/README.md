@@ -13,7 +13,7 @@ Fichier : `delivery/docker-tag/action.yml` · Type : action composite
 ```yaml
 steps:
   - uses: docker/setup-buildx-action@v4
-  - uses: docker/login-action@v4
+  - uses: docker/login-action@v3
     with:
       registry: ghcr.io
       username: ${{ github.actor }}
@@ -48,7 +48,7 @@ Aucune.
 
 1. refuse une version qui n'est pas de la forme `X.Y.Z`, avant tout appel à Docker ;
 2. lit `<image>:<version>` avec `docker buildx imagetools inspect` ;
-3. si le tag n'existe pas (erreur qui se termine par `: not found`), l'ajoute à `<image>:<source-tag>` avec `docker buildx imagetools create` ;
+3. si le tag n'existe pas (erreur qui se termine par `<image>:<version>: not found`), l'ajoute à `<image>:<source-tag>` avec `docker buildx imagetools create` ;
 4. si le tag existe et que son label `org.opencontainers.image.revision` vaut `commit`, ne fait rien et réussit : le job peut être relancé ;
 5. si le label est différent ou absent, échoue ;
 6. toute autre erreur de lecture (droits, réseau, délai) fait échouer l'action, avec l'erreur de Docker.
