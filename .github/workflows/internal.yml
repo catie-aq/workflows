@@ -329,7 +329,7 @@ jobs:
     runs-on: sonu-github-arc
     timeout-minutes: 30
     container:
-      image: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+      image: ghcr.io/catie-aq/zephyr_docker:v4.5.0-202611-ci
       options: --user root
     env:
       CMAKE_PREFIX_PATH: /opt/toolchains
