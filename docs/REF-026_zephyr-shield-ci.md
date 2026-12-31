@@ -30,7 +30,7 @@ Fichier : `.github/workflows/zephyr-shield-ci.yml` · Déclencheur : `workflow_c
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.5.0-202611-ci` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 | `sample` | string | Exemple à compiler, chemin relatif au workspace west | non | `zephyr/samples/basic/blinky` |
 | `dependencies` | string | Autres dépôts `catie-aq` nécessaires à la compilation, noms séparés par des virgules, pris sur `main` ; vide pour aucun | non | `""` |
