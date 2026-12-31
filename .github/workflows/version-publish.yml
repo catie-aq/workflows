@@ -44,7 +44,7 @@ on:
         type: string
         required: true
       artifact:
-        description: Artifact of this run whose files are attached to the GitHub release; empty for a release without files
+        description: Artifact of this run whose files are attached to the GitHub release; may be empty only for the release of a Docker image (tool docker), which has no file
         type: string
         required: false
         default: ""
@@ -75,6 +75,18 @@ jobs:
         run: |
           echo "::error title=version::The secret SONU_PR_BOT_PRIVATE_KEY is empty: share it with this repository and pass it with 'secrets: inherit'. A pull request from a fork or from Dependabot never receives it and cannot publish a prerelease."
           exit 1
+
+      # Without this, the files would be silently left out of the release.
+      - name: Require the files of the release
+        env:
+          TOOL: ${{ inputs.tool }}
+          KIND: ${{ inputs.kind }}
+          ARTIFACT: ${{ inputs.artifact }}
+        run: |
+          if [ -z "$ARTIFACT" ] && { [ "$TOOL" != docker ] || [ "$KIND" = prerelease ]; }; then
+            echo "::error title=version::Input artifact is empty: a $KIND with tool $TOOL publishes files. Give the artifact of the delivery; only the release of a Docker image has none."
+            exit 1
+          fi
 
       - name: Create the token of the App
         id: app

@@ -296,3 +296,58 @@ def test_a_release_without_files_skips_them():
     by_name = {s["name"]: s for s in steps}
     for name in ("Download the files", "Attach the files, create the prerelease"):
         assert by_name[name]["if"] == "inputs.artifact != ''"
+
+
+def publish_steps() -> list[dict]:
+    workflow = yaml.safe_load((WORKFLOWS / "version-publish.yml").read_text())
+    return workflow["jobs"]["publish"]["steps"]
+
+
+@pytest.mark.parametrize(
+    ("tool", "kind", "artifact", "accepted"),
+    [
+        ("uv", "release", "", False),
+        ("poetry", "release", "", False),
+        ("zephyr", "release", "", False),
+        ("docker", "prerelease", "", False),
+        ("docker", "release", "", True),
+        ("uv", "release", "dist", True),
+    ],
+)
+def test_only_a_docker_release_has_no_files(tool, kind, artifact, accepted):
+    by_name = {s["name"]: s for s in publish_steps()}
+    step = by_name["Require the files of the release"]
+    assert step["env"] == {
+        "TOOL": "${{ inputs.tool }}",
+        "KIND": "${{ inputs.kind }}",
+        "ARTIFACT": "${{ inputs.artifact }}",
+    }
+    assert "if" not in step
+    result = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]],
+        env={
+            "PATH": os.environ["PATH"],
+            "TOOL": tool,
+            "KIND": kind,
+            "ARTIFACT": artifact,
+        },
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == (0 if accepted else 1), result.stdout + result.stderr
+    assert ("::error title=version::" in result.stdout) != accepted
+
+
+def test_the_files_are_required_before_anything_is_published():
+    names = [s["name"] for s in publish_steps()]
+    required = names.index("Require the files of the release")
+    assert required < names.index("Download the files")
+    assert required < names.index("Tag the release")
+
+
+def test_only_python_has_development_versions_to_remove():
+    by_name = {s["name"]: s for s in publish_steps()}
+    assert by_name["Remove the development versions it replaces"]["if"] == (
+        """inputs.kind == 'release' && contains(fromJSON('["uv", "poetry"]'), inputs.tool)"""
+    )
