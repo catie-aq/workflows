@@ -29,7 +29,7 @@ Fichier : `.github/workflows/zephyr-application-ci.yml` · Déclencheur : `workf
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) | non | `v4.4.0-202605-ci` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
@@ -54,7 +54,7 @@ Aucune.
 # Fonctionnement
 
 1. Job `lint` (conteneur `pre-commit_docker`) : `actions/checkout@v4`, puis l'action [`ci/pre-commit`](../ci/pre-commit/README.md) sur tout le dépôt.
-2. Job `build`, après `lint` (conteneur `zephyr-image`, utilisateur root, sans `--privileged`) :
+2. Job `build`, après `lint` (conteneur `zephyr_docker`, utilisateur root, sans `--privileged`) :
    1. échec avec un message explicite si `application` est vide ;
    2. `actions/checkout@v4` dans `project/`, sans garder le jeton GitHub : le workspace west est le dossier parent du projet ;
    3. l'action [`zephyr/init`](../zephyr/init/README.md) crée le workspace à partir du `west.yml` du projet, qui fixe la version de Zephyr, avec `CI_6TRON_ZEPHYR_RO` pour les dépôts privés ;

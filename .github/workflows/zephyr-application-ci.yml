@@ -16,11 +16,11 @@ on:
         type: string
         required: false
         default: .
-      zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west)
+      zephyr-image-tag:
+        description: Tag of ghcr.io/catie-aq/zephyr_docker, image of the build job (Zephyr SDK and west)
         type: string
         required: false
-        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+        default: v4.4.0-202605-ci
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
@@ -71,7 +71,7 @@ jobs:
     runs-on: sonu-github-arc
     timeout-minutes: 60
     container:
-      image: ${{ inputs.zephyr-image }}
+      image: ghcr.io/catie-aq/zephyr_docker:${{ inputs.zephyr-image-tag }}
       # Root to write the workspace mounted by the runner; no --privileged.
       options: --user root
     env:
