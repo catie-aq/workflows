@@ -20,7 +20,7 @@ on:
         description: Container image of the build job (Zephyr SDK and west)
         type: string
         required: false
-        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+        default: ghcr.io/catie-aq/zephyr_docker:v4.5.0-202611-ci
       pre-commit-image-tag:
         description: Tag of ghcr.io/catie-aq/pre-commit_docker
         type: string
