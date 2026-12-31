@@ -274,9 +274,8 @@ jobs:
       working-directory: zephyr/fixtures/shield
     secrets: inherit
 
-  # The sample of the fixture only builds with the Zephyr version of the image
-  # and the dependency given here, so the three options are checked by its build.
-  # The image stays in 4.4: a module can be tested with an older Zephyr.
+  # The sample of the fixture only builds with the dependency given here, so
+  # both options are checked by its build.
   zephyr-shield-options:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.run), 'zephyr-shield-options')
@@ -284,7 +283,6 @@ jobs:
     with:
       kind: shield
       working-directory: zephyr/fixtures/shield
-      zephyr-image-tag: v4.4.0-202605-ci
       sample: shield/samples/options  # the workspace is zephyr/fixtures
       dependencies: zephyr_omron-2smpb-02e
     secrets: inherit
