@@ -87,6 +87,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-026](docs/REF-026_zephyr-shield-ci.md) | Workflow `zephyr-shield-ci` | 0.2 |
 | [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.2 |
 | [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.1 |
+| [REF-029](docs/REF-029_delivery-docker-version.md) | Workflow `delivery-docker-version` | 0.1 |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

@@ -28,7 +28,9 @@ name: internal
 #   image that stops, a failing healthcheck, a missing healthcheck, a Compose
 #   file for another image and an image absent from the runner; then
 #   pipeline-docker-artifact-trunk on the healthy image, delivery-docker with a
-#   start test and a push, and a pull of the published image
+#   start test and a push, and a pull of the published image; then
+#   delivery-docker-version numbers that image: same digest under the version,
+#   a second call accepted, another commit refused
 # - doc: doc/build in the document engine image: a document with a Mermaid
 #   diagram is accepted (PDF and diagram cache present); three documents are
 #   refused with the real engine, each with its own message: an unknown LaTeX
@@ -823,7 +825,8 @@ jobs:
   # and publishes it on a push or a manual run of main. Outside main,
   # docker-delivery publishes it, so that every pull request tests the push that
   # follows the start test. Never both in one run, and the target healthy keeps
-  # the tag apart from those of the service section.
+  # the tag apart from those of the service section. docker-version then adds
+  # the trial version 0.0.<run number> to that image.
 
   docker-test:
     needs: changes
@@ -953,6 +956,102 @@ jobs:
           echo "expected: $EXPECTED"
           echo "actual:   $actual"
           [ "$actual" = "$EXPECTED" ]
+
+  # The trial tag 0.0.<run number> stays on GHCR on purpose: deleting a tag
+  # there deletes the whole image, with its sha-<commit> tag.
+  docker-version:
+    needs: [changes, docker-pipeline, docker-delivery]
+    if: >-
+      !cancelled()
+      && contains(fromJSON(needs.changes.outputs.run), 'docker-version')
+      && needs.docker-pipeline.result == 'success'
+      && (needs.docker-delivery.result == 'success'
+      || (needs.docker-delivery.result == 'skipped' && github.event_name != 'schedule'))
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/delivery-docker-version.yml
+    with:
+      image: ghcr.io/catie-aq/workflows
+      source-tag: sha-${{ github.sha }}-healthy
+      version: 0.0.${{ github.run_number }}
+      commit: ${{ github.sha }}
+
+  docker-version-check:
+    # !cancelled(): without it, the job skipped upstream on main
+    # (docker-delivery) would skip this one too.
+    needs: [changes, docker-version]
+    if: >-
+      !cancelled()
+      && contains(fromJSON(needs.changes.outputs.run), 'docker-version-check')
+      && needs.docker-version.result == 'success'
+    runs-on: sonu-github-arc
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/catie-aq/workflows
+      SOURCE_TAG: sha-${{ github.sha }}-healthy
+      VERSION: 0.0.${{ github.run_number }}
+      COMMIT: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/setup-buildx-action@v4
+      # Running all the jobs again rebuilds the sha tag, while the version keeps
+      # the image of the first attempt: the two only compare on the first one.
+      - name: Check that the version has the digest of the sha tag
+        id: digest
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          expected=$(docker buildx imagetools inspect "$IMAGE:$SOURCE_TAG" --format '{{.Manifest.Digest}}')
+          actual=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          echo "$SOURCE_TAG: $expected"
+          echo "$VERSION: $actual"
+          echo "version=$actual" >>"$GITHUB_OUTPUT"
+          if [ "$actual" != "$expected" ]; then
+            if [ "$ATTEMPT" = 1 ]; then
+              echo "::error title=docker-version::$VERSION and $SOURCE_TAG have different digests."
+              exit 1
+            fi
+            echo "::notice title=docker-version::Attempt $ATTEMPT: $SOURCE_TAG was pushed again, $VERSION keeps the first image."
+          fi
+      - name: Add the same version again
+        uses: ./delivery/docker-tag
+        with:
+          image: ${{ env.IMAGE }}
+          source-tag: ${{ env.SOURCE_TAG }}
+          version: ${{ env.VERSION }}
+          commit: ${{ env.COMMIT }}
+      - name: Check that another commit cannot take the version
+        run: |
+          code=0
+          output=$(COMMIT=0000000000000000000000000000000000000000 bash delivery/docker-tag/tag.sh 2>&1) || code=$?
+          # The refusal is expected: neutralise the "::error " prefix so the runner does not annotate it.
+          sed 's/::error /error /' <<<"$output"
+          if [ "$code" -ne 1 ]; then
+            echo "::error title=docker-version::Exit code $code, expected 1."
+            exit 1
+          fi
+          if ! grep -qF "already published from another commit" <<<"$output"; then
+            echo "::error title=docker-version::Refused, but not because of the commit."
+            exit 1
+          fi
+      - name: Check that the version has not moved
+        env:
+          BEFORE: ${{ steps.digest.outputs.version }}
+        run: |
+          after=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
+          echo "before: $BEFORE"
+          echo "after:  $after"
+          [ "$after" = "$BEFORE" ]
 
   # --- doc -------------------------------------------------------------------
   # doc-build runs in the document engine image, as a project does. It calls the
@@ -1315,6 +1414,8 @@ jobs:
       - docker-pipeline
       - docker-delivery
       - docker-delivery-check
+      - docker-version
+      - docker-version-check
       - doc-build
       - doc-pipeline
       - ros-actions
