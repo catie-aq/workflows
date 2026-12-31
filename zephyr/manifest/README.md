@@ -31,7 +31,6 @@ steps:
 | `manifest-dir` | string | Dossier du module (avec `zephyr/module.yml`), où `west.yml` est écrit | oui | |
 | `zephyr-modules` | string | Modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules ; `all` pour tous les modules, sauf les HAL des fabricants sans carte 6TRON | non | `hal_stm32` |
 | `boards` | string | Cartes à importer du manifeste 6TRON, séparées par des virgules (ce qui suit un `/` est ignoré) ; vide pour aucune | non | `zest_core_stm32l4a6rg` |
-| `zephyr-revision` | string | Révision de Zephyr (tag ou branche) ; vide pour celle de l'image | non | `""` |
 | `dependencies` | string | Autres dépôts `catie-aq` à récupérer sur `main`, noms séparés par des virgules ; vide pour aucun | non | `""` |
 
 ## Sorties
@@ -45,8 +44,8 @@ Aucune.
 
 Le job doit tourner dans une image `ghcr.io/catie-aq/zephyr_docker` : les versions viennent de sa variable `WORKSPACE_VERSION`, de la forme `vX.Y.Z+AAAAMM`.
 
-1. Échec avec un message explicite si `manifest-dir` n'a pas de `zephyr/module.yml`, s'il a déjà un `west.yml`, si l'image n'a pas de `WORKSPACE_VERSION` valide, ou si `zephyr-revision` ou `dependencies` contient autre chose qu'une révision ou des noms de dépôts.
-2. Écrit `manifest-dir/west.yml` : Zephyr à `vX.Y.Z` avec `cmsis`, `cmsis_6` et `zephyr-modules` (ou, avec `all`, tous ses modules sauf une liste de HAL écrite dans l'action) ; `catie-aq/zephyr_6tron-manifest` à `vX.Y.Z+AAAAMM`, limité à `6tron_connector` et aux cartes de `boards` ; chaque dépôt de `dependencies` sur `main`, dans `6tron/dependencies/<dépôt>`. `zephyr-revision` remplace `vX.Y.Z`, sans changer le manifeste 6TRON. Les révisions sont affichées dans le log.
+1. Échec avec un message explicite si `manifest-dir` n'a pas de `zephyr/module.yml`, s'il a déjà un `west.yml`, si l'image n'a pas de `WORKSPACE_VERSION` valide, ou si `dependencies` contient autre chose que des noms de dépôts.
+2. Écrit `manifest-dir/west.yml` : Zephyr à `vX.Y.Z` avec `cmsis`, `cmsis_6` et `zephyr-modules` (ou, avec `all`, tous ses modules sauf une liste de HAL écrite dans l'action) ; `catie-aq/zephyr_6tron-manifest` à `vX.Y.Z+AAAAMM`, limité à `6tron_connector` et aux cartes de `boards` ; chaque dépôt de `dependencies` sur `main`, dans `6tron/dependencies/<dépôt>`. Les révisions sont affichées dans le log.
 
 Le module testé ne figure pas dans le manifeste : c'est le dossier extrait, qui devient le dépôt de manifeste du workspace (`west init -l`). Zephyr le trouve comme module grâce à son `zephyr/module.yml`, au commit du run.
 

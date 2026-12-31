@@ -30,8 +30,7 @@ Fichier : `.github/workflows/zephyr-shield-ci.yml` · Déclencheur : `workflow_c
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi la version du manifeste 6TRON, et celle de Zephyr sans `zephyr-revision` | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
-| `zephyr-revision` | string | Révision de Zephyr (tag ou branche) ; vide pour celle de l'image | non | `""` |
+| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 | `sample` | string | Exemple à compiler, chemin relatif au workspace west | non | `zephyr/samples/basic/blinky` |
 | `dependencies` | string | Autres dépôts `catie-aq` nécessaires à la compilation, noms séparés par des virgules, pris sur `main` ; vide pour aucun | non | `""` |
@@ -56,7 +55,7 @@ Aucune.
 1. Job `lint` (conteneur `pre-commit_docker`) : `actions/checkout@v4`, puis l'action [`ci/pre-commit`](../ci/pre-commit/README.md) sur tout le dépôt.
 2. Job `build`, après `lint` (conteneur `zephyr-image`, utilisateur root, sans `--privileged`) :
    1. `actions/checkout@v4` dans `project/`, sans garder le jeton GitHub : le workspace west est le dossier parent du projet ;
-   2. l'action [`zephyr/manifest`](../zephyr/manifest/README.md) écrit le `west.yml` de test dans le projet : Zephyr et le manifeste 6TRON aux versions de l'image (ou Zephyr à `zephyr-revision`), avec la carte `zest_core_stm32l4a6rg` et les dépôts de `dependencies` ; le shield testé est celui du dossier extrait, au commit du run ;
+   2. l'action [`zephyr/manifest`](../zephyr/manifest/README.md) écrit le `west.yml` de test dans le projet : Zephyr et le manifeste 6TRON aux versions de l'image, avec la carte `zest_core_stm32l4a6rg` et les dépôts de `dependencies` ; le shield testé est celui du dossier extrait, au commit du run ;
    3. l'action [`zephyr/init`](../zephyr/init/README.md) crée le workspace et récupère les projets, avec `CI_6TRON_ZEPHYR_RO` pour les dépôts privés ;
    4. l'action [`zephyr/shield`](../zephyr/shield/README.md) trouve les shields du dépôt, sauf les variantes `_alt`, et compile `sample` avec chacun, sur `zest_core_stm32l4a6rg`.
 
@@ -71,7 +70,6 @@ Aucune.
 - Avec `blinky`, seul le devicetree du shield est vérifié : cet exemple n'utilise pas ses composants. Un autre `sample` les compile, si les pilotes sont dans Zephyr ou dans un dépôt de `dependencies`. Un exemple qui demande d'autres modules que `cmsis`, `cmsis_6` et `hal_stm32` ne compile pas.
 - `sample` et `dependencies` valent pour tous les shields du dépôt.
 - `dependencies` suit `main` : un changement dans l'un de ces dépôts peut faire échouer la CI du shield.
-- `zephyr-revision` ne change que Zephyr : le SDK et les outils restent ceux de `zephyr-image`, et les cartes 6TRON celles du manifeste de cette image. Pour une autre version mineure de Zephyr, prendre plutôt l'image de cette version si elle existe.
-- Sans `zephyr-revision`, les versions de Zephyr et du manifeste 6TRON sont déduites de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)).
+- `zephyr-image` fixe aussi les versions de Zephyr et des cartes 6TRON : le workflow les déduit de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)). Pour tester avec une version plus ancienne, passer l'image de cette version.
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).
 - Le job `build` pose `CMAKE_PREFIX_PATH=/opt/toolchains` : l'image enregistre le SDK Zephyr dans le registre CMake de `/root`, que GitHub masque en remplaçant `HOME` par `/github/home` dans un job en conteneur (constaté le 09/12/2026). Une autre image doit fournir le SDK sous `/opt/toolchains`.
