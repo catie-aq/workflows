@@ -86,6 +86,6 @@ Job `docker-version` (runner `sonu-github-arc`, sans conteneur, permissions `con
 
 # Tests
 
-`internal.yml`, section docker, à chaque exécution qui publie l'image d'essai (pull request, push et lancement manuel sur `main`, pas le run hebdomadaire) : `docker-version` appelle ce workflow avec la version `0.0.<numéro du run>`, puis `docker-version-check` vérifie que la version a l'empreinte du tag `sha-`, qu'un second ajout réussit, qu'un autre commit est refusé avec son message et que la version n'a pas bougé. Le tag d'essai reste sur GHCR, puisque le supprimer supprimerait l'image.
+`internal.yml`, section docker, à tout événement sauf le run hebdomadaire, quand la section docker est concernée (lancement manuel sur une branche compris) : `docker-version` appelle ce workflow avec la version `0.0.<numéro du run>`, puis `docker-version-check` vérifie que la version a l'empreinte du tag `sha-`, qu'un second ajout réussit et qu'un autre commit est refusé avec son message. Les tags d'essai restent sur GHCR, puisque les supprimer supprimerait l'image.
 
-Relancer tous les jobs reconstruit l'image `sha-` alors que la version garde la première : la comparaison des empreintes n'est exigée qu'à la première tentative du run.
+Relancer tous les jobs reconstruit l'image `sha-` alors que la version garde la première. Après la première tentative, si les empreintes diffèrent, le job numérote à nouveau le tag `sha-` sous `0.<tentative>.<numéro du run>` et exige que ce tag ait son empreinte. À la première tentative, une différence fait échouer le job.
