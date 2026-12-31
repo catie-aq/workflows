@@ -116,11 +116,11 @@ Avec le label `major`, la version crée `v2` et `v1` reste en place. Le passage 
 
 # Pull requests de Renovate
 
-Renovate propose les montées de version, le premier lundi du mois. Sa configuration n'est pas dans ce dépôt. Il ne fusionne seul que les hooks pre-commit, si `internal.yml` est vert ; le reste attend une revue, parce qu'une fusion touche tous les appelants.
+Renovate passe toutes les heures et ouvre ses pull requests au fil des sorties : dans l'heure pour les images Zephyr et pre-commit, trois jours après leur sortie pour le reste. Sa configuration n'est pas dans ce dépôt. Il ne fusionne seul que les hooks pre-commit, si `internal.yml` est vert ; le reste attend une revue, parce qu'une fusion touche tous les appelants.
 
 | Pull request | À faire avant de fusionner |
 | ------------------------------ | ---------------------------------------------------------- |
-| Groupe mensuel (actions courantes, image pre-commit, Helm) | lire les changements des versions majeures, `internal.yml` vert |
+| Groupe `workflows` (actions courantes, image pre-commit, Helm) | lire les changements des versions majeures, `internal.yml` vert |
 | tagpr, `softprops/action-gh-release`, `marocchino/sticky-pull-request-comment` | lire les changements : ces actions reçoivent un jeton en écriture ; pour les deux premières, essai sur le dépôt séparé (étape 4) |
 | yq | ajouter les sommes SHA-256 de la version dans `deploy/helm-setup/action.yml`, sans quoi la CI reste rouge |
 | Image Zephyr | accord de l'équipe Zephyr |
