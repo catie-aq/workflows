@@ -76,8 +76,7 @@ Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, u
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `kind` | string | Type de projet : `application`, `driver`, `board` ou `shield` | oui | |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; sauf pour une application, fixe aussi la version du manifeste 6TRON, et celle de Zephyr sans `zephyr-revision` | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
-| `zephyr-revision` | string | `driver`, `board` et `shield` : révision de Zephyr (tag ou branche) ; vide pour celle de l'image | non | `""` |
+| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; sauf pour une application, fixe aussi les versions de Zephyr et des cartes 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
 | `application` | string | `application` : dossier de l'application, relatif à `working-directory` ; requis pour ce type | non | `""` |
 | `board` | string | `application` : carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | `application` : module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
@@ -112,9 +111,9 @@ Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 | `kind` | Workflow appelé | Entrées transmises |
 | ------------ | -------------------- | ---------------------------------------- |
 | `application` | [`zephyr-application-ci`](REF-012_zephyr-application-ci.md) | `working-directory`, `zephyr-image`, `application`, `board`, `blobs` |
-| `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image`, `zephyr-revision`, `boards`, `zephyr-modules`, `samples-path` |
-| `board` | [`zephyr-board-ci`](REF-025_zephyr-board-ci.md) | `working-directory`, `zephyr-image`, `zephyr-revision` |
-| `shield` | [`zephyr-shield-ci`](REF-026_zephyr-shield-ci.md) | `working-directory`, `zephyr-image`, `zephyr-revision`, `sample`, `dependencies` |
+| `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image`, `boards`, `zephyr-modules`, `samples-path` |
+| `board` | [`zephyr-board-ci`](REF-025_zephyr-board-ci.md) | `working-directory`, `zephyr-image` |
+| `shield` | [`zephyr-shield-ci`](REF-026_zephyr-shield-ci.md) | `working-directory`, `zephyr-image`, `sample`, `dependencies` |
 | autre valeur | [`ci-reject`](REF-014_ci-reject.md) | message d'erreur : le run échoue |
 
 Les jobs des autres variantes apparaissent « skipped » dans le run. Les secrets passent par `secrets: inherit`. Pas de `concurrency`, comme les autres pipelines `ci`.

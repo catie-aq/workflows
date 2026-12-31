@@ -6,8 +6,8 @@
 #include <zephyr/kernel.h>
 #include <zephyr/version.h>
 
-BUILD_ASSERT(KERNEL_VERSION_NUMBER == ZEPHYR_VERSION(4, 4, 1),
-	     "Not Zephyr 4.4.1: input zephyr-revision not applied.");
+BUILD_ASSERT(KERNEL_VERSION_NUMBER == ZEPHYR_VERSION(4, 4, 0),
+	     "Not Zephyr 4.4.0: input zephyr-image not applied.");
 
 int main(void)
 {
