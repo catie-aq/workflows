@@ -42,18 +42,31 @@ def projects(module: Path) -> dict[str, dict]:
     return {p["name"]: p for p in manifest["projects"]}
 
 
-def test_modules_and_boards_are_imported_by_name(module):
-    result = run(module, "hal_stm32, hal_nordic", "board_a/cpuapp,board_b")
+def at_main(repository: str) -> dict[str, str]:
+    return {
+        "name": repository,
+        "remote": "catie-6tron",
+        "revision": "main",
+        "path": f"6tron/{repository}",
+    }
+
+
+def test_modules_are_imported_and_boards_are_taken_at_main(module):
+    result = run(module, "hal_stm32, hal_nordic", "zest_core_b/cpuapp,z_a,z_a")
     assert result.returncode == 0, result.stdout + result.stderr
     found = projects(module)
     assert found["zephyr"]["revision"] == "v4.4.0"
     assert found["zephyr"]["import"] == {
         "name-allowlist": ["cmsis", "cmsis_6", "hal_nordic", "hal_stm32"]
     }
-    assert found["6tron-manifest"]["revision"] == "v4.4.0+202605"
-    assert found["6tron-manifest"]["import"] == {
-        "name-allowlist": ["6tron_connector", "board_a", "board_b"]
-    }
+    assert list(found) == [
+        "zephyr",
+        "zephyr_6tron-connector",
+        "zephyr_z-a",
+        "zephyr_zest-core-b",
+    ]
+    assert found["zephyr_z-a"] == at_main("zephyr_z-a")
+    assert found["zephyr_zest-core-b"] == at_main("zephyr_zest-core-b")
 
 
 def test_all_imports_every_module_but_the_hals_of_other_vendors(module):
@@ -64,11 +77,11 @@ def test_all_imports_every_module_but_the_hals_of_other_vendors(module):
     assert not {"hal_stm32", "hal_nordic"} & set(selection["name-blocklist"])
 
 
-def test_no_board_imports_the_connector_alone(module):
+def test_no_board_takes_the_connector_alone(module):
     assert run(module, boards="").returncode == 0
-    assert projects(module)["6tron-manifest"]["import"] == {
-        "name-allowlist": ["6tron_connector"]
-    }
+    found = projects(module)
+    assert list(found) == ["zephyr", "zephyr_6tron-connector"]
+    assert found["zephyr_6tron-connector"] == at_main("zephyr_6tron-connector")
 
 
 def test_a_directory_that_is_not_a_module_is_refused(tmp_path):
@@ -94,18 +107,18 @@ def test_dependencies_are_fetched_at_main(module):
     result = run(module, DEPENDENCIES="zephyr_b, zephyr_a,zephyr_b")
     assert result.returncode == 0, result.stdout + result.stderr
     found = projects(module)
-    assert list(found) == ["zephyr", "6tron-manifest", "zephyr_a", "zephyr_b"]
+    assert list(found) == [
+        "zephyr",
+        "zephyr_6tron-connector",
+        "zephyr_a",
+        "zephyr_b",
+    ]
     assert found["zephyr_a"] == {
         "name": "zephyr_a",
         "remote": "catie-6tron",
         "revision": "main",
         "path": "6tron/dependencies/zephyr_a",
     }
-
-
-def test_without_option_nothing_is_added(module):
-    assert run(module).returncode == 0
-    assert list(projects(module)) == ["zephyr", "6tron-manifest"]
 
 
 @pytest.mark.parametrize(

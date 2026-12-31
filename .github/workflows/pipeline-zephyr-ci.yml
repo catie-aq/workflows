@@ -18,7 +18,7 @@ on:
         required: false
         default: .
       zephyr-image-tag:
-        description: Tag of ghcr.io/catie-aq/zephyr_docker, image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the versions of Zephyr and of the 6TRON boards
+        description: Tag of ghcr.io/catie-aq/zephyr_docker, image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the version of Zephyr
         type: string
         required: false
         default: v4.5.0-202611-ci

@@ -6,10 +6,11 @@ description: Write the west.yml used to test a Zephyr module (driver, board or s
 # through its zephyr/module.yml, at the commit of the run. Never reads the
 # triggering event.
 #
-# The Zephyr and 6TRON revisions come from the container image: its
-# WORKSPACE_VERSION (vX.Y.Z+YYYYMM) is the tag of
-# catie-aq/6tron_zephyr-workspace, which pins Zephyr vX.Y.Z and
-# catie-aq/zephyr_6tron-manifest vX.Y.Z+YYYYMM (naming convention).
+# The Zephyr revision comes from the container image: its WORKSPACE_VERSION
+# (vX.Y.Z+YYYYMM) is the tag of catie-aq/6tron_zephyr-workspace, which pins
+# Zephyr vX.Y.Z (naming convention). The boards and the 6TRON connector are
+# taken at main in their own repositories, not at the revisions of
+# catie-aq/zephyr_6tron-manifest: a module is tested with the current boards.
 
 inputs:
   manifest-dir:
@@ -20,7 +21,7 @@ inputs:
     required: false
     default: hal_stm32
   boards:
-    description: Boards to import from the 6TRON manifest, comma separated (qualifiers after / are ignored); empty for none
+    description: 6TRON boards to fetch at main, comma separated (qualifiers after / are ignored); the board a_b is the repository catie-aq/zephyr_a-b; empty for none
     required: false
     default: zest_core_stm32l4a6rg
   dependencies:
@@ -53,8 +54,7 @@ runs:
           exit 1
         fi
         ZEPHYR_REVISION=${BASH_REMATCH[1]}
-        SIXTRON_REVISION=$WORKSPACE_VERSION
-        echo "Zephyr $ZEPHYR_REVISION and zephyr_6tron-manifest $SIXTRON_REVISION, from WORKSPACE_VERSION of the image."
+        echo "Zephyr $ZEPHYR_REVISION, from WORKSPACE_VERSION of the image; 6TRON boards and connector at main."
         dependencies=$(tr ',' '\n' <<<"$DEPENDENCIES" | sed -e 's/[[:space:]]//g' -e '/^$/d' | sort -u)
         if grep -qvE '^[A-Za-z0-9][A-Za-z0-9._-]*$' <<<"${dependencies:-none}"; then
           echo "::error title=zephyr-manifest::dependencies must be names of catie-aq repositories, comma separated, got '$DEPENDENCIES'. See zephyr/manifest/README.md in catie-aq/workflows."
@@ -84,15 +84,12 @@ runs:
             echo "          - cmsis_6"
             list "$ZEPHYR_MODULES" | sed 's/^/          - /'
           fi
-          echo "    - name: 6tron-manifest"
-          echo "      remote: catie-6tron"
-          echo "      repo-path: zephyr_6tron-manifest"
-          echo "      revision: \"$SIXTRON_REVISION\""
-          echo "      path: 6tron/6tron-manifest"
-          echo "      import:"
-          echo "        name-allowlist:"
-          echo "          - 6tron_connector"
-          list "$BOARDS" | sed 's/^/          - /'
+          for repository in zephyr_6tron-connector $(list "$BOARDS" | sed -e 's/_/-/g' -e 's/^/zephyr_/'); do
+            echo "    - name: $repository"
+            echo "      remote: catie-6tron"
+            echo "      revision: main"
+            echo "      path: 6tron/$repository"
+          done
           for dependency in $dependencies; do
             echo "    - name: $dependency"
             echo "      remote: catie-6tron"
