@@ -1,5 +1,5 @@
 name: version-tagpr
-description: Keep the release pull request of a Python project, a Zephyr application or a repository of actions with tagpr, then tag and publish the release once it is built.
+description: Keep the release pull request of a Python project, a Zephyr application, a repository of actions or a Docker image with tagpr, then tag and publish the release once it is built.
 
 # Runs Songmu/tagpr, pinned, with the settings shared by every project. `plan`
 # updates the release pull request or, on the commit that merges it, gives the
@@ -16,7 +16,7 @@ inputs:
     description: plan or apply
     required: true
   tool:
-    description: Python project manager, uv or poetry, zephyr for a Zephyr application, or actions for a repository of actions, without version file and with a major tag (v1)
+    description: Python project manager, uv or poetry, zephyr for a Zephyr application, actions for a repository of actions, without version file and with a major tag (v1), or docker for a Docker image, without version file and with tags X.Y.Z
     required: true
   working-directory:
     description: Directory of the Python project or Zephyr application, relative to the repository root
@@ -62,7 +62,7 @@ runs:
           exit 1
         }
         case "$MODE" in plan|apply) ;; *) fail "Input mode must be plan or apply, got '$MODE'." ;; esac
-        case "$TOOL" in uv|poetry|zephyr|actions) ;; *) fail "Input tool must be uv, poetry, zephyr or actions, got '$TOOL'." ;; esac
+        case "$TOOL" in uv|poetry|zephyr|actions|docker) ;; *) fail "Input tool must be uv, poetry, zephyr, actions or docker, got '$TOOL'." ;; esac
         DIRECTORY="${DIRECTORY#./}"
         DIRECTORY="${DIRECTORY%/}"
         DIRECTORY="${DIRECTORY:-.}"
@@ -71,7 +71,7 @@ runs:
         if [ "$TOOL" = zephyr ]; then
           # %0A is a new line in an annotation.
           [ -f "$DIRECTORY/VERSION" ] || fail "No VERSION in '$DIRECTORY'. Create $DIRECTORY/VERSION with these lines:%0AVERSION_MAJOR = 0%0AVERSION_MINOR = 0%0APATCHLEVEL = 0%0AVERSION_TWEAK = 0%0A"
-        elif [ "$TOOL" != actions ]; then
+        elif [ "$TOOL" != actions ] && [ "$TOOL" != docker ]; then
           [ -f "$DIRECTORY/pyproject.toml" ] || fail "No pyproject.toml in '$DIRECTORY'."
         fi
 
@@ -81,10 +81,15 @@ runs:
         git checkout --quiet -B "$BRANCH" "$COMMIT"
 
         # For the description of the release pull request.
-        if [ "$TOOL" = zephyr ] || [ "$TOOL" = actions ]; then
+        if [ "$TOOL" = zephyr ] || [ "$TOOL" = actions ] || [ "$TOOL" = docker ]; then
           name="${GITHUB_REPOSITORY##*/}"
           vprefix=true
           tag='v[0-9]+\.[0-9]+\.[0-9]+'
+          if [ "$TOOL" = docker ]; then
+            # The tags of an image are X.Y.Z, without v.
+            vprefix=false
+            tag='[0-9]+\.[0-9]+\.[0-9]+'
+          fi
           # "-": tagpr works from the tags alone; prepare.sh writes VERSION for zephyr.
           file=-
         else
@@ -131,6 +136,9 @@ runs:
           elif [ "$TOOL" = actions ]; then
             echo '1. La CI tourne sur le commit de la fusion, puis le tag `{{.NextVersion}}` et la release GitHub sont créés.'
             echo '2. Le tag de la version majeure (`v1`, par exemple) est déplacé sur ce commit : les projets qui l’appellent prennent la nouvelle version à leur prochain run.'
+          elif [ "$TOOL" = docker ]; then
+            echo '1. L’image est construite et testée.'
+            echo '2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, puis l’image reçoit ce numéro.'
           else
             echo '1. Le paquet est testé et construit.'
             echo '2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, avec la wheel et le sdist.'

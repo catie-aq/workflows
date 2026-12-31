@@ -4,7 +4,7 @@ titre: Action version/tagpr
 
 # Action version/tagpr
 
-Tient à jour la PR de release d'un projet Python, d'une application Zephyr ou d'un dépôt d'actions avec [Songmu/tagpr](https://github.com/Songmu/tagpr) (`plan`), puis pose le tag et crée la release GitHub une fois l'artefact construit (`apply`). Utilisée par les workflows `version-plan` et `version-publish`, et par le job `release` de `internal.yml` pour ce dépôt.
+Tient à jour la PR de release d'un projet Python, d'une application Zephyr, d'un dépôt d'actions ou d'une image Docker avec [Songmu/tagpr](https://github.com/Songmu/tagpr) (`plan`), puis pose le tag et crée la release GitHub une fois l'artefact construit (`apply`). Utilisée par les workflows `version-plan` et `version-publish`, et par le job `release` de `internal.yml` pour ce dépôt.
 
 Fichier : `version/tagpr/action.yml` · Type : action composite
 
@@ -34,7 +34,7 @@ Le job tourne dans un conteneur Python où `git` est disponible, et `pip` pour u
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `mode` | string | `plan` ou `apply` | oui | |
-| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, `zephyr` pour une application Zephyr, ou `actions` pour un dépôt d'actions et de workflows | oui | |
+| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, `zephyr` pour une application Zephyr, `actions` pour un dépôt d'actions et de workflows, ou `docker` pour une image Docker | oui | |
 | `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine | non | `.` |
 | `default-branch` | string | Branche d'où partent les releases | oui | |
 | `commit` | string | Commit de cette branche sur lequel porte le run | oui | |
@@ -52,8 +52,8 @@ Remplies par `plan` quand le commit est la fusion de la PR de release, vides sin
 
 ## Fonctionnement
 
-1. Échec avec un message `::error title=version::` si `mode` ou `tool` a une autre valeur, si `working-directory` n'est pas un chemin relatif simple, ou s'il ne contient pas de `pyproject.toml` (`VERSION` avec `zephyr` ; le message montre alors le fichier à créer ; rien n'est exigé avec `actions`).
-2. Place la copie de travail sur la branche `default-branch`, au commit `commit`, et installe le gestionnaire avec `pip` (rien avec `zephyr` ni `actions`).
+1. Échec avec un message `::error title=version::` si `mode` ou `tool` a une autre valeur, si `working-directory` n'est pas un chemin relatif simple, ou s'il ne contient pas de `pyproject.toml` (`VERSION` avec `zephyr` ; le message montre alors le fichier à créer ; rien n'est exigé avec `actions` ni `docker`).
+2. Place la copie de travail sur la branche `default-branch`, au commit `commit`, et installe le gestionnaire avec `pip` (rien avec `zephyr`, `actions` ni `docker`).
 3. Lance `Songmu/tagpr` (v1.22.0, figée par SHA) dans le mode demandé.
 4. En mode `apply` avec `actions`, déplace le tag majeur (`major_tag.py`).
 5. Met en français les phrases fixes des notes de GitHub.
@@ -64,10 +64,10 @@ Réglages de tagpr, communs à tous les projets et passés par des variables d'e
 | Réglage | Valeur |
 | -------------------- | ---------------------------------------- |
 | Branche de release | `default-branch` |
-| Fichier de version | `pyproject.toml` de `working-directory` ; aucun (`-`) avec `zephyr` et `actions` |
-| Préfixe `v` des tags | aucun pour Python, un tag `v1.2.0` n'est pas reconnu ; `v` avec `zephyr` et `actions`, où `1.2.0` et `sdk-v0.4.1` ne comptent pas |
+| Fichier de version | `pyproject.toml` de `working-directory` ; aucun (`-`) avec `zephyr`, `actions` et `docker` |
+| Préfixe `v` des tags | aucun pour Python et `docker`, un tag `v1.2.0` n'est pas reconnu ; `v` avec `zephyr` et `actions`, où `1.2.0` et `sdk-v0.4.1` ne comptent pas |
 | Commande avant la montée | `prepare.sh` : repart de la pointe de la branche, ajoute `.github/release.yml` s'il manque, puis remet dans `pyproject.toml` la version du dernier tag, ou écrit la nouvelle dans `VERSION` avec `zephyr` |
-| Commande après la montée | `lock_version.py` avec uv : écrit la version dans `uv.lock` ; aucune avec Poetry, `zephyr` ni `actions` |
+| Commande après la montée | `lock_version.py` avec uv : écrit la version dans `uv.lock` ; aucune avec Poetry, `zephyr`, `actions` ni `docker` |
 | Messages de commit | préfixe `chore(release):` |
 
 `prepare.sh` remet la version du dernier tag parce que tagpr la remplace par la suivante. Si le fichier en porte une autre (release fusionnée mais jamais publiée, modification à la main), tagpr ne trouverait rien à remplacer et garderait cette version, quels que soient les labels. Sans aucun tag, le script laisse `pyproject.toml` tel quel : la version du fichier est celle de la première release.
@@ -82,11 +82,15 @@ Hors de la PR de release, une modification de `VERSION` à la main est sans effe
 
 Avec `actions`, la version n'est écrite dans aucun fichier : la PR de release ne contient que la section de `CHANGELOG.md`. Après avoir posé `vX.Y.Z`, `major_tag.py` place le tag majeur (`v1` pour `v1.2.3`) sur le même commit, ou le crée pour une nouvelle version majeure. Il ne le déplace pas si une version plus haute de la même majeure existe : relancer une ancienne release ne fait pas reculer les appelants. Si le déplacement échoue, le job échoue et le relancer suffit.
 
+## Image Docker
+
+Avec `docker`, la version n'existe que dans les tags git `X.Y.Z`, sans `v` : aucun fichier de version n'est lu ni écrit, et la PR de release ne contient que la section de `CHANGELOG.md`. La description annonce que l'image est construite et testée, puis qu'elle reçoit le numéro une fois le tag et la release GitHub créés. L'action ne construit et ne pousse aucune image.
+
 ## PR de release et publication
 
-En mode `plan`, sur un commit ordinaire, tagpr ouvre ou met à jour une PR depuis une branche `tagpr-from-<dernière version>`, avec le label `tagpr`. Elle contient la version dans `pyproject.toml` et `uv.lock` avec uv (dans `VERSION` avec `zephyr`, nulle part avec `actions`), et une section de `CHANGELOG.md` à la racine du dépôt. Les notes viennent de GitHub, à partir des titres des PR. Si le dépôt n'a pas de `.github/release.yml`, la PR y ajoute [le nôtre](release.yml) : il range les PR par niveau (changements incompatibles, nouveautés, corrections) et exclut la PR de release. GitHub le lit sur la branche, donc il compte à partir de la release suivante. Le projet peut le modifier.
+En mode `plan`, sur un commit ordinaire, tagpr ouvre ou met à jour une PR depuis une branche `tagpr-from-<dernière version>`, avec le label `tagpr`. Elle contient la version dans `pyproject.toml` et `uv.lock` avec uv (dans `VERSION` avec `zephyr`, nulle part avec `actions` et `docker`), et une section de `CHANGELOG.md` à la racine du dépôt. Les notes viennent de GitHub, à partir des titres des PR. Si le dépôt n'a pas de `.github/release.yml`, la PR y ajoute [le nôtre](release.yml) : il range les PR par niveau (changements incompatibles, nouveautés, corrections) et exclut la PR de release. GitHub le lit sur la branche, donc il compte à partir de la release suivante. Le projet peut le modifier.
 
-Le titre de la PR est `Release X.Y.Z` (`Release vX.Y.Z` avec `zephyr` et `actions`). La description, en français, donne la version précédente, la liste des changements, les points à vérifier avant de fusionner, ce qui se passe ensuite et la façon de corriger le numéro. Elle nomme le paquet Python, ou le dépôt avec `zephyr` et `actions`. Avec `zephyr`, elle parle du firmware, des fichiers `.hex` et `.bin` et de ne pas modifier `VERSION` à la main. tagpr la réécrit en entier à chaque mise à jour : une modification à la main se perd. GitHub écrit les phrases fixes des notes en anglais (« What's Changed », « Full Changelog ») : `translate.py` les met en français dans la PR et dans la release. Il ne touche pas à `CHANGELOG.md`, où « by » et « in » restent.
+Le titre de la PR est `Release X.Y.Z` (`Release vX.Y.Z` avec `zephyr` et `actions`, `Release X.Y.Z` avec `docker`). La description, en français, donne la version précédente, la liste des changements, les points à vérifier avant de fusionner, ce qui se passe ensuite et la façon de corriger le numéro. Elle nomme le paquet Python, ou le dépôt avec `zephyr`, `actions` et `docker`. Avec `zephyr`, elle parle du firmware, des fichiers `.hex` et `.bin` et de ne pas modifier `VERSION` à la main. tagpr la réécrit en entier à chaque mise à jour : une modification à la main se perd. GitHub écrit les phrases fixes des notes en anglais (« What's Changed », « Full Changelog ») : `translate.py` les met en français dans la PR et dans la release. Il ne touche pas à `CHANGELOG.md`, où « by » et « in » restent.
 
 En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag sur le commit et crée la release GitHub. Un tag déjà posé sur ce commit et une release déjà créée sont acceptés.
 
@@ -111,8 +115,9 @@ En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag su
 - Avec `zephyr`, tagpr rejoue après `prepare.sh` les commits faits à la main sur la PR de release : une modification de `VERSION` y reste si elle ne crée pas de conflit, sans changer le numéro du tag, et la release est refusée.
 - Avec `zephyr`, un fichier `VERSION` incomplet (une ligne `VERSION_MAJOR`, `VERSION_MINOR` ou `PATCHLEVEL` manquante ou en double) donne un run rouge, et pourtant une PR de release dont `VERSION` n'a pas le nouveau numéro. Si elle est fusionnée, la livraison refuse la release. Compléter le fichier sur la branche par défaut.
 - Avec `actions`, déplacer le tag majeur change aussitôt ce que lancent tous les appelants. Une règle qui protège les tags `v*` doit laisser passer l'App SONU PR Bot.
+- Avec `docker`, la « dernière version publiée » de la description ne compte que les tags `X.Y.Z`, alors que tagpr lit aussi les tags sans `v` à un ou deux nombres (`3.14` vaut `3.14.0`). Un tel tag plus haut que la dernière version `X.Y.Z`, ou présent sans aucun tag `X.Y.Z`, sert de base au numéro suivant. Constaté le 31/12/2026 à la lecture du code de tagpr v1.22.1, sans essai.
 - Les tests unitaires sont dans `test_action.py`, `test_write_version.py`, `test_lock_version.py`, `test_major_tag.py` et `test_translate.py`.
 
 Constaté le 16/12/2026 sur le dépôt d'essai : releases publiées avec un projet uv et avec un projet Poetry.
 
-Le mode `actions` est couvert par les tests unitaires, sans release complète à ce jour.
+Les modes `actions` et `docker` sont couverts par les tests unitaires, sans release complète à ce jour.

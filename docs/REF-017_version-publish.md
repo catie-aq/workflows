@@ -21,7 +21,7 @@ date: Décembre 2026
 
 ## Objet
 
-Workflow de la phase `version`, appelé après la livraison : pose le tag sur le commit construit et publie la release GitHub avec ses fichiers. Une release est taguée par [tagpr](https://github.com/Songmu/tagpr), à partir du plan de [`version-plan`](REF-016_version-plan.md), puis les pré-versions qu'elle remplace sont supprimées (une application Zephyr n'en a pas). Une pré-version est créée directement.
+Workflow de la phase `version`, appelé après la livraison : pose le tag sur le commit construit et publie la release GitHub, avec ses fichiers s'il y en a. Une release est taguée par [tagpr](https://github.com/Songmu/tagpr), à partir du plan de [`version-plan`](REF-016_version-plan.md), puis, pour un projet Python, les pré-versions qu'elle remplace sont supprimées. Une pré-version est créée directement. Une image Docker (`tool: docker`) a une release sans fichier joint.
 
 Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) et [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md). Un pipeline libre (REF-002) peut l'appeler après sa propre livraison.
 
@@ -55,11 +55,11 @@ L'appelant accorde `contents: read`. Les écritures passent par le jeton de l'Ap
 | `kind` | string | `release` ou `prerelease`, sortie de `version-plan` | oui | |
 | `version` | string | Version à publier, sortie de `version-plan` ; c'est le nom du tag | oui | |
 | `plan` | string | Sortie `plan` de `version-plan`, pour une release | non | `""` |
-| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, ou `zephyr` pour une application Zephyr | oui | |
-| `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine | non | `.` |
+| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, `zephyr` pour une application Zephyr, ou `docker` pour une image Docker | oui | |
+| `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine ; `.` pour une image Docker | non | `.` |
 | `commit` | string | Commit construit, qui reçoit le tag | oui | |
 | `default-branch` | string | Branche par défaut du dépôt | oui | |
-| `artifact` | string | Artefact du run dont les fichiers sont joints à la release GitHub | oui | |
+| `artifact` | string | Artefact du run dont les fichiers sont joints à la release GitHub ; vide pour une release sans fichier | non | `""` |
 
 # Secrets
 
@@ -81,10 +81,10 @@ Job `publish` (runner `sonu-github-arc`, conteneur `python:3.12`, délai de 15 m
 1. Échec si la clé de l'App est vide. Le message rappelle qu'une PR de fork ou de Dependabot ne la reçoit jamais.
 2. `actions/create-github-app-token@v3` crée un jeton limité au dépôt appelant : `contents` et `pull-requests` en écriture, `issues` en lecture. S'il échoue, une étape dit de vérifier l'installation de l'App et le partage de la variable.
 3. `actions/checkout@v4` au commit `commit`, avec tout l'historique, sans conserver les identifiants.
-4. `actions/download-artifact@v4` : fichiers de l'artefact `artifact`, dans `.release-files`. Si l'artefact manque ou a expiré, le job s'arrête ici, avant le tag.
+4. `actions/download-artifact@v4` : fichiers de l'artefact `artifact`, dans `.release-files`. Étape sautée si `artifact` est vide. Si l'artefact manque ou a expiré, le job s'arrête ici, avant le tag.
 5. Pour une release, action [`version/tagpr`](../version/tagpr/README.md), mode `apply` : pose le tag sur `commit` et crée la release GitHub, avec des notes générées par GitHub.
-6. `softprops/action-gh-release` (v3.0.6, figée par SHA) : joint les fichiers à la release GitHub `version`. Pour une pré-version, crée aussi le tag sur `commit` et la release, marquée pré-release. Échec si aucun fichier ne correspond.
-7. Pour une release, sauf avec `tool: zephyr`, action [`version/prerelease`](../version/prerelease/README.md), mode `clean` : supprime les pré-versions de numéro inférieur ou égal à celui de la release.
+6. `softprops/action-gh-release` (v3.0.6, figée par SHA) : joint les fichiers à la release GitHub `version`. Pour une pré-version, crée aussi le tag sur `commit` et la release, marquée pré-release. Échec si aucun fichier ne correspond. Étape sautée si `artifact` est vide : la release est alors celle créée par tagpr.
+7. Pour une release, avec `tool: uv` ou `poetry` seulement, action [`version/prerelease`](../version/prerelease/README.md), mode `clean` : supprime les pré-versions de numéro inférieur ou égal à celui de la release.
 
 # Dépendances
 
@@ -96,6 +96,7 @@ Job `publish` (runner `sonu-github-arc`, conteneur `python:3.12`, délai de 15 m
 - Le jeton de l'App, en écriture sur le contenu et les PR du dépôt, est transmis à deux actions tierces : `Songmu/tagpr` (dans `version/tagpr`) et `softprops/action-gh-release`. Les deux sont figées par SHA. Lire leur code avant de changer de version.
 - Le tag d'une release est posé après le téléchargement des fichiers et avant leur ajout à la release. Si cet ajout échoue, la release GitHub existe sans tous ses fichiers : relancer les jobs en échec la complète. Un fichier déjà publié n'est jamais remplacé ; s'il est incomplet, le supprimer de la release avant de relancer. Un tag déjà posé sur le même commit est accepté.
 - Une release plus récente publiée entre-temps bloque la relance de l'ancienne : tagpr échoue avec `base tag changed from`.
+- Avec `artifact` vide, aucun fichier n'est joint et le job réussit : un projet qui publie des fichiers doit donner le nom de son artefact. Une pré-version n'est alors pas créée, puisque sa release vient de l'étape sautée.
 - L'artefact vient du même run, et `delivery-python` comme `delivery-zephyr` le conservent 7 jours. Au-delà, le téléchargement échoue et il faut relancer tous les jobs. Si la release a déjà une partie de ses fichiers, les supprimer d'abord : ils viennent de l'ancienne construction et ne seraient pas remplacés.
 
 Constaté le 16/12/2026 sur le dépôt d'essai : fichiers joints à une release et à une pré-version ; run complet d'une release déjà publiée relancé, fichiers inchangés ; même relance avec une wheel manquante, wheel ajoutée et sdist inchangé ; tag accepté sur un commit qui modifie `.github/workflows/`, sans la permission `workflows`.

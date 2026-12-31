@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 HERE = Path(__file__).parent
+WORKFLOWS = HERE.parents[1] / ".github" / "workflows"
 ACTION = yaml.safe_load((HERE / "action.yml").read_text())
 STEPS = {step["name"]: step for step in ACTION["runs"]["steps"]}
 SCRIPT = STEPS["Prepare the repository"]["run"]
@@ -143,7 +144,8 @@ def test_the_tagpr_file_of_the_project_is_ignored():
 
 
 @pytest.mark.parametrize(
-    ("tool", "directory"), [("uv", "."), ("zephyr", "app"), ("actions", ".")]
+    ("tool", "directory"),
+    [("uv", "."), ("zephyr", "app"), ("actions", "."), ("docker", ".")],
 )
 def test_tagpr_has_no_setting_to_write_to_its_file(repo, tool, directory):
     # tagpr creates the file of `config` when one of these three is empty.
@@ -240,3 +242,57 @@ def test_prepare_changes_no_version_for_a_repository_of_actions(repo):
         check=True,
     )
     assert git(repo, "status", "--porcelain").split() == ["A", ".github/release.yml"]
+
+
+def test_a_docker_image_is_released_from_its_tags(repo):
+    for tag in ("3.12-old", "3.14", "3.14.1", "v9.0.0"):
+        git(repo, "tag", tag)
+    (repo / "pyproject.toml").unlink()
+    result, outputs = settings(repo, "docker", ".")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert outputs["file"] == "-"
+    assert outputs["vprefix"] == "false"
+    assert outputs["last"] == "3.14.1"
+    assert "lock" not in outputs
+    assert not (repo.parent / "pip.log").exists()
+    text = description(outputs)
+    assert "1. L’image est construite et testée." in text
+    assert (
+        "2. Le tag `{{.NextVersion}}` et la release GitHub sont créés, "
+        "puis l’image reçoit ce numéro." in text
+    )
+    assert ".hex" not in text and "wheel" not in text and ".dev" not in text
+
+
+def test_prepare_changes_no_version_for_a_docker_image(repo):
+    git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+    subprocess.run(
+        ["sh", str(HERE / "prepare.sh"), "docker", "."],
+        cwd=repo,
+        env={
+            "PATH": os.environ["PATH"],
+            "TAGPR_RELEASE_BRANCH": "main",
+            "TAGPR_CURRENT_VERSION": "3.14.1",
+            "TAGPR_NEXT_VERSION": "3.14.2",
+        },
+        check=True,
+    )
+    assert git(repo, "status", "--porcelain").split() == ["A", ".github/release.yml"]
+
+
+def test_only_python_has_development_versions():
+    plan = yaml.safe_load((WORKFLOWS / "version-plan.yml").read_text())["jobs"]
+    steps = plan["labels"]["steps"] + plan["release"]["steps"]
+    found = [
+        s["with"]["prereleases"] for s in steps if "prereleases" in s.get("with", {})
+    ]
+    python_only = """${{ contains(fromJSON('["uv", "poetry"]'), inputs.tool) }}"""
+    assert found == [python_only] * 2
+
+
+def test_a_release_without_files_skips_them():
+    workflow = yaml.safe_load((WORKFLOWS / "version-publish.yml").read_text())
+    steps = workflow["jobs"]["publish"]["steps"]
+    by_name = {s["name"]: s for s in steps}
+    for name in ("Download the files", "Attach the files, create the prerelease"):
+        assert by_name[name]["if"] == "inputs.artifact != ''"
