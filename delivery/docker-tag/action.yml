@@ -1,0 +1,32 @@
+name: docker-tag
+description: Add the tag X.Y.Z to an image already pushed as sha-<commit>, without replacing a published version.
+
+# Expects Docker to be logged in to the registry and buildx to be set up.
+# Nothing is built and the event is never read.
+
+inputs:
+  image:
+    description: Image name without tag, for example ghcr.io/<owner>/<repo>
+    required: true
+  source-tag:
+    description: Tag already pushed, sha-<commit>
+    required: true
+  version:
+    description: Version to add as a tag, X.Y.Z
+    required: true
+  commit:
+    description: Commit the image was built from, compared to its revision label
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Add the version tag to the image
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        IMAGE: ${{ inputs.image }}
+        SOURCE_TAG: ${{ inputs.source-tag }}
+        VERSION: ${{ inputs.version }}
+        COMMIT: ${{ inputs.commit }}
+      run: bash "$ACTION_PATH/tag.sh"

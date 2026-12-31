@@ -4,7 +4,7 @@ name: internal
 # part of the repository as a project would use it; sections are independent
 # jobs, so one failure does not hide the others.
 # - lint: structure rules (scripts/lint_structure.py and its tests, deploy/
-#   and doc/ tests), actionlint
+#   delivery/ and doc/ tests), actionlint
 # - ci: pipeline-ci on this repository
 # - python: pipeline-python-ci on the uv and poetry fixtures, python-ci with a
 #   locked uv.lock, delivery-python (wheel and sdist) on a uv and a poetry package, a build
@@ -100,7 +100,7 @@ jobs:
         # Needed by the tests of deploy/helm-setup/chart-args.sh.
         run: apt-get update -qq && apt-get install -y -qq jq
       - name: Test the structure lint
-        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ zephyr/ -q
+        run: uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ delivery/ doc/ ros/ zephyr/ -q
       - name: Check the structure rules
         run: uv run scripts/lint_structure.py
       - name: Check the gates of internal.yml

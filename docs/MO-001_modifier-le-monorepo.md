@@ -87,7 +87,7 @@ Une correction de doc seule suit les mêmes étapes, sans l'étape des tests.
 6. Vérifier en local :
 
    ```bash
-   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ doc/ ros/ zephyr/ -q
+   uv run --with pytest --with 'pyyaml>=6' pytest scripts/ version/ deploy/ delivery/ doc/ ros/ zephyr/ -q
    uv run scripts/lint_structure.py
    uvx --from actionlint-py actionlint
    uvx pre-commit run --all-files
