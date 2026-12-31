@@ -20,7 +20,7 @@ trap 'rm -f "$errors"' EXIT
 if ! image=$(docker buildx imagetools inspect "$target" --format '{{json .Image}}' 2>"$errors"); then
   error=$(<"$errors")
   # Only a missing tag may be created: any other failure says nothing about it.
-  if [[ "$error" != *": not found" ]]; then
+  if [[ "$error" != *"$target: not found" ]]; then
     fail "Could not read $target: ${error//$'\n'/ }"
   fi
   docker buildx imagetools create --tag "$target" "$IMAGE:$SOURCE_TAG" ||
