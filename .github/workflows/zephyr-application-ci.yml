@@ -40,6 +40,11 @@ on:
         type: string
         required: false
         default: ""
+      sysbuild:
+        description: Build with sysbuild (MCUboot, network core); false leaves the choice to the SDK, and the nRF Connect SDK uses sysbuild
+        type: boolean
+        required: false
+        default: false
     secrets:
       CI_6TRON_ZEPHYR_RO:
         description: Read-only token for the private catie-aq repositories of the west manifest
@@ -111,4 +116,5 @@ jobs:
           application: ${{ env.PROJECT }}/${{ inputs.application }}
           board: ${{ inputs.board }}
           blobs: ${{ inputs.blobs }}
+          sysbuild: ${{ inputs.sysbuild }}
           signing-key: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}

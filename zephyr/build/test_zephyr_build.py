@@ -73,7 +73,13 @@ def key_file(app: Path) -> Path:
     return app.parent / "temp" / "mcuboot-signing-key.pem"
 
 
-def build(app: Path, version: str = "", require_key: str = "false", key: str = ""):
+def build(
+    app: Path,
+    version: str = "",
+    require_key: str = "false",
+    key: str = "",
+    sysbuild: str = "false",
+):
     """Run the check then west build, as the action does."""
     root = app.parent
     env = {
@@ -86,6 +92,7 @@ def build(app: Path, version: str = "", require_key: str = "false", key: str = "
         "REQUIRE_SIGNING_KEY": require_key,
         "SIGNING_KEY": key,
         "BOARD": "",
+        "SYSBUILD": sysbuild,
     }
     for name in (CHECK, "west build"):
         result = subprocess.run(
@@ -309,19 +316,47 @@ def test_a_build_that_is_not_a_release_is_not_checked(app):
     assert west_args(app) == expected_args(app, ".")
 
 
-def test_the_defaults_keep_the_west_arguments(app):
+@pytest.mark.parametrize(
+    ("sysbuild", "option"), [("true", ["--sysbuild"]), ("false", [])]
+)
+def test_sysbuild_is_only_asked_by_the_input(app, sysbuild, option):
+    """The key is given in both cases: the SDK of Nordic uses sysbuild unasked."""
     (app / "sysbuild.conf").write_text(
         SIGNED + 'SB_CONFIG_BOOT_SIGNATURE_KEY_FILE="k.pem"\n'
     )
-    result = build(app)
+    result = build(app, sysbuild=sysbuild)
     assert result.returncode == 0, result.stdout + result.stderr
     assert west_args(app) == expected_args(
         app,
-        "--sysbuild",
+        *option,
         ".",
         "--",
         '-DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="/mcuboot/root-rsa-2048.pem"',
     )
+
+
+def test_sysbuild_does_not_need_a_sysbuild_conf(app):
+    result = build(app, sysbuild="true")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert west_args(app) == expected_args(app, "--sysbuild", ".")
+
+
+@pytest.mark.parametrize("used", [True, False])
+def test_a_sysbuild_conf_left_aside_is_reported(app, used):
+    (app / "sysbuild.conf").write_text(SIGNED)
+    if used:
+        (app.parent / "fake" / "domains.yaml").touch()
+    result = build(app)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert ("::notice title=zephyr-build::" in result.stdout) is not used
+
+
+@pytest.mark.parametrize("value", ["", "TRUE", "yes"])
+def test_another_value_of_sysbuild_is_refused(app, value):
+    result = build(app, sysbuild=value)
+    assert result.returncode == 1
+    assert "sysbuild must be true or false" in result.stdout
+    assert west_args(app) == []
 
 
 def test_the_check_comes_before_any_west_call(app):
@@ -334,6 +369,8 @@ def test_the_check_comes_before_any_west_call(app):
             STEPS[name]["env"]["REQUIRE_SIGNING_KEY"]
             == "${{ inputs.require-signing-key }}"
         )
+        assert STEPS[name]["env"]["SYSBUILD"] == "${{ inputs.sysbuild }}"
+    assert ACTION["inputs"]["sysbuild"]["default"] == "false"
     assert ACTION["inputs"]["version"]["default"] == ""
     assert ACTION["inputs"]["require-signing-key"]["default"] == "false"
 

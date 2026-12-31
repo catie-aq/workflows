@@ -37,6 +37,11 @@ on:
         type: string
         required: false
         default: ""
+      sysbuild:
+        description: Build with sysbuild (MCUboot, network core); false leaves the choice to the SDK, and the nRF Connect SDK uses sysbuild
+        type: boolean
+        required: false
+        default: false
       version:
         description: Version being released (vX.Y.Z), held by the VERSION file of the application
         type: string
@@ -101,6 +106,7 @@ jobs:
           application: ${{ env.PROJECT }}/${{ inputs.application }}
           board: ${{ inputs.board }}
           blobs: ${{ inputs.blobs }}
+          sysbuild: ${{ inputs.sysbuild }}
           signing-key: ${{ secrets.MCUBOOT_SIGNATURE_KEY }}
           version: ${{ inputs.version }}
           require-signing-key: "true"
