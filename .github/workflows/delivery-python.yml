@@ -61,7 +61,7 @@ jobs:
       artifact: ${{ inputs.version != '' && env.ARTIFACT_NAME || '' }}
     steps:
       - name: Checkout the commit to build
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit }}
           persist-credentials: false
@@ -77,7 +77,7 @@ jobs:
 
       - name: Upload the artifacts
         if: inputs.version != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT_NAME }}
           overwrite: true

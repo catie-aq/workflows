@@ -95,7 +95,7 @@ jobs:
     container:
       image: python:3.12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install uv
         run: pip install --no-cache-dir --quiet uv
       - name: Install jq
@@ -121,7 +121,7 @@ jobs:
     outputs:
       run: ${{ steps.select.outputs.run }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # The merge commit of a pull request and its first parent, the base.
           fetch-depth: 2
@@ -192,7 +192,7 @@ jobs:
     container:
       image: python:3.12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Local path: tests the python/build of the pull request. The files say
       # 0.1.0, the action is asked for 9.9.9 without set-version: it must fail.
       - name: Build with a version the files do not carry
@@ -311,7 +311,7 @@ jobs:
     runs-on: sonu-github-arc
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: firmware-v1.2.3
           path: firmware
@@ -337,7 +337,7 @@ jobs:
     env:
       CMAKE_PREFIX_PATH: /opt/toolchains
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./zephyr/init
         with:
           # The workspace is then zephyr/fixtures, in the checkout of the job.
@@ -433,7 +433,7 @@ jobs:
     container:
       image: python:3.12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Update the manifest
         id: update
         uses: ./zephyr/manifest-update
@@ -458,7 +458,7 @@ jobs:
           fi
       # The manifest that the action is for: every revision is made old, so all
       # of them must be found again, private repositories included.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: catie-aq/zephyr_6tron-manifest
           path: 6tron-manifest
@@ -664,7 +664,7 @@ jobs:
       EXPECTED: ghcr.io/catie-aq/workflows:${{ needs.service-delivery.outputs.image-tag }}
       RELEASE: ci-deploy-helm-${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./deploy/helm-setup
         with:
           kubeconfig: ${{ secrets.KUBECONFIG }}
@@ -699,7 +699,7 @@ jobs:
       # Fake text passed by service-pipeline-chart in ui.message.
       EXPECTED_MESSAGE: pipeline "chart", it's fine
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./deploy/helm-setup
         with:
           kubeconfig: ${{ secrets.KUBECONFIG }}
@@ -732,7 +732,7 @@ jobs:
     container:
       image: ubuntu:24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # No cluster: the chart is only rendered.
       - uses: ./deploy/helm-setup
         with:
@@ -791,7 +791,7 @@ jobs:
     env:
       RUN_ID: ${{ github.run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./deploy/helm-setup
         with:
           kubeconfig: ${{ secrets.KUBECONFIG }}
@@ -834,7 +834,7 @@ jobs:
     runs-on: sonu-github-arc
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build the healthy image
         id: healthy
         uses: ./delivery/docker-build
@@ -943,7 +943,7 @@ jobs:
       EXPECTED: ${{ github.sha }}
     steps:
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -997,9 +997,9 @@ jobs:
       VERSION: 0.0.${{ github.run_number }}
       COMMIT: ${{ github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -1065,7 +1065,7 @@ jobs:
     container:
       image: ghcr.io/catie-aq/doc_latex-template_config:sha-6d56c414fff4d8801cd7eea2d5d89753d4c1e29b
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Compile a document with a Mermaid diagram
         id: build
         uses: ./doc/build
@@ -1139,7 +1139,7 @@ jobs:
     container:
       image: ros:jazzy-ros-base
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare the workspace
         uses: ./ros/setup
         with:
@@ -1317,12 +1317,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Download the reports of the workspace
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ros-test-reports-jazzy-ros-fixtures-workspace
           path: reports-workspace
       - name: Download the reports of the minimal workspace
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ros-test-reports-jazzy-ros-fixtures-minimal
           path: reports-minimal
@@ -1434,7 +1434,7 @@ jobs:
     container:
       image: python:3.12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Write the report
         id: report
@@ -1488,7 +1488,7 @@ jobs:
         run: |
           echo "::error title=version::No token for the App SONU PR Bot: check that it is installed on this repository, and that the variable SONU_PR_BOT_CLIENT_ID and the secret SONU_PR_BOT_PRIVATE_KEY are shared with it."
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
