@@ -397,7 +397,7 @@ Avec `pipeline-zephyr-artifact-release`, le firmware d'une application sort quan
 
 1. Demander à un propriétaire de l'organisation d'installer l'App SONU PR Bot sur le dépôt et de partager avec lui la variable `SONU_PR_BOT_CLIENT_ID` et le secret `SONU_PR_BOT_PRIVATE_KEY`, comme pour un paquet Python (« Publier des versions d'un paquet Python », étape 1).
 
-2. Si l'application signe avec MCUboot, créer dans le dépôt le secret `MCUBOOT_SIGNATURE_KEY` avec la clé privée (PEM) qui signe les versions actuelles. Sans lui, la livraison s'arrête. MCUboot doit être activé dans le `sysbuild.conf` de l'application : la clé n'est pas transmise à un build sans ce fichier. Ne créer ce secret qu'au moment de passer à ce pipeline : une personne qui peut pousser une branche peut modifier le fichier de workflow et lire les secrets du dépôt, cette clé comprise.
+2. Si l'application signe avec MCUboot, créer dans le dépôt le secret `MCUBOOT_SIGNATURE_KEY` avec la clé privée (PEM) qui signe les versions actuelles. Sans lui, la livraison s'arrête. MCUboot doit être activé dans le `sysbuild.conf` de l'application : la clé n'est pas transmise à un build sans ce fichier. Poser aussi `sysbuild: true` dans le fichier du projet (étape 5), sauf avec le nRF Connect SDK, qui utilise sysbuild sans qu'on le demande. Ne créer ce secret qu'au moment de passer à ce pipeline : une personne qui peut pousser une branche peut modifier le fichier de workflow et lire les secrets du dépôt, cette clé comprise.
 
 3. Vérifier le fichier `VERSION` dans le dossier de l'application, sous la forme exacte de Zephyr, avec les espaces autour du `=` et la ligne `VERSION_TWEAK` :
 
@@ -433,7 +433,7 @@ Avec `pipeline-zephyr-artifact-release`, le firmware d'une application sort quan
        secrets: inherit
    ```
 
-   Les entrées `board`, `blobs`, `zephyr-image-tag` et `working-directory` sont celles de `pipeline-zephyr-ci`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
+   Les entrées `board`, `blobs`, `sysbuild`, `zephyr-image-tag` et `working-directory` sont celles de `pipeline-zephyr-ci`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
 
 6. Ouvrir la PR. Le pipeline lui donne le label `patch`.
 
@@ -776,7 +776,7 @@ Après le run, le résumé donne les tests et la couverture par paquet. Les rapp
 | `number / docker-version`, « is already published from another commit » | message du job | ce numéro est déjà pris sur GHCR par une autre image, qui n'est pas remplacée ; fusionner une PR pour sortir le numéro suivant |
 | `delivery / build`, « VERSION holds … » | message du job | `VERSION` modifié à la main sur la PR de release, ou label changé juste avant la fusion (voir « Publier un firmware Zephyr ») |
 | `delivery / build`, « not signed with the MCUboot development key » | message du job | secret `MCUBOOT_SIGNATURE_KEY` absent, ou `secrets: inherit` oublié |
-| `delivery / build`, « is not signed with MCUBOOT_SIGNATURE_KEY » | image nommée dans le message | MCUboot activé ailleurs que dans le `sysbuild.conf` de l'application, ou secret `MCUBOOT_SIGNATURE_KEY` absent |
+| `delivery / build`, « is not signed with MCUBOOT_SIGNATURE_KEY » | image nommée dans le message | MCUboot activé ailleurs que dans le `sysbuild.conf` de l'application, entrée `sysbuild` absente, ou secret `MCUBOOT_SIGNATURE_KEY` absent |
 | `version / release`, « No VERSION in … » | message du job | fichier `VERSION` absent du dossier de l'application |
 | `chart / render` | message de Helm dans le log du job | chart cassé, `values-file` ou dossier du chart absent, `chart-repository` ou `chart-version` incorrect |
 | `chart / render`, chart qui exige une CRD | message du chart (`fail`) dans le log du job | le chart teste `.Capabilities.APIVersions` pour une API de CRD, que le rendu sans cluster ne connaît pas ; le job `chart` ne peut pas être désactivé, il faut retirer ce test du chart ou le rendre facultatif |

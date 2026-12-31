@@ -34,6 +34,7 @@ Fichier : `.github/workflows/zephyr-application-ci.yml` · Déclencheur : `workf
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | Module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
+| `sysbuild` | boolean | `true` pour compiler avec sysbuild (MCUboot, cœur radio) ; `false` laisse le choix au SDK, et le nRF Connect SDK utilise sysbuild sans qu'on le demande | non | `false` |
 
 # Secrets
 
@@ -62,7 +63,7 @@ Aucune.
 
 # Signature MCUboot
 
-Une application qui a un `sysbuild.conf` est compilée avec sysbuild (MCUboot compris), sans entrée à poser ; sans ce fichier, elle est compilée seule. La clé déclarée dans `<application>/sysbuild.conf` (`SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`) n'est jamais lue dans le dépôt :
+Une application est compilée avec sysbuild (MCUboot compris) si le projet pose `sysbuild: true`, ou si son SDK le fait sans qu'on le demande : c'est le cas du nRF Connect SDK. Sinon, elle est compilée seule, même avec un `sysbuild.conf`, et une notice du run le signale. C'est le comportement de l'ancien `zephyr_workflows`, où le projet passait `--sysbuild`. La clé déclarée dans `<application>/sysbuild.conf` (`SB_CONFIG_BOOT_SIGNATURE_KEY_FILE`) n'est jamais lue dans le dépôt :
 
 - si le projet a un secret `MCUBOOT_SIGNATURE_KEY`, le build signe avec cette clé, écrite dans un fichier temporaire supprimé en fin d'étape ;
 - sinon, si `sysbuild.conf` déclare une clé, le build signe avec la clé de développement de MCUboot du type de signature déclaré (`root-ec-p256.pem`, `root-ed25519.pem` ou `root-rsa-2048.pem`).

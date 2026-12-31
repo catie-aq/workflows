@@ -80,6 +80,7 @@ Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, u
 | `application` | string | `application` : dossier de l'application, relatif à `working-directory` ; requis pour ce type | non | `""` |
 | `board` | string | `application` : carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | `application` : module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
+| `sysbuild` | boolean | `application` : `true` pour compiler avec sysbuild (MCUboot, cœur radio) ; `false` laisse le choix au SDK, et le nRF Connect SDK utilise sysbuild sans qu'on le demande | non | `false` |
 | `boards` | string | `driver` : cartes, séparées par des virgules | non | `zest_core_stm32l4a6rg` |
 | `zephyr-modules` | string | `driver` : modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules | non | `hal_stm32` |
 | `samples-path` | string | `driver` : dossier des samples, relatif à `working-directory` | non | `samples` |
@@ -110,7 +111,7 @@ Aiguille sur `kind`, avec un job par variante, appelé en chemin local :
 
 | `kind` | Workflow appelé | Entrées transmises |
 | ------------ | -------------------- | ---------------------------------------- |
-| `application` | [`zephyr-application-ci`](REF-012_zephyr-application-ci.md) | `working-directory`, `zephyr-image-tag`, `application`, `board`, `blobs` |
+| `application` | [`zephyr-application-ci`](REF-012_zephyr-application-ci.md) | `working-directory`, `zephyr-image-tag`, `application`, `board`, `blobs`, `sysbuild` |
 | `driver` | [`zephyr-driver-ci`](REF-013_zephyr-driver-ci.md) | `working-directory`, `zephyr-image-tag`, `boards`, `zephyr-modules`, `samples-path` |
 | `board` | [`zephyr-board-ci`](REF-025_zephyr-board-ci.md) | `working-directory`, `zephyr-image-tag` |
 | `shield` | [`zephyr-shield-ci`](REF-026_zephyr-shield-ci.md) | `working-directory`, `zephyr-image-tag`, `sample`, `dependencies` |
