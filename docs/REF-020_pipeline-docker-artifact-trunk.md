@@ -112,5 +112,5 @@ Concurrence :
 - Un push de plusieurs commits lance un seul run : seul le dernier commit a son image. C'est le cas d'une fusion par rebase.
 - Un lancement manuel ou un run relancé sur la branche par défaut reconstruit l'image et remplace celle du tag `sha-<commit>`. Le code est le même, mais l'image de base a pu changer entre-temps.
 - Deux appels dans le même fichier ont deux `target` différents. Avec le même, ils s'annuleraient sur une pull request et publieraient sous le même tag.
-- Le seul tag est `sha-<commit>`, suivi de `-<target>` s'il y en a un. Il n'y a ni `latest`, ni tag de branche, ni version numérotée.
+- Le seul tag est `sha-<commit>`, suivi de `-<target>` s'il y en a un. Il n'y a ni `latest`, ni tag de branche, ni version numérotée. Pour publier des versions, utiliser [`pipeline-docker-artifact-release`](REF-030_pipeline-docker-artifact-release.md).
 - Le test de démarrage ne vérifie que ce que le `healthcheck` interroge. Ses limites sont dans [`delivery-docker`](REF-009_delivery-docker.md).

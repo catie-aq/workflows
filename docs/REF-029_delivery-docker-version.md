@@ -22,6 +22,8 @@ date: Décembre 2026
 
 Workflow de la phase `delivery`, sans thématique : ajoute le tag de version `X.Y.Z` à une image déjà poussée sur GHCR sous `sha-<commit>`, sans la reconstruire. Une version déjà publiée n'est jamais remplacée.
 
+Il est appelé par le job `number` de [`pipeline-docker-artifact-release`](REF-030_pipeline-docker-artifact-release.md), après la pose du tag git. Un pipeline libre (REF-002) peut l'appeler après sa propre livraison.
+
 Fichier : `.github/workflows/delivery-docker-version.yml` · Déclencheur : `workflow_call` · Runner : `sonu-github-arc`
 
 # Utilisation
@@ -79,7 +81,7 @@ Job `docker-version` (runner `sonu-github-arc`, sans conteneur, permissions `con
 # Points d'attention
 
 - L'image `<image>:<source-tag>` doit déjà être sur GHCR : ce workflow ne construit rien.
-- Le workflow n'a pas de groupe `concurrency`. `docker-tag` lit la version puis la pose : deux runs qui posent en même temps la même version pour deux commits différents ne sont pas départagés. C'est à l'appelant de les faire passer l'un après l'autre.
+- Le workflow n'a pas de groupe `concurrency`. `docker-tag` lit la version puis la pose : deux runs qui posent en même temps la même version pour deux commits différents ne sont pas départagés. C'est à l'appelant de les faire passer l'un après l'autre. `pipeline-docker-artifact-release` le fait : sur la branche par défaut, un seul run tourne à la fois.
 - Sur GHCR, supprimer un tag supprime l'image avec tous ses tags : supprimer `X.Y.Z` supprime aussi `sha-<commit>`.
 
 # Tests

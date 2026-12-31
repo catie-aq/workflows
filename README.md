@@ -15,7 +15,8 @@ Les pipelines s'appellent en `@v1` : les corrections et les ajouts compatibles a
 | un service Python en conteneur, déployé avec Helm à chaque commit de `main` | [`pipeline-python-service-trunk`](docs/REF-006_pipeline-python-service-trunk.md) |
 | un service en conteneur d'une autre technologie, déployé avec Helm | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) |
 | un logiciel tiers installé par un chart Helm, sans image à construire | [`pipeline-service-trunk`](docs/REF-005_pipeline-service-trunk.md) avec `build-image: false` |
-| une image Docker utilisée par d'autres projets | [`pipeline-docker-artifact-trunk`](docs/REF-020_pipeline-docker-artifact-trunk.md) |
+| une image Docker utilisée par d'autres projets, publiée à chaque push sur `main` | [`pipeline-docker-artifact-trunk`](docs/REF-020_pipeline-docker-artifact-trunk.md) |
+| une image Docker publiée avec un numéro de version | [`pipeline-docker-artifact-release`](docs/REF-030_pipeline-docker-artifact-release.md) |
 | une application, un driver, une carte ou un shield Zephyr, sans livraison | [`pipeline-zephyr-ci`](docs/REF-011_pipeline-zephyr-ci.md) |
 | une application Zephyr dont le firmware est publié avec un numéro de version | [`pipeline-zephyr-artifact-release`](docs/REF-027_pipeline-zephyr-artifact-release.md) |
 | un dépôt de documents Markdown à compiler en PDF | [`pipeline-doc-artifact-trunk`](docs/REF-021_pipeline-doc-artifact-trunk.md) |
@@ -57,10 +58,10 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 
 | Code | Document | Révision |
 | ------- | ---------------------------------------- | ----- |
-| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.4 |
+| [GU-001](docs/GU-001_adopter-un-pipeline.md) | Adopter un pipeline dans un projet | 0.5 |
 | [MO-001](docs/MO-001_modifier-le-monorepo.md) | Modifier le dépôt des workflows | 0.5 |
 | [REF-001](docs/REF-001_catalogue.md) | Catalogue des pipelines, workflows et actions | 0.5 |
-| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.5 |
+| [REF-002](docs/REF-002_modele-pipelines.md) | Modèle pipeline, workflow, action | 0.6 |
 | [REF-003](docs/REF-003_pipeline-ci.md) | Pipeline ci | 0.2 |
 | [REF-004](docs/REF-004_pipeline-python-ci.md) | Pipeline Python ci | 0.2 |
 | [REF-005](docs/REF-005_pipeline-service-trunk.md) | Pipeline service-trunk | 0.3 |
@@ -88,6 +89,7 @@ Toute la doc est dans `docs/`, un document par fichier, au format des documents 
 | [REF-027](docs/REF-027_pipeline-zephyr-artifact-release.md) | Pipeline Zephyr artifact-release | 0.2 |
 | [REF-028](docs/REF-028_delivery-zephyr.md) | Workflow `delivery-zephyr` | 0.1 |
 | [REF-029](docs/REF-029_delivery-docker-version.md) | Workflow `delivery-docker-version` | 0.1 |
+| [REF-030](docs/REF-030_pipeline-docker-artifact-release.md) | Pipeline docker-artifact-release | 0.1 |
 
 REF-001 est la source de vérité de l'état du dépôt ; les autres documents y renvoient. Chaque action composite a sa fiche à côté de son code, dans `<domaine>/<action>/README.md`.
 

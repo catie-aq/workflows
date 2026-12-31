@@ -205,7 +205,7 @@ Les essais s'arrêtent aux fichiers publiés : aucun n'a été installé sur une
 - Une personne qui peut pousser une branche dans le dépôt peut y modifier le fichier de workflow et lire les secrets du dépôt, clé de production comprise. Ne créer `MCUBOOT_SIGNATURE_KEY` qu'au moment de passer à ce pipeline.
 - La CI construit avec la clé de développement. Une clé de production qui ne convient pas au type de signature déclaré ne se voit qu'à la release.
 - Le code fusionné sur la branche par défaut (CMake, Kconfig) tourne à côté de la clé de production pendant la livraison. Il se relit avant la fusion.
-- Une application par dépôt : le tag, le numéro et le nom de l'artefact ne permettent pas d'en publier plusieurs. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, Python ou Zephyr : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
+- Une application par dépôt : le tag, le numéro et le nom de l'artefact ne permettent pas d'en publier plusieurs. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, Python, Zephyr ou Docker : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
 - Seuls les fichiers `.hex` et `.bin` sont publiés (ni `.elf`, ni `.uf2`).
 - Après une release qui n'a pas pu être construite, la PR de release suivante a une section en double dans `CHANGELOG.md`. La retirer à la main, juste avant de fusionner.
 - Les modes `plan` et `apply` de tagpr sont expérimentaux, et les limites du calcul des numéros sont les mêmes que pour Python (REF-018, Points d'attention).

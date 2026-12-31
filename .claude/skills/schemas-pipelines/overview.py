@@ -30,6 +30,7 @@ PIPELINES = {
     "pipeline-docker-artifact-trunk": ("docker", "image Docker"),
     "pipeline-python-artifact-release": ("python", "paquet Python versionné"),
     "pipeline-zephyr-artifact-release": ("zephyr", "firmware Zephyr versionné"),
+    "pipeline-docker-artifact-release": ("docker", "image Docker versionnée"),
     "pipeline-service-trunk": ("helm", "service déployé"),
     "pipeline-python-service-trunk": ("python", "service Python déployé"),
 }
@@ -48,6 +49,7 @@ WORKFLOWS = {
     "version-publish": "version",
     "delivery-doc": "doc",
     "delivery-docker": "docker",
+    "delivery-docker-version": "docker",
     "delivery-python": "python",
     "delivery-zephyr": "zephyr",
     "deploy-helm": "helm",
