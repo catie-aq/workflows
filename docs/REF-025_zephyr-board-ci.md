@@ -29,7 +29,7 @@ Fichier : `.github/workflows/zephyr-board-ci.yml` · Déclencheur : `workflow_ca
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi la version du manifeste 6TRON, et celle de Zephyr sans `zephyr-revision` | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi la version du manifeste 6TRON, et celle de Zephyr sans `zephyr-revision` | non | `ghcr.io/catie-aq/zephyr_docker:v4.5.0-202611-ci` |
 | `zephyr-revision` | string | Révision de Zephyr (tag ou branche) ; vide pour celle de l'image | non | `""` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 

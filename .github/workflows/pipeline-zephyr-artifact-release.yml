@@ -43,7 +43,7 @@ on:
         description: Container image of the build job (Zephyr SDK and west)
         type: string
         required: false
-        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+        default: ghcr.io/catie-aq/zephyr_docker:v4.5.0-202611-ci
       working-directory:
         description: Directory of the Zephyr project, relative to the repository root
         type: string
