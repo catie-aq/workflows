@@ -70,6 +70,7 @@ Les espaces autour du `=` et la ligne `VERSION_TWEAK` sont nécessaires : le CMa
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | Module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
+| `sysbuild` | boolean | `true` pour compiler avec sysbuild (MCUboot, cœur radio) ; `false` laisse le choix au SDK, et le nRF Connect SDK utilise sysbuild sans qu'on le demande | non | `false` |
 | `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) | non | `v4.5.0-202611-ci` |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
@@ -190,7 +191,7 @@ Les essais s'arrêtent aux fichiers publiés : aucun n'a été installé sur une
 - Installer l'App SONU PR Bot sur le dépôt et partager avec lui sa variable et son secret.
 - Créer le secret `MCUBOOT_SIGNATURE_KEY`, au moment du passage à ce pipeline et pas avant, avec la clé que le projet utilise aujourd'hui pour signer.
 - Ajouter le fichier `VERSION` s'il manque. S'il est en retard sur le dernier tag, la première PR de release le remet à jour.
-- Avec un cœur radio, ajouter un `sysbuild.conf` s'il manque : sans lui, `zephyr/build` n'active pas sysbuild et ce cœur n'est pas construit.
+- Si le projet passait `--sysbuild` à l'ancien workflow, ou s'il a un cœur radio, poser `sysbuild: true` : sans cette entrée, MCUboot et le cœur radio ne sont pas construits. Le nRF Connect SDK n'en a pas besoin.
 - Installer le premier firmware publié sur une carte qui a déjà le MCUboot du projet, avant de le livrer : l'image doit être acceptée et démarrer.
 - Publier ou supprimer les brouillons de release restants : tagpr part du dernier tag, même si sa release est un brouillon.
 
@@ -201,6 +202,8 @@ Les essais s'arrêtent aux fichiers publiés : aucun n'a été installé sur une
 
 # Points d'attention
 
+- `sysbuild` vaut pour la CI et pour la livraison : les deux compilent les mêmes images.
+- Une application qui n'active MCUboot que dans `sysbuild.conf` est publiée sans MCUboot si `sysbuild: true` manque, sauf avec le nRF Connect SDK. Le run le signale par une notice.
 - La clé du projet n'est transmise qu'à une application qui a un `sysbuild.conf` : c'est là que MCUboot s'active. Le contrôle porte sur la configuration de chaque image construite (action [`zephyr/build`](../zephyr/build/README.md)).
 - Une personne qui peut pousser une branche dans le dépôt peut y modifier le fichier de workflow et lire les secrets du dépôt, clé de production comprise. Ne créer `MCUBOOT_SIGNATURE_KEY` qu'au moment de passer à ce pipeline.
 - La CI construit avec la clé de développement. Une clé de production qui ne convient pas au type de signature déclaré ne se voit qu'à la release.

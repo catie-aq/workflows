@@ -48,6 +48,7 @@ jobs:
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | Module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
+| `sysbuild` | boolean | `true` pour compiler avec sysbuild (MCUboot, cœur radio) ; `false` laisse le choix au SDK, et le nRF Connect SDK utilise sysbuild sans qu'on le demande | non | `false` |
 | `version` | string | Version publiée (`vX.Y.Z`), que porte le fichier `VERSION` de l'application | oui | |
 | `commit` | string | Commit à construire | oui | |
 
