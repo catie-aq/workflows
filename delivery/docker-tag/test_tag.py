@@ -17,7 +17,10 @@ exit "$FAKE_CODE"
 """
 
 IMAGE_JSON = '{"config": {"Labels": {"org.opencontainers.image.revision": "%s"}}}'
-CREATE = "buildx imagetools create --tag ghcr.io/o/r:3.14.2 ghcr.io/o/r:sha-abc"
+CREATE = (
+    "buildx imagetools create --prefer-index=false"
+    " --tag ghcr.io/o/r:3.14.2 ghcr.io/o/r:sha-abc"
+)
 
 
 @pytest.fixture

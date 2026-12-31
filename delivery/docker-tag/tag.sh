@@ -23,7 +23,9 @@ if ! image=$(docker buildx imagetools inspect "$target" --format '{{json .Image}
   if [[ "$error" != *"$target: not found" ]]; then
     fail "Could not read $target: ${error//$'\n'/ }"
   fi
-  docker buildx imagetools create --tag "$target" "$IMAGE:$SOURCE_TAG" ||
+  # By default, a single-platform image is wrapped in a new index: the version
+  # would not have the digest of the tag it numbers.
+  docker buildx imagetools create --prefer-index=false --tag "$target" "$IMAGE:$SOURCE_TAG" ||
     fail "Could not add the tag $target to $IMAGE:$SOURCE_TAG: see the output above."
   echo "$IMAGE:$SOURCE_TAG published as $target."
   exit 0
