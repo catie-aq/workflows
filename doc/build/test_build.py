@@ -53,6 +53,7 @@ def run(tmp_path: Path, files=None, directory="src", engine=True, **env):
         ["bash", str(BUILD)],
         cwd=project,
         env=variables,
+        check=False,
         capture_output=True,
         text=True,
         timeout=60,
