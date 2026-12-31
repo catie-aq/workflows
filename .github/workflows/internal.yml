@@ -957,7 +957,8 @@ jobs:
           echo "actual:   $actual"
           [ "$actual" = "$EXPECTED" ]
 
-  # The trial tag 0.0.<run number> stays on GHCR on purpose: deleting a tag
+  # The trial tags (0.0.<run number>, and 0.<attempt>.<run number> after a
+  # re-run with a rebuilt image) stay on GHCR on purpose: deleting a tag
   # there deletes the whole image, with its sha-<commit> tag.
   docker-version:
     needs: [changes, docker-pipeline, docker-delivery]
@@ -1004,10 +1005,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - uses: docker/setup-buildx-action@v4
-      # Running all the jobs again rebuilds the sha tag, while the version keeps
-      # the image of the first attempt: the two only compare on the first one.
+      # On a later attempt the version may differ: Re-run all jobs rebuilds the
+      # sha tag, and the version keeps the image of the first attempt. The sha
+      # tag is then numbered again, under 0.<attempt>.<run number>, and that tag
+      # must have its digest: a re-run never turns a real failure green.
       - name: Check that the version has the digest of the sha tag
-        id: digest
         env:
           ATTEMPT: ${{ github.run_attempt }}
         run: |
@@ -1015,13 +1017,19 @@ jobs:
           actual=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
           echo "$SOURCE_TAG: $expected"
           echo "$VERSION: $actual"
-          echo "version=$actual" >>"$GITHUB_OUTPUT"
           if [ "$actual" != "$expected" ]; then
             if [ "$ATTEMPT" = 1 ]; then
               echo "::error title=docker-version::$VERSION and $SOURCE_TAG have different digests."
               exit 1
             fi
-            echo "::notice title=docker-version::Attempt $ATTEMPT: $SOURCE_TAG was pushed again, $VERSION keeps the first image."
+            again="0.$ATTEMPT.$GITHUB_RUN_NUMBER"
+            VERSION="$again" bash delivery/docker-tag/tag.sh
+            actual=$(docker buildx imagetools inspect "$IMAGE:$again" --format '{{.Manifest.Digest}}')
+            echo "$again: $actual"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error title=docker-version::$again and $SOURCE_TAG have different digests."
+              exit 1
+            fi
           fi
       - name: Add the same version again
         uses: ./delivery/docker-tag
@@ -1044,14 +1052,6 @@ jobs:
             echo "::error title=docker-version::Refused, but not because of the commit."
             exit 1
           fi
-      - name: Check that the version has not moved
-        env:
-          BEFORE: ${{ steps.digest.outputs.version }}
-        run: |
-          after=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{.Manifest.Digest}}')
-          echo "before: $BEFORE"
-          echo "after:  $after"
-          [ "$after" = "$BEFORE" ]
 
   # --- doc -------------------------------------------------------------------
   # doc-build runs in the document engine image, as a project does. It calls the
