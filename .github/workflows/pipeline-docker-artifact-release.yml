@@ -1,0 +1,124 @@
+name: pipeline-docker-artifact-release
+
+# Pipeline artifact-release for a Docker image that other projects use by version
+# number, released by merging a release pull request kept up to date by tagpr. The
+# version comes from the labels major, minor and patch of the merged pull requests.
+# A pipeline only chains workflows of this repository, called by local path.
+# It is the only level that reads the event:
+# - pull request: pre-commit, image built, and started if test-file is set, default
+#   level label; nothing is published;
+# - push or manual run on the default branch: the same, then the image is pushed
+#   with the tag sha-<commit> and the release pull request is updated; when the
+#   commit is the merge of that pull request, the git tag and the GitHub release
+#   are created, then the image gets the tag X.Y.Z;
+# - any other branch: pre-commit, image built and tested.
+# The image is built once: the version is a second tag on the image that was tested.
+#
+# The job number comes after publish. If it fails, a release exists without its
+# numbered image, and running the failed job again completes it. In the other order,
+# a failure of publish would leave a numbered image without git tag: the next release
+# would propose the same number, already taken.
+#
+# Concurrency: on the default branch, the runs go one after the other, entirely.
+# A run that started while a release is being built would see no tag yet, and open
+# a second pull request for the same release. queue: max keeps every run waiting;
+# by default, a later merge would cancel the waiting run of a release. On a pull
+# request, the group is unique to the run, and a new commit cancels the CI and the
+# build of the previous one.
+
+on:
+  workflow_call:
+    inputs:
+      context:
+        description: Docker build context, relative to the repository root
+        type: string
+        required: false
+        default: .
+      file:
+        description: Path of the Dockerfile; empty for <context>/Dockerfile
+        type: string
+        required: false
+        default: ""
+      test-file:
+        description: Compose file that starts the image (${IMAGE}) with a healthcheck, tested before the push; empty for no test
+        type: string
+        required: false
+        default: ""
+      pre-commit-image-tag:
+        description: Tag of ghcr.io/catie-aq/pre-commit_docker
+        type: string
+        required: false
+        default: "3.14.1"
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY:
+        description: Private key of the App SONU PR Bot (organization secret, passed with secrets inherit), for the mode main
+        required: false
+
+concurrency:
+  group: ${{ github.repository }}-artifact-release-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+  packages: write
+  pull-requests: write
+
+# Never secrets: inherit here: the key of the App goes to version and publish only,
+# by name. The job delivery starts the image of the project and does not get it.
+jobs:
+  ci:
+    concurrency:
+      group: ${{ github.workflow }}-docker-${{ github.event.pull_request.number || github.run_id }}-ci
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/ci-pre-commit.yml
+    with:
+      pre-commit-image-tag: ${{ inputs.pre-commit-image-tag }}
+
+  version:
+    if: ${{ github.event_name == 'pull_request' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    uses: ./.github/workflows/version-plan.yml
+    with:
+      mode: ${{ github.event_name == 'pull_request' && 'pull-request' || 'main' }}
+      tool: docker
+      commit: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+      pull-request: ${{ github.event.pull_request.number || 0 }}
+      default-branch: ${{ github.event.repository.default_branch }}
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}
+
+  delivery:
+    needs: ci
+    concurrency:
+      group: ${{ github.workflow }}-docker-${{ github.event.pull_request.number || github.run_id }}-delivery
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    uses: ./.github/workflows/delivery-docker.yml
+    with:
+      context: ${{ inputs.context }}
+      file: ${{ inputs.file }}
+      test-file: ${{ inputs.test-file }}
+      push: ${{ (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+  publish:
+    needs: [version, delivery]
+    if: ${{ needs.version.outputs.kind == 'release' }}
+    uses: ./.github/workflows/version-publish.yml
+    with:
+      kind: ${{ needs.version.outputs.kind }}
+      version: ${{ needs.version.outputs.version }}
+      plan: ${{ needs.version.outputs.plan }}
+      tool: docker
+      commit: ${{ github.sha }}
+      default-branch: ${{ github.event.repository.default_branch }}
+    secrets:
+      SONU_PR_BOT_PRIVATE_KEY: ${{ secrets.SONU_PR_BOT_PRIVATE_KEY }}
+
+  # Skipped with publish: without a condition, a job needs the success of its needs.
+  number:
+    needs: [version, delivery, publish]
+    uses: ./.github/workflows/delivery-docker-version.yml
+    with:
+      image: ${{ needs.delivery.outputs.image }}
+      source-tag: ${{ needs.delivery.outputs.image-tag }}
+      version: ${{ needs.version.outputs.version }}
+      commit: ${{ github.sha }}
