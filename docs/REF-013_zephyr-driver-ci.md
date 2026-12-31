@@ -29,7 +29,7 @@ Fichier : `.github/workflows/zephyr-driver-ci.yml` · Déclencheur : `workflow_c
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.5.0-202611-ci` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 | `boards` | string | Cartes, séparées par des virgules | non | `zest_core_stm32l4a6rg` |
 | `zephyr-modules` | string | Modules Zephyr à importer en plus de `cmsis` et `cmsis_6`, séparés par des virgules | non | `hal_stm32` |

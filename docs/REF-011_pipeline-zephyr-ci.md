@@ -76,7 +76,7 @@ Prérequis : un `.pre-commit-config.yaml` à la racine ; pour une application, u
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `kind` | string | Type de projet : `application`, `driver`, `board` ou `shield` | oui | |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; sauf pour une application, fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; sauf pour une application, fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.5.0-202611-ci` |
 | `application` | string | `application` : dossier de l'application, relatif à `working-directory` ; requis pour ce type | non | `""` |
 | `board` | string | `application` : carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | `application` : module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
