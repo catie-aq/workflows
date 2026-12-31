@@ -18,7 +18,7 @@ import sys
 from generate import OUT, REPO, TEMPLATE, inline, render
 
 sys.path.insert(0, str(REPO / "scripts"))
-from lint_structure import OVERVIEW_LINKS, read_links  # noqa: E402
+from lint_structure import OVERVIEW_LINKS, read_links
 
 # Reading order of the pipelines, and who each one is for.
 PIPELINES = {
@@ -166,8 +166,8 @@ def main() -> None:
             height = max(height, cell_height(key, called, links))
         rows.append(height)
 
-    fonts = "\n".join(re.findall(r"@font-face\s*\{.*?\}", TEMPLATE, re.S))
-    tokens = re.search(r":root \{.*?\n\}", TEMPLATE, re.S)[0]
+    fonts = "\n".join(re.findall(r"@font-face\s*\{.*?\}", TEMPLATE, re.DOTALL))
+    tokens = re.search(r":root \{.*?\n\}", TEMPLATE, re.DOTALL)[0]
     page = f"""<!DOCTYPE html>
 <html lang="fr">
 <head>

@@ -30,6 +30,7 @@ def run(job: str, step: str, env: dict[str, str]) -> subprocess.CompletedProcess
     return subprocess.run(
         ["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script(job, step)],
         env={"PATH": os.environ["PATH"], **env},
+        check=False,
         capture_output=True,
         text=True,
     )

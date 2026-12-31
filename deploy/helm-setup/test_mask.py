@@ -24,6 +24,7 @@ def write_kubeconfig(tmp_path: Path, servers: str) -> subprocess.CompletedProces
         (tools / name).chmod(0o755)
     return subprocess.run(
         ["bash", "-c", script],
+        check=False,
         capture_output=True,
         text=True,
         env={

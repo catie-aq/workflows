@@ -34,7 +34,9 @@ def raise_version(text: str, version: str) -> str:
     for field in REQUIRED_FIELDS + OPTIONAL_FIELDS:
         pattern = rf"^{field}[ \t]*=[^\r\n]*"
         line = f"{field} = {values[field]}".rstrip()  # no trailing space when empty
-        text, count = re.subn(pattern, lambda _: line, text, flags=re.MULTILINE)
+        text, count = re.subn(
+            pattern, lambda _, line=line: line, text, flags=re.MULTILINE
+        )
         if field in REQUIRED_FIELDS and count != 1:
             raise SystemExit(f"VERSION: expected one {field} line, found {count}.")
     return text

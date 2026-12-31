@@ -342,12 +342,15 @@ def check_images(root: Path, docs: list[Path], shared: set[str]) -> list[str]:
     for doc, targets in links.items():
         match = DOC_NAME.match(doc.name)
         slug = match.group(3) if match else ""
-        if slug in shared and slug.startswith("pipeline-"):
-            if f"{IMG_DIR}/{slug}.png" not in targets:
-                errors.append(
-                    f"{doc.relative_to(root)}: missing the diagram {IMG_DIR}/{slug}.png"
-                    " of the pipeline (skill schemas-pipelines)"
-                )
+        if (
+            slug in shared
+            and slug.startswith("pipeline-")
+            and f"{IMG_DIR}/{slug}.png" not in targets
+        ):
+            errors.append(
+                f"{doc.relative_to(root)}: missing the diagram {IMG_DIR}/{slug}.png"
+                " of the pipeline (skill schemas-pipelines)"
+            )
     return errors
 
 
@@ -387,8 +390,10 @@ def check_overview(root: Path) -> list[str]:
     if not stale:
         return []
     return [
-        f"{path.relative_to(root)}: out of date for {', '.join(stale)}; run"
-        " uv run .claude/skills/schemas-pipelines/overview.py"
+        (
+            f"{path.relative_to(root)}: out of date for {', '.join(stale)}; run"
+            " uv run .claude/skills/schemas-pipelines/overview.py"
+        )
     ]
 
 

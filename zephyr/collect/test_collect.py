@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-
 from collect import collect
 
 SCRIPT = Path(__file__).with_name("collect.py")

@@ -45,6 +45,7 @@ def run(sandbox: dict, **variables: str) -> subprocess.CompletedProcess:
         ["bash", str(LINT)],
         cwd=sandbox["repo"],
         env={**sandbox["env"], **variables},
+        check=False,
         capture_output=True,
         text=True,
     )

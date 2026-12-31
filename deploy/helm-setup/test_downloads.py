@@ -44,7 +44,7 @@ def test_a_refused_connection_is_retried():
             port = free.getsockname()[1]
         servers = []
 
-        def serve_late():
+        def serve_late(port=port, servers=servers):
             time.sleep(0.5)
             server = HTTPServer(("127.0.0.1", port), Handler)
             servers.append(server)
@@ -60,6 +60,7 @@ def test_a_refused_connection_is_retried():
                 "*",
                 f"http://127.0.0.1:{port}/",
             ],
+            check=False,
             capture_output=True,
             text=True,
             timeout=30,
