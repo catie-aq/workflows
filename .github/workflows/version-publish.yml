@@ -1,9 +1,9 @@
 name: version-publish
 
 # Workflow, phase version: tags the commit that was built and publishes the GitHub
-# release with its files. A release is tagged by tagpr from the plan of
-# version-plan, then the development versions it replaces are removed (none for a
-# Zephyr application). A prerelease is created directly.
+# release with its files, if it has any (none for a Docker image). A release is
+# tagged by tagpr from the plan of version-plan, then, for a Python project, the
+# development versions it replaces are removed. A prerelease is created directly.
 # Running it again after a failure completes what is missing.
 # Never reads the triggering event: the pipeline gives the version and the commit.
 #
@@ -27,11 +27,11 @@ on:
         required: false
         default: ""
       tool:
-        description: Python project manager, uv or poetry, or zephyr for a Zephyr application
+        description: Python project manager, uv or poetry, zephyr for a Zephyr application, or docker for a Docker image
         type: string
         required: true
       working-directory:
-        description: Directory of the Python project or Zephyr application, relative to the repository root
+        description: Directory of the Python project or Zephyr application, relative to the repository root; . for a Docker image
         type: string
         required: false
         default: .
@@ -44,9 +44,10 @@ on:
         type: string
         required: true
       artifact:
-        description: Artifact of this run whose files are attached to the GitHub release
+        description: Artifact of this run whose files are attached to the GitHub release; empty for a release without files
         type: string
-        required: true
+        required: false
+        default: ""
     secrets:
       SONU_PR_BOT_PRIVATE_KEY:
         description: Private key of the App SONU PR Bot (organization secret, passed with secrets inherit)
@@ -99,6 +100,7 @@ jobs:
 
       # Before the tag: without the files (expired artifact), nothing is published.
       - name: Download the files
+        if: inputs.artifact != ''
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.artifact }}
@@ -117,6 +119,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
 
       - name: Attach the files, create the prerelease
+        if: inputs.artifact != ''
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ inputs.version }}
@@ -129,7 +132,7 @@ jobs:
           token: ${{ steps.app.outputs.token }}
 
       - name: Remove the development versions it replaces
-        if: inputs.kind == 'release' && inputs.tool != 'zephyr'
+        if: inputs.kind == 'release' && contains(fromJSON('["uv", "poetry"]'), inputs.tool)
         uses: $/version/prerelease
         with:
           mode: clean

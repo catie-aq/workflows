@@ -21,7 +21,7 @@ date: Décembre 2026
 
 ## Objet
 
-Workflow de la phase `version`, thématiques Python et Zephyr : dit quelle version le run doit construire. Sur une PR, il pose le label `patch` s'il n'y a pas de label de niveau, et donne une pré-version d'un projet Python si le label `prerelease` est posé. Sur la branche par défaut, il crée les labels qui manquent et tient à jour la PR de release avec [tagpr](https://github.com/Songmu/tagpr), ou donne la version à publier quand le commit est la fusion de cette PR. Il ne pose aucun tag et ne publie rien : [`version-publish`](REF-017_version-publish.md) le fait après la construction.
+Workflow de la phase `version`, pour un projet Python, une application Zephyr ou une image Docker : dit quelle version le run doit construire. Sur une PR, il pose le label `patch` s'il n'y a pas de label de niveau, et donne une pré-version d'un projet Python si le label `prerelease` est posé. Sur la branche par défaut, il crée les labels qui manquent et tient à jour la PR de release avec [tagpr](https://github.com/Songmu/tagpr), ou donne la version à publier quand le commit est la fusion de cette PR. Il ne pose aucun tag et ne publie rien : [`version-publish`](REF-017_version-publish.md) le fait après la construction.
 
 Il est appelé par [`pipeline-python-artifact-release`](REF-018_pipeline-python-artifact-release.md) et [`pipeline-zephyr-artifact-release`](REF-027_pipeline-zephyr-artifact-release.md), ce dernier avec `tool: zephyr`. Un pipeline libre (REF-002) peut l'appeler autour de sa propre livraison.
 
@@ -52,8 +52,8 @@ L'appelant accorde `contents: read` et `pull-requests: write` ; sinon, GitHub re
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `mode` | string | `pull-request` (labels, pré-version) ou `main` (création des labels, PR de release, release) | oui | |
-| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, ou `zephyr` pour une application Zephyr | oui | |
-| `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine | non | `.` |
+| `tool` | string | Gestionnaire du projet Python, `uv` ou `poetry`, `zephyr` pour une application Zephyr, ou `docker` pour une image Docker | oui | |
+| `working-directory` | string | Dossier du projet Python ou de l'application Zephyr, relatif à la racine ; `.` pour une image Docker | non | `.` |
 | `commit` | string | Commit du run ; sur une PR, le commit de tête et pas le commit de fusion | oui | |
 | `pull-request` | number | Numéro de la PR, pour le mode `pull-request` | non | `0` |
 | `default-branch` | string | Branche par défaut du dépôt | oui | |
@@ -81,7 +81,7 @@ Un seul des deux jobs tourne, selon `mode`. Les deux utilisent le runner `sonu-g
 Délai de 10 minutes. Le job n'a besoin d'aucun secret.
 
 1. `actions/checkout@v4` au commit `commit`, avec tout l'historique et les tags (`fetch-depth: 0`), sans conserver les identifiants.
-2. Action [`version/prerelease`](../version/prerelease/README.md), mode `check`, avec le jeton du workflow : lit les labels de la PR par l'API, pose `patch` si aucun niveau n'est là, et ne garde que le plus fort s'il y en a plusieurs. La PR de release n'est pas modifiée. Avec `prerelease`, donne la pré-version `X.Y.Z.devN`. Avec `tool: zephyr`, `prereleases` est à `false` : le label `prerelease` n'est pas pris en compte et la sortie reste vide.
+2. Action [`version/prerelease`](../version/prerelease/README.md), mode `check`, avec le jeton du workflow : lit les labels de la PR par l'API, pose `patch` si aucun niveau n'est là, et ne garde que le plus fort s'il y en a plusieurs. La PR de release n'est pas modifiée. Avec `prerelease`, donne la pré-version `X.Y.Z.devN`. Avec `tool: zephyr` ou `docker`, `prereleases` est à `false` : le label `prerelease` n'est pas pris en compte et la sortie reste vide.
 
 ## Job release, mode main
 
@@ -90,7 +90,7 @@ Délai de 15 minutes.
 1. Échec si la clé de l'App est vide, avec un message qui dit de partager le secret et de passer `secrets: inherit`.
 2. `actions/create-github-app-token@v3` crée un jeton limité au dépôt appelant : `contents` et `pull-requests` en écriture, `issues` en lecture (tagpr lit les labels des PR par l'API des issues ; `pull-requests` suffit pour créer les labels). S'il échoue, une étape dit de vérifier l'installation de l'App et le partage de la variable.
 3. `actions/checkout@v4` au commit `commit`, avec tout l'historique, sans conserver les identifiants.
-4. Action `version/prerelease`, mode `labels` : crée dans le dépôt les labels qui manquent parmi `major`, `minor`, `patch` et `prerelease` (pas `prerelease` avec `tool: zephyr`). Ils apparaissent donc au premier run sur la branche par défaut.
+4. Action `version/prerelease`, mode `labels` : crée dans le dépôt les labels qui manquent parmi `major`, `minor`, `patch` et `prerelease` (`prerelease` seulement avec `uv` et `poetry`). Ils apparaissent donc au premier run sur la branche par défaut.
 5. Action [`version/tagpr`](../version/tagpr/README.md), mode `plan`. Sur un commit ordinaire, elle ouvre ou met à jour la PR de release, et les sorties restent vides. Sur la fusion de la PR de release, elle donne la version et le plan, sans poser de tag.
 
 ## Application Zephyr
@@ -98,6 +98,10 @@ Délai de 15 minutes.
 Avec `tool: zephyr`, `working-directory` est le dossier de l'application, qui doit contenir un fichier `VERSION`. Le numéro vient des tags `vX.Y.Z` et des labels : sans aucun tag, la première version est `v0.0.1`, `v0.1.0` avec `minor` ou `v1.0.0` avec `major`, quel que soit le contenu de `VERSION`. Les labels lus sont alors ceux de tout l'historique du dépôt : une ancienne PR `major` suffit pour proposer `v1.0.0`. La PR de release porte le nouveau numéro dans `VERSION`. Le détail est dans la fiche de [`version/tagpr`](../version/tagpr/README.md).
 
 Constaté les 22 et 29/12/2026 sur un dépôt d'essai : label `patch` posé, PR de release ouverte puis mise à jour, `VERSION` rempli, version donnée à la fusion. Le détail est dans [REF-027](REF-027_pipeline-zephyr-artifact-release.md) (Tests).
+
+## Image Docker
+
+Avec `tool: docker` et `working-directory: .`, la version vient des tags `X.Y.Z`, sans `v`, et des labels : aucun fichier de version n'est lu ni écrit. `kind` vaut `release` sur la fusion de la PR de release et reste vide sinon, il n'y a pas de pré-version. Les limites de la lecture des tags sont dans la fiche de [`version/tagpr`](../version/tagpr/README.md). Couvert par les tests unitaires, sans release complète à ce jour.
 
 # Dépendances
 
