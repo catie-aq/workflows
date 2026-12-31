@@ -56,7 +56,7 @@ jobs:
       image-tag: ${{ steps.build.outputs.image-tag }}
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Do not leave a token that can write packages in .git/config: the
           # Dockerfile could copy it into the image, and the Compose file of
@@ -84,7 +84,7 @@ jobs:
       # with a Docker logged in to the registry.
       - name: Log in to GHCR
         if: inputs.push && inputs.test-file != ''
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

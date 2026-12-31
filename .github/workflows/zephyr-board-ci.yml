@@ -44,7 +44,7 @@ jobs:
       image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run pre-commit
         uses: $/ci/pre-commit
@@ -67,7 +67,7 @@ jobs:
       CMAKE_PREFIX_PATH: /opt/toolchains
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # The west workspace is the parent of the project directory: keep it
           # inside the job workspace.

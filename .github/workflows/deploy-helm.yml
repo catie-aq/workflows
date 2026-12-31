@@ -95,7 +95,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Helm and kubectl
         uses: $/deploy/helm-setup

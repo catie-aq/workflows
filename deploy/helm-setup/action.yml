@@ -20,7 +20,7 @@ inputs:
   helm-version:
     description: Helm version
     required: false
-    default: v3.16.4
+    default: v3.22.2
   kubectl-version:
     description: kubectl version
     required: false

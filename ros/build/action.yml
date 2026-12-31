@@ -21,7 +21,7 @@ runs:
   using: composite
   steps:
     - name: Restore the ccache cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: .ccache
         key: ros-ccache-${{ inputs.distribution }}-${{ inputs.cache-scope }}-${{ github.sha }}

@@ -55,7 +55,7 @@ jobs:
       image: ghcr.io/catie-aq/pre-commit_docker:${{ inputs.pre-commit-image-tag }}
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run pre-commit
         uses: $/ci/pre-commit
@@ -87,7 +87,7 @@ jobs:
           check repos-file "$REPOS_FILE"
 
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: repo
           persist-credentials: false
@@ -107,7 +107,7 @@ jobs:
       image: ${{ inputs.image || format('ros:{0}-ros-base', inputs.distribution) }}
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: repo
           persist-credentials: false
@@ -150,7 +150,7 @@ jobs:
 
       - name: Keep the colcon logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ros-logs-${{ inputs.distribution }}-${{ steps.names.outputs.directory }}
           path: ws/log

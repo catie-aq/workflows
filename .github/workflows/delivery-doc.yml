@@ -38,7 +38,7 @@ jobs:
       artifact: ${{ steps.build.outputs.artifact-name }}
     steps:
       - name: Checkout the caller repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # Nothing here needs the token, and the documents are compiled by an
           # engine that runs LaTeX on them.
@@ -51,7 +51,7 @@ jobs:
           source-directory: ${{ inputs.source-directory }}
 
       - name: Keep the PDF
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.build.outputs.artifact-name }}
           path: ${{ steps.build.outputs.pdf-directory }}/*.pdf

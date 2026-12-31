@@ -80,7 +80,7 @@ jobs:
       artifact: ${{ env.ARTIFACT_NAME }}
     steps:
       - name: Checkout the commit to build
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit }}
           # The west workspace is the parent of the project directory: keep it
@@ -114,7 +114,7 @@ jobs:
           version: ${{ inputs.version }}
 
       - name: Upload the artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT_NAME }}
           overwrite: true

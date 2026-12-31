@@ -104,7 +104,7 @@ jobs:
           echo "::error title=version::No token for the App SONU PR Bot: check that it is installed on this repository and that the variable SONU_PR_BOT_CLIENT_ID is shared with it."
 
       - name: Checkout the commit that was built
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
@@ -113,7 +113,7 @@ jobs:
       # Before the tag: without the files (expired artifact), nothing is published.
       - name: Download the files
         if: inputs.artifact != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ${{ inputs.artifact }}
           path: .release-files
