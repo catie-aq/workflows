@@ -54,7 +54,7 @@ Remplies par `plan` quand le commit est la fusion de la PR de release, vides sin
 
 1. Échec avec un message `::error title=version::` si `mode` ou `tool` a une autre valeur, si `working-directory` n'est pas un chemin relatif simple, ou s'il ne contient pas de `pyproject.toml` (`VERSION` avec `zephyr` ; le message montre alors le fichier à créer ; rien n'est exigé avec `actions` ni `docker`).
 2. Place la copie de travail sur la branche `default-branch`, au commit `commit`, et installe le gestionnaire avec `pip` (rien avec `zephyr`, `actions` ni `docker`).
-3. Lance `Songmu/tagpr` (v1.22.0, figée par SHA) dans le mode demandé.
+3. Lance `Songmu/tagpr` (v1.22.1, figée par SHA) dans le mode demandé.
 4. En mode `apply` avec `actions`, déplace le tag majeur (`major_tag.py`).
 5. Met en français les phrases fixes des notes de GitHub.
 6. Lit la version dans le plan, s'il y en a un.
@@ -80,23 +80,23 @@ Hors de la PR de release, une modification de `VERSION` à la main est sans effe
 
 ## Dépôt d'actions
 
-Avec `actions`, la version n'est écrite dans aucun fichier : la PR de release ne contient que la section de `CHANGELOG.md`. Après avoir posé `vX.Y.Z`, `major_tag.py` place le tag majeur (`v1` pour `v1.2.3`) sur le même commit, ou le crée pour une nouvelle version majeure. Il ne le déplace pas si une version plus haute de la même majeure existe : relancer une ancienne release ne fait pas reculer les appelants. Si le déplacement échoue, le job échoue et le relancer suffit.
+Avec `actions`, la version n'est écrite dans aucun fichier : la PR de release ne contient que la section de `CHANGELOG.md`, et `.github/release.yml` si le dépôt n'en a pas. Après avoir posé `vX.Y.Z`, `major_tag.py` place le tag majeur (`v1` pour `v1.2.3`) sur le même commit, ou le crée pour une nouvelle version majeure. Il ne le déplace pas si une version plus haute de la même majeure existe : relancer une ancienne release ne fait pas reculer les appelants. Si le déplacement échoue, le job échoue et le relancer suffit.
 
 ## Image Docker
 
-Avec `docker`, la version n'existe que dans les tags git `X.Y.Z`, sans `v` : aucun fichier de version n'est lu ni écrit, et la PR de release ne contient que la section de `CHANGELOG.md`. La description annonce que l'image est construite et testée, puis qu'elle reçoit le numéro une fois le tag et la release GitHub créés. L'action ne construit et ne pousse aucune image.
+Avec `docker`, la version n'existe que dans les tags git `X.Y.Z`, sans `v` : aucun fichier de version n'est lu ni écrit, et la PR de release ne contient que la section de `CHANGELOG.md`, et `.github/release.yml` si le dépôt n'en a pas. La description annonce que l'image est construite et testée, puis qu'elle reçoit le numéro une fois le tag et la release GitHub créés. L'action ne construit et ne pousse aucune image.
 
 ## PR de release et publication
 
 En mode `plan`, sur un commit ordinaire, tagpr ouvre ou met à jour une PR depuis une branche `tagpr-from-<dernière version>`, avec le label `tagpr`. Elle contient la version dans `pyproject.toml` et `uv.lock` avec uv (dans `VERSION` avec `zephyr`, nulle part avec `actions` et `docker`), et une section de `CHANGELOG.md` à la racine du dépôt. Les notes viennent de GitHub, à partir des titres des PR. Si le dépôt n'a pas de `.github/release.yml`, la PR y ajoute [le nôtre](release.yml) : il range les PR par niveau (changements incompatibles, nouveautés, corrections) et exclut la PR de release. GitHub le lit sur la branche, donc il compte à partir de la release suivante. Le projet peut le modifier.
 
-Le titre de la PR est `Release X.Y.Z` (`Release vX.Y.Z` avec `zephyr` et `actions`, `Release X.Y.Z` avec `docker`). La description, en français, donne la version précédente, la liste des changements, les points à vérifier avant de fusionner, ce qui se passe ensuite et la façon de corriger le numéro. Elle nomme le paquet Python, ou le dépôt avec `zephyr`, `actions` et `docker`. Avec `zephyr`, elle parle du firmware, des fichiers `.hex` et `.bin` et de ne pas modifier `VERSION` à la main. tagpr la réécrit en entier à chaque mise à jour : une modification à la main se perd. GitHub écrit les phrases fixes des notes en anglais (« What's Changed », « Full Changelog ») : `translate.py` les met en français dans la PR et dans la release. Il ne touche pas à `CHANGELOG.md`, où « by » et « in » restent.
+Le titre de la PR est `Release X.Y.Z` (`Release vX.Y.Z` avec `zephyr` et `actions`). La description, en français, donne la version précédente, la liste des changements, les points à vérifier avant de fusionner, ce qui se passe ensuite et la façon de corriger le numéro. Elle nomme le paquet Python, ou le dépôt avec `zephyr`, `actions` et `docker`. Avec `zephyr`, elle parle du firmware, des fichiers `.hex` et `.bin` et de ne pas modifier `VERSION` à la main. tagpr la réécrit en entier à chaque mise à jour : une modification à la main se perd. GitHub écrit les phrases fixes des notes en anglais (« What's Changed », « Full Changelog ») : `translate.py` les met en français dans la PR et dans la release. Il ne touche pas à `CHANGELOG.md`, où « by » et « in » restent.
 
 En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag sur le commit et crée la release GitHub. Un tag déjà posé sur ce commit et une release déjà créée sont acceptés.
 
 ## Dépendances
 
-- `Songmu/tagpr`, action tierce figée par SHA (v1.22.0).
+- `Songmu/tagpr`, action tierce figée par SHA (v1.22.1).
 - `uv` ou `poetry`, installé par `pip`, pour un projet Python.
 
 ## Points d'attention
@@ -106,7 +106,7 @@ En mode `apply`, tagpr vérifie que le plan est toujours valable, pose le tag su
 - tagpr reçoit le jeton de l'App, et les commandes qu'il lance tournent à côté de lui : elles n'exécutent pas de code du projet ni de ses dépendances. C'est pourquoi `uv lock` n'est pas appelé ; il pourrait aussi changer la version d'une dépendance dans la PR de release.
 - Une variable vide ferait lire à tagpr le fichier `.tagpr` du projet, qui pourrait lancer une commande à côté du jeton, publier un brouillon ou changer le format des tags. L'entrée `config` de tagpr désigne donc un fichier qui n'existe pas (`/nonexistent/tagpr`), lu comme une configuration sans réglage. tagpr créerait ce fichier si la branche de release, le fichier de version ou le préfixe `v` étaient vides ; ils sont toujours donnés. À revérifier à chaque montée de version.
 - Une fusion faite dans les quelques secondes entre la lecture de la branche et l'écriture de la PR de release peut encore y être annulée, jusqu'au run suivant. Attendre la fin du dernier run avant de fusionner cette PR.
-- Le SHA fige le code de l'action. Elle télécharge à chaque run le binaire de tagpr v1.22.0 et le contrôle par attestation si `gh` est disponible, sinon avec le fichier `SHA256SUMS` de la même release.
+- Le SHA fige le code de l'action. Elle télécharge à chaque run le binaire de tagpr v1.22.1 et le contrôle par attestation si `gh` est disponible, sinon avec le fichier `SHA256SUMS` de la même release.
 - Une PR sans label de niveau compte comme `patch`. Une PR de Dependabot aussi, quels que soient ses labels.
 - Un label `tagpr:minor` ou `tagpr:major` déjà posé sur la PR de release y reste, même si le label de la PR d'origine est corrigé à la baisse. Il faut le retirer aussi.
 - Une correction faite à la main dans `CHANGELOG.md` sur la PR de release se perd à la mise à jour suivante. La faire juste avant de fusionner.
