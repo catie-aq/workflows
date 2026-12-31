@@ -430,7 +430,7 @@ Avec `pipeline-zephyr-artifact-release`, le firmware d'une application sort quan
        secrets: inherit
    ```
 
-   Les entrées `board`, `blobs`, `zephyr-image` et `working-directory` sont celles de `pipeline-zephyr-ci`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
+   Les entrées `board`, `blobs`, `zephyr-image-tag` et `working-directory` sont celles de `pipeline-zephyr-ci`. Un dépôt n'appelle qu'un seul pipeline `artifact-release`, une seule fois : avec deux, tagpr prendrait la PR de release de l'un pour celle de l'autre.
 
 6. Ouvrir la PR. Le pipeline lui donne le label `patch`.
 

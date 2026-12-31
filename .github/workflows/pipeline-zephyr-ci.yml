@@ -17,11 +17,11 @@ on:
         type: string
         required: false
         default: .
-      zephyr-image:
-        description: Container image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the versions of Zephyr and of the 6TRON boards
+      zephyr-image-tag:
+        description: Tag of ghcr.io/catie-aq/zephyr_docker, image of the build job (Zephyr SDK and west); for the other kinds than application, also sets the versions of Zephyr and of the 6TRON boards
         type: string
         required: false
-        default: ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci
+        default: v4.4.0-202605-ci
       application:
         description: "application: directory of the application, relative to working-directory"
         type: string
@@ -76,7 +76,7 @@ jobs:
     uses: ./.github/workflows/zephyr-application-ci.yml
     with:
       working-directory: ${{ inputs.working-directory }}
-      zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-image-tag: ${{ inputs.zephyr-image-tag }}
       application: ${{ inputs.application }}
       board: ${{ inputs.board }}
       blobs: ${{ inputs.blobs }}
@@ -87,7 +87,7 @@ jobs:
     uses: ./.github/workflows/zephyr-driver-ci.yml
     with:
       working-directory: ${{ inputs.working-directory }}
-      zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-image-tag: ${{ inputs.zephyr-image-tag }}
       boards: ${{ inputs.boards }}
       zephyr-modules: ${{ inputs.zephyr-modules }}
       samples-path: ${{ inputs.samples-path }}
@@ -98,7 +98,7 @@ jobs:
     uses: ./.github/workflows/zephyr-board-ci.yml
     with:
       working-directory: ${{ inputs.working-directory }}
-      zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-image-tag: ${{ inputs.zephyr-image-tag }}
     secrets: inherit
 
   shield:
@@ -106,7 +106,7 @@ jobs:
     uses: ./.github/workflows/zephyr-shield-ci.yml
     with:
       working-directory: ${{ inputs.working-directory }}
-      zephyr-image: ${{ inputs.zephyr-image }}
+      zephyr-image-tag: ${{ inputs.zephyr-image-tag }}
       sample: ${{ inputs.sample }}
       dependencies: ${{ inputs.dependencies }}
     secrets: inherit

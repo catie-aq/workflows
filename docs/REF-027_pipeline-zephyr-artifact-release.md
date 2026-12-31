@@ -70,7 +70,7 @@ Les espaces autour du `=` et la ligne `VERSION_TWEAK` sont nécessaires : le CMa
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | Module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) | non | `v4.4.0-202605-ci` |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 

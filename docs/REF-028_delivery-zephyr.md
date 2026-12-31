@@ -44,7 +44,7 @@ jobs:
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) | non | `v4.4.0-202605-ci` |
 | `application` | string | Dossier de l'application, relatif à `working-directory` | oui | |
 | `board` | string | Carte cible ; vide pour la carte fixée par l'application | non | `""` |
 | `blobs` | string | Module dont les blobs binaires sont récupérés avant le build ; vide pour aucun | non | `""` |
@@ -66,7 +66,7 @@ jobs:
 
 # Fonctionnement
 
-Job `build` (runner `sonu-github-arc`, conteneur `zephyr-image`, utilisateur root sans `--privileged`, délai de 60 minutes, permission `contents: read`) :
+Job `build` (runner `sonu-github-arc`, conteneur `zephyr_docker`, utilisateur root sans `--privileged`, délai de 60 minutes, permission `contents: read`) :
 
 1. `actions/checkout@v4` au commit `commit`, dans `project/`, sans garder le jeton GitHub.
 2. L'action [`zephyr/init`](../zephyr/init/README.md) crée le workspace west.

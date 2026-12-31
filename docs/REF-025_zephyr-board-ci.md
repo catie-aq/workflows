@@ -29,7 +29,7 @@ Fichier : `.github/workflows/zephyr-board-ci.yml` · Déclencheur : `workflow_ca
 | Nom | Type | Description | Requis | Défaut |
 | ------------ | ------- | ---------------------------------------- | ----- | ------------ |
 | `working-directory` | string | Dossier du projet Zephyr, relatif à la racine | non | `.` |
-| `zephyr-image` | string | Image du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `ghcr.io/catie-aq/zephyr_docker:v4.4.0-202605-ci` |
+| `zephyr-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/zephyr_docker` du conteneur de build (SDK Zephyr et west) ; fixe aussi les versions de Zephyr et des cartes 6TRON | non | `v4.4.0-202605-ci` |
 | `pre-commit-image-tag` | string | Tag de l'image `ghcr.io/catie-aq/pre-commit_docker` | non | `3.14.1` |
 
 # Secrets
@@ -50,7 +50,7 @@ Aucune.
 # Fonctionnement
 
 1. Job `lint` (conteneur `pre-commit_docker`) : `actions/checkout@v4`, puis l'action [`ci/pre-commit`](../ci/pre-commit/README.md) sur tout le dépôt.
-2. Job `build`, après `lint` (conteneur `zephyr-image`, utilisateur root, sans `--privileged`) :
+2. Job `build`, après `lint` (conteneur `zephyr_docker`, utilisateur root, sans `--privileged`) :
    1. `actions/checkout@v4` dans `project/`, sans garder le jeton GitHub : le workspace west est le dossier parent du projet ;
    2. l'action [`zephyr/manifest`](../zephyr/manifest/README.md) écrit le `west.yml` de test dans le projet : Zephyr et le manifeste 6TRON aux versions de l'image, avec tous les modules que les tests peuvent demander ; la carte testée est celle du dossier extrait, au commit du run ;
    3. l'action [`zephyr/init`](../zephyr/init/README.md) crée le workspace et récupère les projets, avec `CI_6TRON_ZEPHYR_RO` pour les dépôts privés ;
@@ -65,7 +65,7 @@ Aucune.
 - Un dépôt de carte qui a déjà son propre `west.yml` n'est pas pris en charge (l'action `zephyr/manifest` échoue).
 - Les tests sont compilés, pas exécutés : aucune carte n'est branchée.
 - Toutes les cartes du dépôt passent dans un seul job, limité à 180 minutes. La durée dépend des périphériques déclarés : de 6 à 72 minutes par carte avec l'ancien workflow (constaté le 22/12/2026).
-- Une carte dont le devicetree utilise une nouveauté d'une version de Zephyr plus récente que celle de l'image par défaut échoue sur toutes ses configurations : passer une image plus récente dans `zephyr-image`. Constaté le 22/12/2026 sur une carte STM32L0 qui demande Zephyr 4.5.0.
-- `zephyr-image` fixe aussi les versions de Zephyr et des cartes 6TRON : le workflow les déduit de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)). Pour tester avec une version plus ancienne, passer l'image de cette version.
+- Une carte dont le devicetree utilise une nouveauté d'une version de Zephyr plus récente que celle de l'image par défaut échoue sur toutes ses configurations : passer une image plus récente dans `zephyr-image-tag`. Constaté le 22/12/2026 sur une carte STM32L0 qui demande Zephyr 4.5.0.
+- `zephyr-image-tag` fixe aussi les versions de Zephyr et des cartes 6TRON : le workflow les déduit de la variable `WORKSPACE_VERSION` de l'image, par convention de nommage (détail dans la fiche de [`zephyr/manifest`](../zephyr/manifest/README.md)). Pour tester avec une version plus ancienne, passer le tag de son image, par exemple `v4.4.0-202605-ci` pour Zephyr 4.4.0.
 - `west update` télécharge Zephyr et ses modules à chaque run (sans cache).
 - Le job `build` pose `CMAKE_PREFIX_PATH=/opt/toolchains` : l'image enregistre le SDK Zephyr dans le registre CMake de `/root`, que GitHub masque en remplaçant `HOME` par `/github/home` dans un job en conteneur (constaté le 09/12/2026). Une autre image doit fournir le SDK sous `/opt/toolchains`.
