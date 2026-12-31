@@ -243,6 +243,7 @@ jobs:
       working-directory: zephyr/fixtures/application
       application: app/blinky-signed
       board: zest_core_stm32l4a6rg
+      sysbuild: true
     # No MCUBOOT_SIGNATURE_KEY: the build must fall back to the development key.
     secrets:
       CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
@@ -359,6 +360,7 @@ jobs:
         with:
           application: zephyr/fixtures/application/app/blinky-signed
           board: zest_core_stm32l4a6rg
+          sysbuild: "true"
           signing-key: ${{ steps.key.outputs.pem }}
           version: v1.2.3
           require-signing-key: "true"
@@ -397,6 +399,7 @@ jobs:
         with:
           application: zephyr/fixtures/application/app/blinky-signed
           board: zest_core_stm32l4a6rg
+          sysbuild: "true"
           signing-key: ""
           version: v1.2.3
           require-signing-key: "true"
@@ -407,6 +410,7 @@ jobs:
         with:
           application: zephyr/fixtures/application/app/blinky-signed
           board: zest_core_stm32l4a6rg
+          sysbuild: "true"
           signing-key: ${{ steps.key.outputs.pem }}
           version: v1.3.0
           require-signing-key: "true"
@@ -418,6 +422,21 @@ jobs:
           echo "without key: $NO_KEY, wrong version: $WRONG_VERSION"
           if [ "$NO_KEY" != failure ] || [ "$WRONG_VERSION" != failure ]; then
             echo "::error title=zephyr-release-actions::A release build that must be refused went through."
+            exit 1
+          fi
+      # A sysbuild.conf alone does not turn sysbuild on, as with zephyr_workflows.
+      - name: Build without asking for sysbuild
+        id: no-sysbuild
+        uses: ./zephyr/build
+        with:
+          application: zephyr/fixtures/application/app/blinky-signed
+          board: zest_core_stm32l4a6rg
+      - name: Check that MCUboot was not built
+        env:
+          BUILD_DIR: ${{ steps.no-sysbuild.outputs.build-dir }}
+        run: |
+          if [ ! -f "$BUILD_DIR/zephyr/zephyr.hex" ] || [ -e "$BUILD_DIR/mcuboot" ]; then
+            echo "::error title=zephyr-release-actions::Expected the application alone, without MCUboot."
             exit 1
           fi
 

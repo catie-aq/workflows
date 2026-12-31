@@ -39,6 +39,11 @@ on:
         type: string
         required: false
         default: ""
+      sysbuild:
+        description: Build with sysbuild (MCUboot, network core); false leaves the choice to the SDK, and the nRF Connect SDK uses sysbuild
+        type: boolean
+        required: false
+        default: false
       zephyr-image-tag:
         description: Tag of ghcr.io/catie-aq/zephyr_docker, image of the build job (Zephyr SDK and west)
         type: string
@@ -87,6 +92,7 @@ jobs:
       application: ${{ inputs.application }}
       board: ${{ inputs.board }}
       blobs: ${{ inputs.blobs }}
+      sysbuild: ${{ inputs.sysbuild }}
     # Never secrets: inherit here: the production key stays out of the CI.
     secrets:
       CI_6TRON_ZEPHYR_RO: ${{ secrets.CI_6TRON_ZEPHYR_RO }}
@@ -115,6 +121,7 @@ jobs:
       application: ${{ inputs.application }}
       board: ${{ inputs.board }}
       blobs: ${{ inputs.blobs }}
+      sysbuild: ${{ inputs.sysbuild }}
       version: ${{ needs.version.outputs.version }}
       commit: ${{ github.sha }}
     secrets:

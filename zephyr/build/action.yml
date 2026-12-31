@@ -2,7 +2,8 @@ name: zephyr-build
 description: Build a Zephyr application with west build, MCUboot signing key included.
 
 # Expects a west workspace (zephyr/init) holding the application. Builds with
-# sysbuild if and only if the application has a sysbuild.conf. A signing key
+# sysbuild when the input sysbuild is true, or when the SDK of the workspace
+# does it unasked (nRF Connect SDK). A signing key
 # declared in <application>/sysbuild.conf is never read from the repository:
 # the build uses signing-key when given, otherwise the MCUboot development key
 # of the declared signature type. version and require-signing-key are the
@@ -21,6 +22,10 @@ inputs:
     description: Module whose binary blobs are fetched before the build (west blobs fetch); empty for none
     required: false
     default: ""
+  sysbuild:
+    description: "true to build with sysbuild (MCUboot, network core), false to leave the choice to the SDK of the workspace: no sysbuild with Zephyr, sysbuild with the nRF Connect SDK"
+    required: false
+    default: "false"
   signing-key:
     description: PEM content of the MCUboot signing key; empty to use the MCUboot development key
     required: false
@@ -50,6 +55,7 @@ runs:
         VERSION: ${{ inputs.version }}
         REQUIRE_SIGNING_KEY: ${{ inputs.require-signing-key }}
         SIGNING_KEY: ${{ inputs.signing-key }}
+        SYSBUILD: ${{ inputs.sysbuild }}
       run: |
         set -euo pipefail
         fail() {
@@ -59,6 +65,10 @@ runs:
         case "$REQUIRE_SIGNING_KEY" in
           true|false) ;;
           *) fail "Input require-signing-key must be true or false, got '$REQUIRE_SIGNING_KEY'." ;;
+        esac
+        case "$SYSBUILD" in
+          true|false) ;;
+          *) fail "Input sysbuild must be true or false, got '$SYSBUILD'." ;;
         esac
         # The number of one line of VERSION, which may be hand-written (spacing, CRLF).
         number() {
@@ -100,6 +110,7 @@ runs:
         BOARD: ${{ inputs.board }}
         SIGNING_KEY: ${{ inputs.signing-key }}
         REQUIRE_SIGNING_KEY: ${{ inputs.require-signing-key }}
+        SYSBUILD: ${{ inputs.sysbuild }}
       run: |
         set -euo pipefail
         build_dir="$RUNNER_TEMP/zephyr-build"
@@ -108,9 +119,11 @@ runs:
         cmake_args=()
         # File of the key given by the project, empty when the build does not use it.
         given_key=""
-        # Sysbuild (MCUboot) if and only if the application has a sysbuild.conf.
+        # Never --no-sysbuild: the nRF Connect SDK uses sysbuild unasked.
+        [ "$SYSBUILD" = true ] && args+=(--sysbuild)
+        # The key is given even without the input, for the SDKs that use sysbuild
+        # unasked. A build without sysbuild ignores the SB_CONFIG_* variables.
         if [ -f sysbuild.conf ]; then
-          args+=(--sysbuild)
           key=""
           if [ -n "$SIGNING_KEY" ]; then
             key="$RUNNER_TEMP/mcuboot-signing-key.pem"
@@ -137,6 +150,10 @@ runs:
         fi
         # west only works inside the workspace: build from the application directory.
         west "${args[@]}" . ${cmake_args[@]+-- "${cmake_args[@]}"}
+        # Only sysbuild writes domains.yaml.
+        if [ -f sysbuild.conf ] && [ ! -f "$build_dir/domains.yaml" ]; then
+          echo "::notice title=zephyr-build::$PWD/sysbuild.conf is not used: this build is made without sysbuild. Set the input sysbuild to true to build MCUboot and the other images."
+        fi
         # MCUboot can be enabled outside of sysbuild.conf (board, prj.conf): only the
         # configuration of each built image tells which key signed it. With sysbuild,
         # the .config of the root is not an image and only holds SB_CONFIG_*.
@@ -160,7 +177,7 @@ runs:
               image_dir=$(dirname "$(dirname "$config")")
               # Without sysbuild, the only image is the application.
               [ "$image_dir" != "$build_dir" ] || image_dir="$PWD"
-              echo "::error title=zephyr-build::The image '$(basename "$image_dir")' is not signed with MCUBOOT_SIGNATURE_KEY. Set this secret, and enable MCUboot in $PWD/sysbuild.conf: the key is only given to a build that has this file."
+              echo "::error title=zephyr-build::The image '$(basename "$image_dir")' is not signed with MCUBOOT_SIGNATURE_KEY. Set this secret and the input sysbuild, and enable MCUboot in $PWD/sysbuild.conf: the key is only given to a build that has this file."
               exit 1
             fi
           done
