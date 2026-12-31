@@ -50,6 +50,7 @@
       "managerFilePatterns": ["**/*.{yml,md}"],
       "matchStrings": [
         "default: (?:ghcr\\.io/catie-aq/zephyr_docker:)?(?<currentValue>v[\\d.]+-\\d{6}-ci)\\s",
+        " image: ghcr\\.io/catie-aq/zephyr_docker:(?<currentValue>v[\\d.]+-\\d{6}-ci)\\s",
         "\\| `zephyr-image(?:-tag)?` \\|.*\\| `(?:ghcr\\.io/catie-aq/zephyr_docker:)?(?<currentValue>v[\\d.]+-\\d{6}-ci)` \\|"
       ],
       "depNameTemplate": "ghcr.io/catie-aq/zephyr_docker",
