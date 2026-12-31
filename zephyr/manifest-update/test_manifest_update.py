@@ -70,6 +70,7 @@ def run(api, tmp_path):
         return subprocess.run(
             [sys.executable, "-I", str(SCRIPT)],
             cwd=tmp_path,
+            check=False,
             capture_output=True,
             text=True,
             env={

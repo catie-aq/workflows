@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Summarise colcon test results and coverage reports as Markdown.
 
 The script reads what ``colcon test`` leaves in the build directory:
@@ -117,7 +116,7 @@ def _case_outcome(element: ET.Element) -> tuple[str, str]:
 def parse_junit(path: Path, package: str) -> list[TestCase] | None:
     """Parse a JUnit file into test cases, or return None if it is not JUnit."""
     try:
-        root = ET.parse(path).getroot()  # noqa: S314 - local files written by the build
+        root = ET.parse(path).getroot()  # local files written by the build
     except ET.ParseError:
         return None
     if root.tag not in JUNIT_ROOTS:
@@ -147,7 +146,7 @@ def junit_files(package_dir: Path) -> list[Path]:
 def parse_coverage(path: Path, package: str, language: str) -> Coverage | None:
     """Parse a Cobertura file, or return None if it is not Cobertura."""
     try:
-        root = ET.parse(path).getroot()  # noqa: S314 - local files written by the build
+        root = ET.parse(path).getroot()  # local files written by the build
     except ET.ParseError:
         return None
     if root.tag != "coverage":
